@@ -92,9 +92,9 @@ check('"[Server] Listening on http://%s:%d\\n"' in srv and re.search(eng_ev, "[S
       "start.js's engine event matches yue-server's line and takes its port")
 check('"http://localhost:42000"' in srv, "the engine still lets Pinokio's :42000 put the Studio in a frame (2138)")
 sh = (R / "launcher" / "install.sh").read_text(encoding="utf-8")
-check('bash fetch-models.sh ${Q:+--quant "$Q"} $YES' in sh and "--yes|-y) YES=--yes" in sh, "install.sh: --yes reaches fetch-models.sh")
+check('bash fetch-models.sh ${Q:+--quant "$Q"} "${SET[@]}" $YES' in sh and "--yes|-y) YES=--yes" in sh, "install.sh: --yes reaches fetch-models.sh")
 r = subprocess.run(["bash", str(KIT / "launcher" / "install.sh"), "--bogus"], capture_output=True, text=True, timeout=30, env={"NO_COLOR": "1", "PATH": "/usr/bin:/bin"})
-check(r.returncode == 1 and "ruach install stopped: no option --bogus here (bash launcher/install.sh [--yes])" in r.stdout and "① the machine" not in r.stdout,
+check(r.returncode == 1 and "ruach install stopped: no option --bogus here (bash launcher/install.sh [--yes | --sing-now | --everything])" in r.stdout and "① the machine" not in r.stdout,
       "install.sh refuses an option it does not know before any step")
 MR = KIT / "heresy" / "tools" / "make-release.sh"
 if MR.is_file():

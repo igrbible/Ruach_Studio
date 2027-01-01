@@ -11,6 +11,9 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+import failwords
+
+import take_audio
 
 XFADE = 0.06                    # the crossfade at each join, s (a half cosine, its middle on the cut)
 EDGE = 0.01                     # a cropped start or end faded over this much, s, so it does not click
@@ -118,16 +121,14 @@ def stretch(src, factor, out):
     p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-af", af, "-c:a", codec, "-ar", str(info.samplerate), str(out)],
                        capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
     if p.returncode != 0:
-        raise RuntimeError("ffmpeg could not stretch it: " + (p.stderr.strip().splitlines() or ["?"])[-1][-300:])
+        raise RuntimeError("ffmpeg could not stretch it: " + failwords.cause(p.stderr, "?", code=p.returncode))
     return {"seconds": sf.info(str(out)).frames / info.samplerate, "by": by}
 
 
 def make(outputs, name, body, take_dir):
     """A new take beside name, its sound edited (body: {op: crop | remove | arrange | speed, spans, factor, abc, title}): its folder's name."""
     src = take_dir(name)
-    wav = src / "audio.wav"
-    if not wav.is_file():
-        raise FileNotFoundError("this take has no audio.wav to edit")
+    wav = take_audio.wav(src)                            # HERESY 3571: a take sung to MP3 is edited from its decoded sound; the new take is a WAV
     op = str(body.get("op") or "")
     if op not in ("crop", "remove", "arrange", "speed"):          # HERESY 1714: arrange
         raise ValueError("op: crop, remove, arrange or speed")

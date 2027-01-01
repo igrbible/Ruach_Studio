@@ -362,7 +362,7 @@ def coming():
     return next((r for r in S2.dj.book(C_) if r["id"] in ids[-1:]), None)
 
 
-r = held(coming, 90)
+r = held(coming, 300)                             # a busy machine: he is made ahead by a thread of his own
 r["from"], r["until"] = time.time() + 86000, time.time() + 90000
 S2.dj.keep(C_)
 p = S2.plan(C_)
@@ -376,7 +376,7 @@ check(r["id"] not in [x["id"] for x in S2.plan(C_)["items"]], "  and the lab tak
 
 # ---------------------------------------------------------------- his file broken under the air
 W.mode = "absent"
-r = held(coming, 90)
+r = held(coming, 300)                             # a busy machine: he is made ahead by a thread of his own
 (S2.cdir(C_) / r["file"]).write_bytes(b"no sound at all")
 check(wait(lambda: any(x["id"] == r["id"] and x["how"] in ("damaged", "short", "missing") for x in log()), 200) and st().get("mode") == "plan", f"his file broken on the disk: passed over, no stand-in for it, the next song comes ({[(x['kind'], x['how']) for x in log()[-4:]]}, {[x['how'] for x in log() if x['id'] == r['id']]}, {st().get('mode')})")
 

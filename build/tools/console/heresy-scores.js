@@ -74,7 +74,7 @@
         if (b.dataset.sc === "close") return close();
         if (b.dataset.sc === "use") return use(+b.dataset.i);
       });
-      box.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.querySelector(".hd-back")) { e.preventDefault(); close(); } });
+      RuachEsc.on(box, function () { close(); }, { when: function () { return box.contains(document.activeElement); } });
     }
     return box;
   }

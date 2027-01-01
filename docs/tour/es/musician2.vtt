@@ -1,0 +1,281 @@
+WEBVTT
+Kind: captions
+Language: es
+Title: El Músico, más de cerca
+Voice: musician2.opus
+
+NOTE title: El Músico, más de cerca
+
+room
+00:00:00.000 --> 00:00:06.834
+Estamos otra vez en el Músico. Ya has hecho una canción o dos, y quieres que la próxima sea mejor.
+
+room.2
+00:00:07.254 --> 00:00:20.514
+Iremos por donde va una canción: el estilo, la letra, la partitura, los números. Luego, una melodía tuya, y qué hacer con una canción que casi está bien.
+
+room.3
+00:00:20.934 --> 00:00:29.244
+No lo necesitas todo hoy. Toma una cosa, ve a probarla, y vuelve. Yo recordaré dónde nos paramos.
+
+NOTE title: Las palabras que el modelo conoce
+
+known
+00:00:29.994 --> 00:00:40.365
+En cuanto escribes un estilo, debajo aparecen unos botoncitos. Son las palabras que el Estudio conoce: géneros, instrumentos, voces.
+
+known.2
+00:00:40.785 --> 00:00:52.383
+Los números dicen cuántas canciones llevaban esa palabra mientras nuestros modelos aprendían. El cello estaba en cientos de ellas, así que se han cruzado con él a menudo.
+
+known.3
+00:00:52.803 --> 00:01:03.340
+Una palabra al final del todo, pálida y sin número, nunca estuvo en sus lecciones. Por eso los nombres sencillos te sirven más que la poesía.
+
+known.4
+00:01:03.760 --> 00:01:11.614
+Y aun así, un nombre en el estilo es solo una petición. Si se ha cumplido, te lo dirán tus oídos.
+
+NOTE title: Di lo que quieres, y dilo breve
+
+short
+00:01:12.364 --> 00:01:23.592
+No escribas lo que no quieres. Escribes «sin batería», y la batería sigue ahí. Lo probamos de oído, y esas palabras solo ahogan el canto.
+
+short.2
+00:01:24.012 --> 00:01:34.303
+Di qué debe sonar en su lugar: solo voz y piano. Si aun así se te escapa una negación, el Estudio te pregunta antes de cantar.
+
+short.3
+00:01:34.723 --> 00:01:47.703
+Y sé breve. El pequeño contador junto a la palabra «Estilo» está más a gusto por debajo de doscientos caracteres. Por encima de ochocientos no se canta nada hasta que lo acortes.
+
+NOTE title: Quién canta
+
+singer
+00:01:48.453 --> 00:01:57.171
+Estos dos signos son la voz de un hombre y la de una mujer. Una pulsación la escribe en el estilo, y otra la quita.
+
+singer.2
+00:01:57.591 --> 00:02:11.022
+Para un dúo, nombra las voces en la letra. En una línea aparte, entre corchetes, escribe Vocal: Female. Más abajo, donde entra él, Vocal: Male.
+
+singer.3
+00:02:11.442 --> 00:02:23.330
+Pon Spoken en lugar de Vocal, y los versos se dicen, no se cantan. También esto es una petición, y de vez en cuando el modelo tiene ideas propias.
+
+NOTE title: Los corchetes
+
+tags
+00:02:24.080 --> 00:02:38.623
+No hace falta recordar los nombres de las partes. Escribe un corchete de apertura al principio de una línea, y se abre una lista, en el orden en que avanza una canción. Elige con las flechas y pulsa Enter.
+
+tags.2
+00:02:39.043 --> 00:02:48.402
+Pruébalo cuando termine nuestro paseo. Los nombres marcados con TEST son una apuesta, porque el modelo puede cantarlos como palabras.
+
+tags.3
+00:02:48.822 --> 00:02:57.410
+Si traes una letra de otro sitio, mira primero los encabezados. Chorus sin sus corchetes es una palabra más que cantar.
+
+tags.4
+00:02:57.830 --> 00:03:07.158
+Una pequeña sorpresa: bajo Intro el modelo casi nunca canta. Si tu canción empieza con unas palabras, ponlas bajo Verse.
+
+NOTE title: Cómo leer las barras
+
+bars
+00:03:07.908 --> 00:03:20.940
+En cuanto hay letra aquí, cada verso recibe una barra y un número, que cuenta sus sílabas. La marca vertical alta muestra cuánto suelen medir tus versos en esa parte de la canción.
+
+bars.2
+00:03:21.360 --> 00:03:38.957
+Verde, está cerca de la marca. Ámbar, un poco apartado. Rojo, lejos. Pero el rojo no es un error. Un verso largo se canta con prisa, así que pártelo, o acórtalo, o déjalo, si así lo querías.
+
+bars.3
+00:03:39.377 --> 00:03:53.402
+Hay un aviso al que vale la pena hacer caso: «Etiquetas sin cerrar o perdidas». Lo que viene detrás de un corchete abierto puede perderse de la canción. Pulsa el aviso, y te lleva al sitio.
+
+NOTE title: Cuando desaparece el puente
+
+follow
+00:03:54.152 --> 00:04:04.896
+Escribiste un puente, y la canción volvió sin él. Pasa. El modelo planea las partes por su cuenta, y el puente es lo que más a menudo se deja.
+
+follow.2
+00:04:05.316 --> 00:04:11.335
+Pulsa «Seguir mis secciones», y el plan conserva las partes que escribiste, en tu orden.
+
+follow.3
+00:04:11.755 --> 00:04:25.679
+Está apagado hasta que lo pides, porque cada parte alarga la canción. Donde mejor va es hasta unos cuatro minutos. Así que enciéndelo cuando se haya perdido algo, y déjalo en paz cuando no.
+
+NOTE title: Mira la partitura antes de cantarla
+
+score
+00:04:26.429 --> 00:04:33.829
+Una canción tarda minutos. Su partitura, segundos. Por eso compensa mirar antes de cantar.
+
+score.2
+00:04:34.249 --> 00:04:49.909
+Con el estilo y la letra en su sitio, pulsa «Crear la partitura ABC». La partitura cae en el recuadro de abajo, todavía sin sonido, y entonces «Generar canción» canta exactamente esa.
+
+score.3
+00:04:50.329 --> 00:05:08.563
+O pulsa «Varias partituras». Suelen llegar tres, y esperan en la página «Generación», una debajo de otra. De las que cantan todas tus partes, el Estudio señala la más larga. Una flechita pone en el recuadro la que te guste.
+
+score.4
+00:05:08.983 --> 00:05:17.849
+En el recuadro parece un código secreto. Pulsa justo debajo «Leer como notación», y son notas de toda la vida.
+
+NOTE title: La partitura se queda en el recuadro
+
+stays
+00:05:18.599 --> 00:05:30.274
+Una partitura que pones en este recuadro no se va sola. La canción siguiente también la sigue, compás a compás, aunque lleve otras palabras y otro estilo.
+
+stays.2
+00:05:30.694 --> 00:05:40.924
+Así que, si una canción nueva sale con una melodía vieja, mira aquí primero. «Quitar la partitura», abajo, vacía el recuadro.
+
+stays.3
+00:05:41.344 --> 00:05:54.203
+El Estudio suele preguntar antes de cantar. «Con esta partitura» te da la misma melodía con ropa nueva. «Una partitura nueva» deja que el modelo lo piense todo desde cero.
+
+NOTE title: Los números, y el camino de vuelta
+
+numbers
+00:05:54.953 --> 00:06:02.987
+Esto es «Muestreo», una página entera de números. Puedes hacer buenas canciones sin tocar ninguno.
+
+numbers.2
+00:06:03.407 --> 00:06:16.702
+Si quieres algo distinto, toma un ajuste ya preparado de esta lista. ¿Cuesta entender las palabras? Prueba «Palabras adelante». ¿La canción se desboca? Prueba «Contenido».
+
+numbers.3
+00:06:17.122 --> 00:06:28.031
+¿Has movido algo, y ahora está peor? Aquí aparece la palabra «cambiado», con una flecha redonda al lado. La flecha lo devuelve todo a su sitio.
+
+numbers.4
+00:06:28.451 --> 00:06:39.922
+Solo un aviso. Más abajo hay dos controles, «Guía» y «Guía de la letra». No los pongas nunca iguales, o las palabras empezarán a irse a la deriva.
+
+NOTE title: Cuánto durará la canción
+
+length
+00:06:40.672 --> 00:06:48.852
+«Duración máxima» es un techo, no un deseo. La canción termina sola, donde termina su partitura.
+
+length.2
+00:06:49.272 --> 00:06:56.643
+Ponla en tres minutos, y una canción pensada para cinco se corta por la mitad. Así que déjala en ocho.
+
+length.3
+00:06:57.063 --> 00:07:06.265
+Para una canción más larga, escribe más letra, o regálale a la banda un Interlude. Para una más corta, quita una estrofa.
+
+NOTE title: Los dados
+
+seeds
+00:07:07.015 --> 00:07:19.714
+Una semilla es una tirada de dados. Mientras este campo está vacío, cada pulsación es una tirada nueva. Así que nunca juzgues un estilo por una sola canción.
+
+seeds.2
+00:07:20.134 --> 00:07:32.510
+Un número en el campo significa la misma tirada otra vez. Si cada pulsación te trae la misma canción, mira aquí. Pulsa los dados, y el número desaparece.
+
+seeds.3
+00:07:32.930 --> 00:07:47.535
+Hay tres: una para la partitura, otra para la música y otra para el sonido. Conserva el número de la partitura, vuelve a tirar para la música, y la misma partitura se interpreta de otra manera.
+
+NOTE title: Una melodía tuya
+
+hum
+00:07:48.285 --> 00:07:54.645
+¿Te persigue una melodía desde esta mañana? Tararéala en el teléfono y trae el archivo aquí.
+
+hum.2
+00:07:55.065 --> 00:08:08.592
+Elige «Solo la melodía vocal» y pulsa «Transcribir». Tu melodía vuelve como notas en el recuadro de la partitura. Después el modelo la canta y levanta una banda a su alrededor.
+
+hum.3
+00:08:09.012 --> 00:08:17.563
+Si solo tarareaste el principio, marca «Solo el comienzo» debajo de la partitura, y el modelo escribe el resto.
+
+hum.4
+00:08:17.983 --> 00:08:28.214
+Mira las notas antes de cantarlas, porque el Estudio puede oír mal. Solo toma la melodía, así que las palabras te toca escribirlas a ti.
+
+NOTE title: Sobre tu propia base
+
+backing
+00:08:28.964 --> 00:08:39.087
+Quizá la música ya la tienes: tu guitarra, o una banda entera sin cantante. Esta tarjeta, «Sobre mi base», le pone una voz.
+
+backing.2
+00:08:39.507 --> 00:08:53.644
+Elige el archivo y pulsa «Leer la pista». El Estudio oye su tonalidad, su tempo y sus partes. Si tu letra todavía está vacía, te escribe ahí los nombres de las partes.
+
+backing.3
+00:08:54.064 --> 00:09:04.693
+Escribe tus versos debajo y pulsa «Cantar encima». Aquí la melodía la pone el modelo. Si quieres la tuya, vuelve un paso atrás.
+
+backing.4
+00:09:05.113 --> 00:09:10.870
+Tu grabación no cambia nunca. Casi ocho minutos es lo más largo que admite.
+
+NOTE title: Otra vez, de varias maneras
+
+again
+00:09:11.620 --> 00:09:25.826
+¿Una canción está casi, pero todavía no? Pulsa los tres puntos, o el botón derecho del ratón sobre la canción, y busca «Regenerar». Detrás de esa palabra viven varias cosas distintas.
+
+again.2
+00:09:26.246 --> 00:09:40.849
+«Usar como base» trae de vuelta las palabras, el estilo y los ajustes, y deja atrás la partitura vieja. Obtienes una canción nueva con la misma idea. Casi siempre es esta la que quieres.
+
+again.3
+00:09:41.269 --> 00:09:56.363
+«Nueva toma» hace lo contrario. Trae de vuelta esta misma música. Cambia las palabras cuanto quieras, y seguirás oyendo la misma canción, hasta que pulses «Soltar los códigos» en la página «Plan».
+
+NOTE title: Quédate con lo bueno
+
+keep
+00:09:57.113 --> 00:10:04.012
+A menudo una canción empieza de maravilla y luego se pierde. Páusala donde todavía iba bien.
+
+keep.2
+00:10:04.432 --> 00:10:21.268
+Pulsa el botón derecho del ratón sobre la onda, luego «Regenerar» y después «Regenerar desde». Tu momento ya está escrito ahí. Todo lo de antes se queda, y el resto se hace de nuevo, con las mismas palabras.
+
+keep.3
+00:10:21.688 --> 00:10:37.603
+Y si una canción no sabe cuándo parar, páusala en su verdadero final. En el mismo menú elige «Editar», y luego «Terminar en». En los dos casos recibes una toma nueva, y la vieja se queda contigo.
+
+NOTE title: Un cambio cada vez
+
+history
+00:10:38.353 --> 00:10:51.508
+Y ahora, una costumbre que lleva a buenas canciones. Conserva el nombre, cambia una cosa, cántala y escucha. Cambia cinco a la vez, y nunca sabrás cuál ayudó.
+
+history.2
+00:10:51.928 --> 00:11:12.490
+Este relojito recuerda todo el camino: cada versión que has cantado con ese nombre. La lista se abre a la derecha, y si no la ves ahí, pulsa «Generación». Haz clic en dos versiones, y verás la diferencia línea a línea. Una más antigua puede volver al formulario.
+
+history.3
+00:11:12.910 --> 00:11:26.725
+Y cuando no sepas elegir entre dos, pulsa el botón derecho del ratón sobre una y toma «Comparar con sus homónimas». Suenan desde el mismo segundo, y tu oído decide enseguida.
+
+NOTE title: Ve a hacer una
+
+bye
+00:11:27.475 --> 00:11:38.686
+Palabras sencillas, y pocas. Nombres entre corchetes. Una mirada a la partitura, y un cambio cada vez. En eso está casi todo el oficio.
+
+bye.2
+00:11:39.106 --> 00:11:48.092
+Lo demás puede esperar hasta que lo eches de menos. Este capítulo se queda en la lista de salas, y puedes volver a cualquiera de sus pasos.
+
+bye.3
+00:11:48.512 --> 00:11:56.788
+Y ahora ve a hacer una. Y cuando sean tantas que no las recuerdes, el Bibliotecario te ayudará a encontrar las buenas.

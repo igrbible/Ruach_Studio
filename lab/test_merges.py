@@ -50,7 +50,13 @@ with tempfile.TemporaryDirectory() as d:
     gguf(paths.engine_gguf("YuE2-3B-BF16.gguf", kit), [("general.architecture", 8, s("yue2"))])
     paths.at(paths.ENGINE_OWN, kit).mkdir(parents=True)
     paths.engine_gguf("YuE2-3B-Broken-BF16.gguf", kit).write_bytes(b"NOPE")   # a merge of the user's own
+    # HERESY 3598: our grown model's own name, v1 and v2 under one file name; nobody else's header is passed on
+    gguf(paths.engine_gguf("YuE2-RS-FTW-4.6B-Q8_0.gguf", kit), [("general.architecture", 8, s("yue2")), ("general.name", 8, s("YuE2-RS-FTW-4.6B v2"))])
+    gguf(paths.engine_gguf("YuE2-RS-FTW-4.6B-Q6_K.gguf", kit), [("general.architecture", 8, s("yue2")), ("general.name", 8, s("YuE2-RS-FTW-4.6B"))])
+    gguf(paths.engine_gguf("YuE2-RS-FTW-4.6B-BF16.gguf", kit), [("general.architecture", 8, s("yue2")), ("general.name", 8, s("a kitchen's own name"))])
     r = merges.merges(kit)
+    check("the grown model's own name from its header, a stranger's words never (3598)",
+          r["names"] == {"RS-FTW-4.6B-Q8_0": "YuE2-RS-FTW-4.6B v2", "RS-FTW-4.6B-Q6_K": "YuE2-RS-FTW-4.6B"}, r["names"])
     got = r["merges"].get("IRA-Q8_0") or []
     check("a merge's adapters read from the header past string and number arrays, at their strengths",
           [(x["ar"], x["nar"]) for x in got] == [(0.75, 0), (0, 0.85), (0.32, 0), (0, 0.5)], got)

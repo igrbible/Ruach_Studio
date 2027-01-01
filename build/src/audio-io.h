@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cpu-count.h"
 #include "atomic-write.h"   // HERESY 2371
 // audio-io.h: unified audio read/write for WAV and MP3.
 // Reads any WAV (PCM16/float32, mono/stereo, any rate) or MP3.
@@ -548,7 +549,7 @@ static std::string audio_encode_mp3(const float * audio,
     // thread count: all logical cores. MP3 is ALU-bound with small working set,
     // hyperthreads help (unlike GGML GEMM which shares SIMD units).
     // minimum ~2s per chunk so filter warmup at boundaries is negligible.
-    int n_threads = (int) std::thread::hardware_concurrency();
+    int n_threads = cpus_given();   // HERESY 3574
     if (n_threads < 1) {
         n_threads = 1;
     }

@@ -29,6 +29,7 @@ import sys
 import threading
 import zlib
 from pathlib import Path
+import failwords
 
 LIMIT_MB = 200
 MIN_S, MAX_S = 0.1, 6 * 3600
@@ -611,7 +612,7 @@ def _decode(path, head, limit_s=DECODE_S):
         raise Refused(W_SLOW.format(name, limit_s))
     said = (err[0] if err else b"").decode("utf-8", "replace").strip().replace(str(path), name)   # the words name the file, never where it lies
     if rc != 0 or said:
-        raise Refused(W_BODY.format(name, (said.splitlines() or [f"ffmpeg ended with code {rc}"])[-1].strip()[-200:]))
+        raise Refused(W_BODY.format(name, failwords.cause(said, f"ffmpeg ended with code {rc}")))
     secs = total // (width * ch) / head.rate
     if not MIN_S <= secs <= MAX_S:
         raise Refused(W_BOUNDS.format(name))

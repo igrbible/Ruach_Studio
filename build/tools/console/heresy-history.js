@@ -251,6 +251,13 @@
     var stem = cut.join("").replace(/[\s·\-—–_,;:|([{→↔]+$/u, "");
     return (stem || cut.join("")) + end;
   }
+  // HERESY 3571: the one way from a person's title to a saved file's name (window.RuachFileName): its letters stay whatever the alphabet, only what no
+  // disk takes goes (the signs Windows refuses, control characters, a dot at either end). Six downloads kept the Latin letters alone: every Russian,
+  // Greek or Hebrew song was «song.abc», one for all
+  function fileNameOf(text, spare) {
+    return String(text == null ? "" : text).replace(/[\u0000-\u001f\u007f\\/:*?"<>|\s]+/g, " ").replace(/^[\s.]+|[\s.]+$/g, "") || spare || "song";
+  }
+  window.RuachFileName = fileNameOf;
   function dispName(cd) {                                     // Content-Disposition's name, for a link that gives none of its own
     var m = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(cd || ""), n = /filename\s*=\s*"?([^";]+)"?/i.exec(cd || "");
     try { if (m) return decodeURIComponent(m[1].trim()); } catch (e) { /* the plain name below */ }
@@ -520,6 +527,7 @@
       '<div class="hist-list" id="histList" role="list"></div><p class="hist-foot" id="histFoot"></p></div>';
     document.body.appendChild(back);
     ui = { back: back, list: back.querySelector("#histList"), find: back.querySelector("#histFind") };
+    RuachEsc.on(back, close);
     back.addEventListener("mousedown", function (e) { if (e.target === back) close(); });
     back.addEventListener("click", function (e) {
       var b = e.target.closest("[data-hist-tab]");
@@ -692,11 +700,6 @@
     e.preventDefault();
     if (document.querySelector(".hd-back.is-on")) return;           // a question open: it is answered first
     if (isOpen(k)) close(); else show(k);
-  }, true);
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape" || !isOpen() || document.querySelector(".hd-back.is-on, .hreact-pal")) return;
-    e.preventDefault(); e.stopPropagation();
-    close();
   }, true);
 
   function init(hooks) { H = hooks || {}; sync(); }

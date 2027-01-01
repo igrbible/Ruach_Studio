@@ -2,101 +2,102 @@ WEBVTT
 Kind: captions
 Language: pt
 Title: Boas-vindas
+Voice: welcome.opus
 
 NOTE title: Boas-vindas
 
 hello
-00:00:00.000 --> 00:00:04.571
-Dou-te as boas-vindas, caro companheiro da nossa heresia do som.
+00:00:00.000 --> 00:00:04.350
+Boas-vindas, caro companheiro da nossa heresia do som.
 
 hello.2
-00:00:04.921 --> 00:00:11.850
-Este é o Ruach Studio. Entram palavras, saem canções, e quem as canta é o teu próprio computador.
+00:00:04.770 --> 00:00:13.272
+Este é o Ruach Estúdio. Entram palavras, saem canções, e quem canta é o seu próprio computador.
 
 hello.3
-00:00:12.200 --> 00:00:18.771
-Sou o teu guia. Vou caminhar ao teu lado de sala em sala e dizer-te para que serve cada uma.
+00:00:13.692 --> 00:00:21.269
+Eu sou o seu guia. Vou caminhar ao seu lado de sala em sala e dizer para que serve cada uma.
 
 NOTE title: Como caminhamos
 
 controls
-00:00:19.571 --> 00:00:26.000
-Aqui não há pressa. «Próximo» leva-nos um passo adiante, «Voltar» traz-nos um passo atrás.
+00:00:22.019 --> 00:00:29.777
+Aqui não há pressa. «Próximo» nos leva um passo adiante, e «Voltar» nos traz um passo atrás.
 
 controls.2
-00:00:26.350 --> 00:00:30.064
-«Tocar» deixa-me seguir sozinho, «Pausar» segura-me.
+00:00:30.197 --> 00:00:35.443
+«Tocar» me deixa seguir sozinho, e «Pausar» me segura.
 
 controls.3
-00:00:30.414 --> 00:00:37.343
-A pequena lista em cima mostra todas as salas. Sai quando quiseres: eu lembro-me de onde parámos.
+00:00:35.863 --> 00:00:43.951
+A pequena lista no alto mostra todas as salas. Saia quando quiser: eu me lembro de onde paramos.
 
-NOTE title: A tua língua
+NOTE title: A sua língua
 
 language
-00:00:38.143 --> 00:00:44.071
-Estas duas letras são a língua da página. Carrega nelas e escolhe a tua. São treze.
+00:00:44.701 --> 00:00:51.965
+Estas duas letras são a língua da página. Clique nelas e escolha a sua. São treze.
 
 language.2
-00:00:44.421 --> 00:00:51.636
-O pequeno sinal ao lado transforma o dia em noite, quando a página é clara demais para os teus olhos.
+00:00:52.385 --> 00:01:00.480
+O pequeno sinal ao lado transforma o dia em noite, quando a página está clara demais para os seus olhos.
 
 language.3
-00:00:51.986 --> 00:00:54.700
-Eu, por agora, só falo inglês e russo.
+00:01:00.900 --> 00:01:06.160
+Eu já falo várias delas. Nas outras, por enquanto, falo inglês.
 
 NOTE title: As salas
 
 rooms
-00:00:55.500 --> 00:00:59.429
-Estas são as salas, pela ordem em que nasce uma canção.
+00:01:06.910 --> 00:01:10.902
+Estas são as salas, na ordem em que nasce uma canção.
 
 rooms.2
-00:00:59.779 --> 00:01:07.350
-O Músico cria-a. O Leitor lê em voz alta. O Escritor guarda as tuas palavras e ajuda-te a encontrar novas.
+00:01:11.322 --> 00:01:21.111
+O Músico cria a canção. O Leitor lê em voz alta. O Escritor guarda as suas palavras e ajuda a encontrar novas.
 
 rooms.3
-00:01:07.700 --> 00:01:18.486
-O Lapidador trata do som já pronto. O Pintor pinta uma capa, o Videógrafo planeia um clipe, e o Treinador ensina o modelo com as tuas próprias canções.
+00:01:21.531 --> 00:01:34.106
+O Lapidador cuida do som já pronto. O Pintor pinta uma capa, o Videógrafo planeja um clipe, e o Treinador ensina o modelo com as suas próprias canções.
 
 rooms.4
-00:01:18.836 --> 00:01:24.550
+00:01:34.526 --> 00:01:40.172
 O Bibliotecário fica um pouco à parte, porque guarda tudo o que os outros fazem.
 
 rooms.5
-00:01:24.900 --> 00:01:30.186
-Num telefone encontras três delas: o Músico, o Escritor e o Bibliotecário.
+00:01:40.592 --> 00:01:47.523
+No celular você encontra três delas: o Músico, o Escritor e o Bibliotecário.
 
-NOTE title: O teu espaço
+NOTE title: O seu espaço
 
 workspace
-00:01:30.986 --> 00:01:38.629
-Este é o teu espaço de trabalho. Pensa nele como na prateleira à tua frente: cada canção nova vai lá parar.
+00:01:48.273 --> 00:01:57.339
+Este é o seu espaço de trabalho. Pense nele como a prateleira à sua frente: cada canção nova vai parar ali.
 
 workspace.2
-00:01:38.979 --> 00:01:47.764
-Podes ter quantas prateleiras quiseres, uma por álbum ou uma por estado de espírito. Carrega aqui para mudar de prateleira.
+00:01:57.759 --> 00:02:08.424
+Você pode ter quantas prateleiras quiser, uma para cada álbum ou uma para cada estado de espírito. Clique aqui para mudar de prateleira.
 
 NOTE title: Uma luzinha
 
 lamp
-00:01:48.564 --> 00:01:55.636
-Esta luzinha é o motor. Verde, está pronto. Âmbar, está ocupado. Vermelha, alguma coisa correu mal.
+00:02:09.174 --> 00:02:18.959
+Esta luzinha é o motor. Verde, está pronto. Âmbar, está ocupado. Vermelha, algo deu errado.
 
 lamp.2
-00:01:55.986 --> 00:02:01.057
-Carrega nela, e vês o que está a correr agora e o que espera a sua vez.
+00:02:19.379 --> 00:02:25.059
+Clique nela, e você vê o que está rodando agora e o que espera a sua vez.
 
-NOTE title: Tudo o resto
+NOTE title: Todo o resto
 
 more
-00:02:01.857 --> 00:02:08.714
-Atrás dos três traços está tudo o resto: o modelo, o Motor, o aspeto da página e o guia escrito.
+00:02:25.809 --> 00:02:35.382
+Atrás dos três traços está todo o resto: o modelo, o Motor, a aparência da página e o guia escrito.
 
 more.2
-00:02:09.064 --> 00:02:15.136
-Eu também moro aqui. Para me chamares de qualquer sala, segura Shift e carrega em F1.
+00:02:35.802 --> 00:02:42.711
+Eu também moro aqui. Para me chamar de qualquer sala, segure Shift e aperte F1.
 
 more.3
-00:02:15.486 --> 00:02:17.057
+00:02:43.131 --> 00:02:45.150
 E agora, vamos entrar.

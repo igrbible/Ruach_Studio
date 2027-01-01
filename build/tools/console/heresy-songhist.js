@@ -83,8 +83,8 @@
       box.addEventListener("keydown", function (e) {
         var row = e.target.closest(".sh-row[data-n]");
         if (row && e.target === row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(row.dataset.n); }
-        if (e.key === "Escape" && !document.querySelector(".hd-back")) { e.preventDefault(); close(); }
       });
+      RuachEsc.on(box, function () { close(); }, { when: function () { return box.contains(document.activeElement); } });
     }
     return box;
   }
@@ -132,7 +132,7 @@
     var chips = v.takes.slice().reverse().map(function (t) {
       var r = H.rating(t.name), marks = (t.favorite ? "⭐" : "") + (r > 0 ? "👍" : r < 0 ? "👎" : "");
       var tip = H.title(t) + (t.seconds ? " · " + H.clock(t.seconds) : "") + "\n" + tr("A click plays it, a double-click opens its card");
-      return '<button type="button" class="sh-take' + (r < 0 ? " is-down" : "") + '" data-take="' + esc(t.name) + '" data-tip="' + esc(tip) + '">' + esc(hour(t.created)) +
+      return '<button type="button" class="sh-take' + (r < 0 ? " is-down" : "") + '" data-take="' + esc(t.name) + '" data-tip="' + esc(tip) + '">' + esc(window.HeresyCollection && window.HeresyCollection.isBlind && window.HeresyCollection.isBlind(t.name) ? "\ud83e\udee3" : hour(t.created)) +
         (marks ? '<span class="sh-marks">' + marks + "</span>" : "") + "</button>";
     }).join("");
     return '<div class="sh-row' + (k === 0 ? " is-a" : k === 1 ? " is-b" : "") + (v.n === "form" ? " is-formrow" : "") + '" data-n="' + v.n + '" role="button" tabindex="0" aria-pressed="' + (k >= 0) + '">' +

@@ -47,7 +47,7 @@
   function getJson(path) {
     return fetch("/lab" + path).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); });
   }
-  function say(text, bad) { var el = $("mxState"); if (el) { el.textContent = text || ""; el.title = text || ""; el.classList.toggle("is-bad", !!bad); } }   // 1968: all of it in its tip
+  function say(text, bad) { S.said = [text || "", !!bad]; var el = $("mxState"); if (el) { el.textContent = text || ""; el.title = text || ""; el.classList.toggle("is-bad", !!bad); } }   // 1968: all of it in its tip
 
   // ---- what is kept: the mix of a set of a take, in this browser
   function keyOf() { return "yue2.mixer:" + (S.take ? S.take.name : "") + ":" + S.set; }
@@ -558,6 +558,7 @@
     S.owner = "";                                     // HERESY 1545: the mix in hand was the last take's
     S.take = take ? { name: take.name, label: take.label || take.name, seconds: take.seconds || 0 } : null;
     S.aud = null; S.grid.err = ""; S.grid.wait = false;   // HERESY 2313, 2317
+    S.said = null; S.loop = null; S.loopOn = false; S.sel = null; S.view = { zoom: 1, t0: 0 };   // HERESY 3573 (A-98): the last take's loop, its selection, its zoom and its words are that take's
     S.grid.on = recallFlag(gridKey(), !narratorTake());   // HERESY 2366: a Narrator's take opens with the grid off
     S.sets = []; S.set = ""; S.info = null; S.peaks = {};
     S.splitPick = null; S.splitOpen = false; S.specCmp = {};   // HERESY 3116
@@ -689,8 +690,8 @@
       "</span>" + packBtn("stemmers") + "</p>";   // HERESY 3329: with the button to the Stemmer engines' row in Engine → Models and LoRAs
     var msg = S.splitMsg || { t: "", bad: false };   // the split's own line: where the take has no stems yet, the head (and its line) is not there
     h += '<p class="row-hint mono mx-split-state' + (msg.bad ? " is-bad" : "") + '" id="mxSplitState"' + (msg.t ? "" : " hidden") + ">" + esc(msg.t) + packBtn(msg.pack) + "</p>";
-    return h + '<div class="mx-split-acts"><button type="button" class="btn primary small" id="mxSplitGo"' + (dup || S.splitBusy || !S.take ? " disabled" : "") + ">" + esc(tr("Split into lanes")) + "</button>" +
-      (first ? "" : '<button type="button" class="btn ghost small" id="mxSplitX">' + esc(tr("Cancel")) + "</button>") + "</div>";
+    return h + '<div class="mx-split-acts"><button type="button" class="btn primary small" id="mxSplitGo"' + (dup ? ' data-grey="This take is split so already"' : "") + (dup || S.splitBusy || !S.take ? " disabled" : "") + ">" + esc(tr("Split into lanes")) + "</button>" +
+      (first ? '<button type="button" class="btn ghost small" data-bring-stems="1">' + esc(tr("Bring your own stems\u2026")) + "</button>" : '<button type="button" class="btn ghost small" id="mxSplitX">' + esc(tr("Cancel")) + "</button>") + "</div>";
   }
   function splitPaint() {
     var host = $("mxSplitHost"), D = window.HeresyDerived;
@@ -718,19 +719,19 @@
       var secs = Math.round((Date.now() - t0) / 1000);
       splitSay(waiting ? tr("Waits for a card") + " · " + secs + " s" : tr("Forge is splitting: {0}… {1} s").replace("{0}", sp.name).replace("{1}", secs));
     }, 1000);
-    function ask() {
+    function ask(first) {
       var o = { name: take.name, mode: sp.mode };
       if (sp.word) o.engines = sp.word;
       if (hw) o.hw = hw;
-      return fetch("/lab/stems?" + q(o)).then(function (r) {
+      return fetch("/lab/stems?" + q(o) + window.HeresyJobs.by(first)).then(function (r) {
         return r.json().then(function (b) {
-          if (r.status === 202) { waiting = b.waiting || ""; return new Promise(function (res) { setTimeout(res, 3000); }).then(ask); }
+          if (r.status === 202) { waiting = b.waiting || ""; return new Promise(function (res) { setTimeout(res, 3000); }).then(function () { return ask(false); }); }
           if (!r.ok) { var e = new Error(b.error || "heresy-lab answered " + r.status); e.busy = b.busy; throw e; }
           return b;
         });
       });
     }
-    ask().then(function (m) {
+    ask(true).then(function (m) {
       if (!mine()) return;
       S.splitOpen = false;
       splitSay(tr("Split: {0} in {1} s").replace("{0}", sp.name).replace("{1}", Math.round(m.took || (Date.now() - t0) / 1000)));
@@ -738,6 +739,7 @@
       if (D && D.refresh) D.refresh();                 // the tree read again: the first split opens here, a second one is versions of these lanes
     }).catch(function (e) {
       if (!mine()) return;
+      if (window.HeresyJobs.byHand(e)) { splitSay(tr("Stopped")); return; }   // HERESY 3573
       var Dv = window.HeresyDerived;                   // HERESY 3329: refused for a part not here: its button too
       splitSay(tr("Could not split: {0}").replace("{0}", (e && e.message) || String(e)), true, Dv && Dv.stemPack ? Dv.stemPack(e && e.message) : "");
       if (e && e.busy && window.HeresyDialog && window.HeresyDialog.cardsBusy) {   // HERESY 3020: the cards busy: the processor, a wait, or Cancel
@@ -769,7 +771,7 @@
     var tick = setInterval(function () {
       if (mine()) say(tr("Forge is laying {0} on lanes\u2026 {1} s").replace("{0}", file.name).replace("{1}", Math.round((Date.now() - t0) / 1000)));
     }, 1000);
-    fetch("/lab/midi/lanes?" + q({ name: take.name, file: file.name }), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file })
+    fetch("/lab/midi/lanes?" + q({ name: take.name, file: file.name }) + window.HeresyJobs.by(true), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file })
       .then(function (r) { return r.json().then(function (b) { if (!r.ok && r.status !== 202) throw new Error(b.error || "heresy-lab answered " + r.status); return b; }); })
       .then(function (b) { return b.status === "queued" || b.status === "running" ? midiWait(take.name, b.id) : b; })
       .then(function (man) {
@@ -782,7 +784,7 @@
             (info && info.seconds > before + 0.01 ? "; " + tr("the project grew to {0}").replace("{0}", clock(info.seconds)) : ""), false];   // HERESY 3123
         });
       })
-      .catch(function (e) { said = [tr("The MIDI file could not be laid: {0}").replace("{0}", (e && e.message) || String(e)), true]; })
+      .catch(function (e) { said = window.HeresyJobs.byHand(e) ? [tr("Stopped"), false] : [tr("The MIDI file could not be laid: {0}").replace("{0}", (e && e.message) || String(e)), true]; })
       .then(function () { clearInterval(tick); S.midiBusy = false; if (mine()) { paintHead(); if (said) say(said[0], said[1]); } });   // the head drawn anew, its line said after it
   }
   function midiWait(name, id) {
@@ -793,6 +795,7 @@
         fetch("/lab/derived?name=" + encodeURIComponent(name), { priority: "low" }).then(function (r) { return r.json(); }).then(function (d) {
           var job = (d.running || []).filter(function (j) { return j.id === id; })[0], man = (d.derived || []).filter(function (m) { return m.id === id; })[0];
           if (man) return res(man);
+          if (window.HeresyJobs.stoppedIn(d, id)) return rej(new Error("stopped by hand"));   // HERESY 3573
           if (job && job.status === "failed") return rej(new Error(job.error || "failed"));
           setTimeout(look, 1500);
         }, function () { setTimeout(look, 3000); });
@@ -1068,9 +1071,8 @@
   function spxCancel(why) { spxClear(); S.spx = null; if (why) say(why); }
   function spxStart(n) {
     spxCancel();
-    var key = function (e) { if (e.key === "Escape" && S.spx) { e.preventDefault(); e.stopImmediatePropagation(); spxCancel(""); say(""); } };
-    S.spx = { n: n, off: function () { window.removeEventListener("keydown", key, true); } };
-    window.addEventListener("keydown", key, true);
+    S.spx = { n: n };
+    RuachEsc.on(function () { return !!S.spx; }, function () { spxCancel(""); say(""); }, { id: "spectral box", in: dawBox });
     say(tr("Drag a box over {0}'s spectrogram: its time and its pitch range; Esc cancels").replace("{0}", stripTitle(n)));
   }
   // G1-4, the verifier's follow-up: the box's lane times la..lb as the times of the version the lane plays, the way the lane plays and draws them: less
@@ -1127,7 +1129,7 @@
     if (!b || !b.box || !window.HeresyMenu) return;
     var out = function (e) { if (!(e.target.closest && e.target.closest(".hm-menu"))) spxCancel(""); };
     var offWas = b.off;
-    b.off = function () { offWas(); document.removeEventListener("pointerdown", out, true); };
+    b.off = function () { if (offWas) offWas(); document.removeEventListener("pointerdown", out, true); };
     setTimeout(function () { if (S.spx === b) document.addEventListener("pointerdown", out, true); }, 0);
     var bx = b.box;
     window.HeresyMenu.open(x, y, [
@@ -1186,8 +1188,8 @@
     }
     html += "</div>";
     if (S.info) html += '<div class="mx-dock" id="mxDock"' + (S.dock ? "" : " hidden") + "></div>";   // HERESY 1531: the console (heresy-console.js)
-    html += '<p class="row-hint mx-note">' + esc(tr("Everything set here is heard as it is set and mixed on Forge as it is heard: the same EQ, compressor, pan, room and delay. A drag along a wave selects: drag the selection to move it (Ctrl copies), its edges to change it, right-click it to fade it in or out, raise, lower or silence it; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and lay at the playhead, Delete silences, Ctrl+E splits, a double-click takes a segment whole. The line over a wave is its level: take it at a point up into a peak or down into a fade. A click plays from there; a right-click on a silence gives it back.")) + " " +   // HERESY 1968
-      esc(tr("A silenced stretch: its top corners fade into it and out of it (a double-click gives back 10 ms), its sides move it.")) + "</p>";   // HERESY 1542
+    html += '<p class="row-hint mx-note"><span>' + esc(tr("Everything set here is heard as it is set and mixed on Forge as it is heard: the same EQ, compressor, pan, room and delay. A drag along a wave selects: drag the selection to move it (Ctrl copies), its edges to change it, right-click it to fade it in or out, raise, lower or silence it; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and lay at the playhead, Delete silences, Ctrl+E splits, a double-click takes a segment whole. The line over a wave is its level: take it at a point up into a peak or down into a fade. A click plays from there; a right-click on a silence gives it back.")) + "</span> <span>" +   // HERESY 1968; 3570: two pieces, so each finds its words when the language changes
+      esc(tr("A silenced stretch: its top corners fade into it and out of it (a double-click gives back 10 ms), its sides move it.")) + "</span></p>";   // HERESY 1542
     body.innerHTML = html;
     if ($("dawPanel")) $("dawPanel").style.setProperty("--mx-lanes", String(Math.max(1, names().length)));   // HERESY 1499: the lanes share the screen
     paintHead();
@@ -1240,11 +1242,12 @@
       (proj ? "" : '<button type="button" class="mx-ms mx-print mx-astake' + (S.asTake ? " is-on" : "") + '" id="mxAsTake" role="checkbox" aria-checked="' + !!S.asTake + '" aria-label="' + esc(tr("As a separate take")) + '" data-tip-head="' + esc(tr("As a separate take")) + '" data-tip="' +
         esc(tr("Mix makes a branch of this take's tree and never touches the take. Ticked, the mix becomes a take of its own in the Library as well, «{0}», filed where this take stands, for Cover, the Refiner, the Videographer and the Narrator").replace("{0}", mixTitle((S.take && S.take.label) || "", "N"))) + '">+' + esc(tr("take")) + "</button>") +
       (S.busy && S.mixId ? '<button type="button" class="btn ghost small mx-stop" id="mxStop" data-tip="' + esc(tr("Stop the mix on Forge: nothing is made")) + '">' + esc(tr("Stop")) + "</button>" : "") +   // HERESY 1539
-      '<button type="button" class="btn primary small" id="mxMix"' + (S.info && !S.busy ? "" : " disabled") + ' data-tip="' + esc(tr(proj ? "Mix it on Forge as it is heard here: a branch of the tree, and a take of its own in the Library, from this project" : S.asTake ? "Mix it on Forge as it is heard here: a branch of the tree, and a take of its own in the Library" : "Mix it on Forge as it is heard here: a branch of the tree, its loudness measured")) + '">' + esc(tr("Mix")) + "</button>" +   // HERESY 3123; 3161
+      '<button type="button" class="btn primary small" id="mxMix"' + (S.info && !S.busy && !nothingToMix() ? "" : " disabled") + ' data-tip="' + esc(tr(nothingToMix() ? "Nothing to mix yet: lay a file, a layer or a note lane first" : proj ? "Mix it on Forge as it is heard here: a branch of the tree, and a take of its own in the Library, from this project" : S.asTake ? "Mix it on Forge as it is heard here: a branch of the tree, and a take of its own in the Library" : "Mix it on Forge as it is heard here: a branch of the tree, its loudness measured")) + '">' + esc(tr("Mix")) + "</button>" +   // HERESY 3123; 3161
       '<button type="button" class="btn ghost small icon-act mx-full" id="mxFull" aria-pressed="' + (isFull() ? "true" : "false") + '" aria-label="' + esc(tr(isFull() ? "Back from full screen" : "Full screen")) +
         '" data-tip="' + esc(tr("The DAW over the whole screen, each lane at its own height and the lanes scrolling inside; F11 here does the same. Esc, F11 or this button back")) + '">' +
         icon(isFull() ? "minimize" : "maximize", isFull() ? "\u2921" : "\u26f6") + "</button>" +   // HERESY 1499
       '<span class="row-hint mono mx-state" id="mxState"></span>';
+    if (S.said) say(S.said[0], S.said[1]);           // HERESY 3573 (A-45): the bar is drawn anew by whatever changes on the tree: what it said stays said
     soloPaint();                                      // HERESY 1754
   }
   // HERESY 1499 (Viktor 16.10.2026: «DAW будет самым интересным. И сразу внедряй переключение в максимальный full screen режим, и перехватывай
@@ -1252,6 +1255,9 @@
   // screen when the browser lets it; Esc, F11 or the button back. F11 on the Studio's tab is the Studio's: the DAW in sight goes full and
   // back, elsewhere the Studio itself full screen and back (Esc as well)
   function isFull() { return document.body.classList.contains("daw-full"); }
+  function dawBox() { return $("dawPanel"); }
+  // HERESY 3570: the stretch in hand let go before the window that holds the DAW closes (A-06)
+  RuachEsc.on(function () { return !!S.pick && inSight(); }, function () { var n = S.pick.n; S.pick = null; draw(n); say(""); }, { id: "daw selection", in: dawBox });
   function setFull(on) {
     var panel = $("dawPanel"), root = document.documentElement;
     if (!panel) return;
@@ -1259,6 +1265,7 @@
       panel.open = true;
       if (panel.parentNode !== document.body) { S.home = { parent: panel.parentNode, next: panel.nextSibling }; document.body.appendChild(panel); }   // out of any box that holds a fixed one
       document.body.classList.add("daw-full");
+      RuachEsc.on(isFull, function () { setFull(false); }, { id: "daw-full", box: dawBox });
       if (root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen().catch(function () { /* the window alone */ });
     } else {
       document.body.classList.remove("daw-full");
@@ -1276,7 +1283,6 @@
     if (b && !b.disabled && isFull()) setFull(false);
   }, true);
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && isFull() && !document.fullscreenElement && !document.querySelector(".hd-back")) { setFull(false); return; }
     if (e.key !== "F11" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     var panel = $("dawPanel"), inSight = panel && document.body.dataset.tab === "post" && panel.open && panel.getClientRects().length > 0;
@@ -1344,7 +1350,8 @@
       '<button type="button" class="mx-off-x" data-mx-off="0" aria-label="' + esc(tr("Back to 0")) + '" data-tip="' + esc(tr("Back to 0")) + '">\u00d7</button></span>';
   }
   // HERESY 1538: a lane's version without a dropdown: a click steps to the next (two compared as it plays), a right-click opens its devices
-  function verLabel(v) { return v.id ? resungLabel(spxLabel(v.label)) + (v.created ? " · " + v.created.slice(11) : "") : v.note ? v.label : tr("as split"); }   // DAW Ф3 · 08: a note lane's own by its name
+  function kindLabel(s) { return /^(Digital Gateway|Debuzz|Upscale|Remaster)( \u00b7 |$)/.test(s) ? s.split(" \u00b7 ").map(tr).join(" \u00b7 ") : s; }   // HERESY 3573 (A-100): the Studio's own step in the page's words
+  function verLabel(v) { return v.id ? kindLabel(resungLabel(spxLabel(v.label))) + (v.created ? " · " + v.created.slice(11) : "") : v.note ? v.label : tr("as split"); }   // DAW Ф3 · 08: a note lane's own by its name
   // a re-sung stretch's version, named by the lab «re-sung A · 0:20–0:24» (daw_resing._branch), said in the page's language (the skeptic, 03.12.2026)
   function spxLabel(l) {                             // G1-4: a spectral edit's version, named by the lab «spectral · healed · 0:12.3–0:13.1 · 700 Hz–1.3 kHz»
     var m = /^spectral \u00b7 (?:attenuated (\S+) dB|(healed)) \u00b7 (\S+) \u00b7 (\S+(?: kHz| Hz)?(?:–\S+(?: kHz| Hz))?)$/.exec(String(l || ""));
@@ -2378,6 +2385,8 @@
     for (var i = 1; i < TAPER.length; i++) if (p <= TAPER[i][1]) { var a = TAPER[i - 1], b = TAPER[i]; return a[0] + (p - a[1]) / (b[1] - a[1]) * (b[0] - a[0]); }
     return 12;
   }
+  var LUFS_FLOOR = -70;                               // HERESY 3573 (A-95): BS.1770's own floor: under it there is nothing to weigh (a rest read «−983 LUFS»)
+  function lufsShown(p) { var l = lufs(p); return l != null && l > LUFS_FLOOR ? l : null; }
   function loudReset() { return { z: [], win: [], tp: 0, max: -150, corr: 1, m: null, s: null, i: null, n: 0, st: [], lra: null }; }   // HERESY 1763: st, lra
   function lufs(p) { return p > 0 ? -0.691 + 10 * Math.log10(p) : null; }
   function lra(st) {                                 // HERESY 1763: EBU Tech 3342 as Plenio has it: −70 LUFS, then 20 LU under the mean of what passed; the 95th less the 10th percentile
@@ -2401,8 +2410,8 @@
     if (L.z.length > 400) L.z.splice(0, L.z.length - 400);
     L.tp = Math.max(L.tp, t.tp || 0);
     var k2 = L.z.length;
-    L.m = k2 >= 4 ? lufs(L.win[L.win.length - 1]) : null;
-    if (k2 >= 30) { var sum = 0; for (var i = k2 - 30; i < k2; i++) sum += L.z[i]; L.s = lufs(sum / 30); } else L.s = null;
+    L.m = k2 >= 4 ? lufsShown(L.win[L.win.length - 1]) : null;
+    if (k2 >= 30) { var sum = 0; for (var i = k2 - 30; i < k2; i++) sum += L.z[i]; L.s = lufsShown(sum / 30); } else L.s = null;
     if (++L.n % 10 === 0 || L.i == null) {          // integrated: gated at −70 LUFS, then 10 LU under the mean of what passed
       var abs = L.win.filter(function (w) { var l = lufs(w); return l != null && l > -70; });   // HERESY 1755: null (digital silence) is not above the gate
       if (abs.length) {
@@ -2818,7 +2827,6 @@
       pickSilence();
       return;
     }
-    if (k === "Escape" && S.pick) { var en = S.pick.n; S.pick = null; draw(en); say(""); return; }
     if ((k === "m" || k === "M" || k === "s" || k === "S") && S.focus) {
       e.preventDefault();
       var st = S.strips[S.focus] || (S.strips[S.focus] = {}), key = /m/i.test(k) ? "mute" : "solo";
@@ -3134,7 +3142,7 @@
   function fadeBoxClose() {
     var b = $("mxFadeBox");
     if (!b) return;
-    document.removeEventListener("pointerdown", b._out, true); window.removeEventListener("keydown", b._key, true);
+    document.removeEventListener("pointerdown", b._out, true);
     b.remove();
   }
   function fadeBox(n, r, x, y) {                     // the cut's two fades as sliders, by the pointer; Esc or a click away closes it
@@ -3170,8 +3178,7 @@
     b.style.left = Math.max(6, Math.min(x + 10, window.innerWidth - w - 6)) + "px";
     b.style.top = Math.max(6, Math.min(y + 10, window.innerHeight - h - 6)) + "px";
     b._out = function (e) { if (!b.contains(e.target)) fadeBoxClose(); };
-    b._key = function (e) { if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); fadeBoxClose(); } };   // its Esc its own: not the canvas window's under it
-    document.addEventListener("pointerdown", b._out, true); window.addEventListener("keydown", b._key, true);
+    document.addEventListener("pointerdown", b._out, true); RuachEsc.on(b, fadeBoxClose);
   }
   function compItem(n) {                             // HERESY 2948: the selection from another version of this stem (its versions but the lane's own)
     var cur = versionOf(n), vs = stemVersions(n).filter(function (v) { return v.path !== cur; });
@@ -3265,7 +3272,7 @@
     return { label: "Sing a window anew", icon: "♪", hint: "This stretch sung anew, two or three versions; its edges moved into the voice's rests; only the voice's lanes woven",
       action: function () { var a = rsRest(p.a, 0.6), b = rsRest(p.b, 0.6); rsAsk({ op: "window", a: a, b: b, section: "" }); } };
   }
-  function rsAskClose() { var b = RS.ask; if (!b) return; document.removeEventListener("pointerdown", b._out, true); window.removeEventListener("keydown", b._key, true); b.remove(); RS.ask = null; }
+  function rsAskClose() { var b = RS.ask; if (!b) return; document.removeEventListener("pointerdown", b._out, true); b.remove(); RS.ask = null; }
   function rsAsk(o) {                                 // what is sung anew, its words for a line, how many versions; Sing sends one POST
     rsAskClose();
     if (!S.take || !S.info) return;
@@ -3284,7 +3291,7 @@
     b.addEventListener("click", function (e) {
       var nb = e.target.closest("[data-rs-n]");
       if (nb) { Array.prototype.forEach.call(b.querySelectorAll("[data-rs-n]"), function (x) { x.setAttribute("aria-checked", String(x === nb)); }); return; }
-      if (e.target.closest("[data-rs-no]")) { rsAskClose(); return; }
+      if (e.target.closest("[data-rs-no]")) { RuachEsc.leave(b); return; }
       if (!e.target.closest("[data-rs-go]")) return;
       var n = +(b.querySelector('[data-rs-n][aria-checked="true"]') || {}).dataset.rsN || 2;
       var body = { name: S.take.name, set: S.set, op: o.op, a: o.a, b: o.b, section: o.section || "", versions: n }, ex = o.op === "line" ? [] : rsExpect(o.a, o.b);
@@ -3298,9 +3305,8 @@
     var bw = b.offsetWidth, bh = b.offsetHeight, panel = $("mxBody") || document.body, rr = panel.getBoundingClientRect();
     b.style.left = Math.max(6, Math.min(rr.right - bw - 16, window.innerWidth - bw - 6)) + "px";
     b.style.top = Math.max(6, Math.min(rr.top + 60, window.innerHeight - bh - 6)) + "px";
-    b._out = function (e) { if (!b.contains(e.target) && !(e.target.closest && e.target.closest(".hm-menu"))) rsAskClose(); };
-    b._key = function (e) { if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); rsAskClose(); } };
-    document.addEventListener("pointerdown", b._out, true); window.addEventListener("keydown", b._key, true);
+    b._out = function (e) { if (!b.contains(e.target) && !(e.target.closest && e.target.closest(".hm-menu"))) RuachEsc.leave(b, e); };   // HERESY 3570: its words are asked about, as on Esc
+    document.addEventListener("pointerdown", b._out, true); RuachEsc.on(b, rsAskClose, { asks: true });
     if (w) { w.focus(); w.select(); }
   }
   // G1-2 (TODO-2.0.0-PLUS: «Whisper проверяет, спела ли каждая версия свои слова»): the lab hears each version's voice over the stretch and looks
@@ -3491,7 +3497,7 @@
     back.addEventListener("mousedown", function (e) { if (e.target === back) layerClose(); });
     back.querySelector(".mxl-q").value = LAYER.q;
     back.querySelector(".mxl-q").addEventListener("input", function () { LAYER.q = this.value.trim().toLowerCase(); layerList(); });
-    document.addEventListener("keydown", layerKey, true);
+    RuachEsc.on(back, layerClose);
     if (LAYER.banks) layerList();
     else {
       back.querySelector(".mxl-list").innerHTML = '<li class="mxl-wait">' + (window.HeresyWait ? window.HeresyWait.panel(tr("Reading the shelf…")) : esc(tr("Reading the shelf…"))) + "</li>";   // HERESY 3105
@@ -3501,8 +3507,7 @@
     layerCard();
     back.querySelector(".mxl-q").focus();
   }
-  function layerKey(e) { if (e.key === "Escape" && $("mxLayer")) { e.preventDefault(); e.stopPropagation(); layerClose(); } }
-  function layerClose() { var b = $("mxLayer"); if (b) b.remove(); document.removeEventListener("keydown", layerKey, true); }
+  function layerClose() { var b = $("mxLayer"); if (b) b.remove(); }
   function layerShown() {
     return (LAYER.banks || []).filter(function (b) {
       return (!LAYER.kind || b.kind === LAYER.kind) && (!LAYER.q || [b.name, b.description, b.author, b.licence, b.id].join(" ").toLowerCase().indexOf(LAYER.q) >= 0);
@@ -3600,7 +3605,7 @@
       if (made || !job) {
         free();
         said(made ? tr("Laid: a strip of its own in the DAW") : "");
-        if (made) { if (window.HeresyDerived) window.HeresyDerived.refresh(); if (S.take && S.take.name === name) open(); }
+        if (made) { if (window.HeresyDerived) window.HeresyDerived.refresh(); if (S.take && S.take.name === name) reread(); }   // HERESY 3573 (A-97): its lane taken in, the mix in hand and its undo kept
         return;
       }
       setTimeout(function () { layerWatch(name, id, said); }, 2000);
@@ -3839,8 +3844,12 @@
       if (!v) return false;
       var all = presetsAll();
       if (!all[v] && Object.keys(all).length >= PRESET_MAX) { say(tr("{0} presets at most").replace("{0}", PRESET_MAX), true); return false; }
-      all[v] = presetOf(n); presetsKeep(all); say(tr("Preset «{0}» kept").replace("{0}", v));
-      return true;
+      // HERESY 3573 (A-47): a name kept already is asked about before it is written over
+      return (all[v] ? window.HeresyDialog.confirm(tr("«{0}» is kept already: put this one in its place?").replace("{0}", v), { ok: tr("Replace"), cancel: tr("Cancel") }) : Promise.resolve(true)).then(function (yes) {
+        if (yes !== true) return false;
+        all = presetsAll(); all[v] = presetOf(n); presetsKeep(all); say(tr("Preset «{0}» kept").replace("{0}", v));
+        return true;
+      });
     });
   }
   function presetLay(n, name) {
@@ -4208,21 +4217,22 @@
     if (!S.take || S.words.wait) return;
     var name = S.take.name;
     S.words.wait = true; S.words.err = ""; lanesPaint(); say(tr("Timing the words: Whisper hears the take (a minute or two)"));
-    var poll = function () {
-      return fetch("/lab/timing?name=" + encodeURIComponent(name))
+    var poll = function (first) {
+      return fetch("/lab/timing?name=" + encodeURIComponent(name) + window.HeresyJobs.by(first))   // HERESY 3573
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { code: r.status, d: d }; }); })
         .then(function (x) {
-          if (x.code === 202 || (x.d && (x.d.status === "queued" || x.d.status === "running"))) return new Promise(function (ok) { setTimeout(ok, 2500); }).then(poll);
+          if (x.code === 202 || (x.d && (x.d.status === "queued" || x.d.status === "running"))) return new Promise(function (ok) { setTimeout(ok, 2500); }).then(function () { return poll(false); });
           if (x.code >= 400 || !x.d || !x.d.rows) throw new Error((x.d && (x.d.error || x.d.message)) || ("HTTP " + x.code));
           return x.d;
         });
     };
-    poll().then(function (d) {
+    poll(true).then(function (d) {
       if (!S.take || S.take.name !== name) return;
       S.words = { name: name, rows: d.rows, wait: false, err: "", none: false, no: false }; lanesPaint(); say(tr("The words timed")); wordsPlace(name);
     }, function (e) {
       if (!S.take || S.take.name !== name) return;
-      S.words.wait = false; S.words.err = e.message || String(e); lanesPaint(); say(S.words.err, true);
+      var hand = window.HeresyJobs.byHand(e);          // HERESY 3573
+      S.words.wait = false; S.words.err = hand ? tr("Stopped") : e.message || String(e); lanesPaint(); say(S.words.err, !hand);
     });
   }
   function lanesPaint() {
@@ -4248,7 +4258,7 @@
   }
   function laneCanvas(sel) {
     var c = document.querySelector(sel);
-    if (!c || !S.info || c.parentNode.hidden) return null;
+    if (!c || !S.info || c.parentNode.hidden || !c.parentNode.clientWidth) return null;   // HERESY 3573 (A-94): never measured out of sight: it stood 50 px wide till a zoom
     var box = c.parentNode, w = Math.max(50, box.clientWidth), h = Math.max(10, box.clientHeight), dpr = window.devicePixelRatio || 1;
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + "px"; c.style.height = h + "px";
     var g2 = c.getContext("2d"), css = getComputedStyle(c);
@@ -4411,7 +4421,7 @@
     if (!S.take) return;
     var name = S.take.name, pick = function (spec, title) { return function () { refChoose(spec, title); }; };
     var build = function (d) {
-      var mine = (d.take || []).filter(function (r) { return r.spec !== "take:" + name || S.info.source !== "audio.wav"; });
+      var mine = (d.take || []).filter(function (r) { return r.spec !== "take:" + name || !/^audio\.(wav|flac|mp3)$/.test(S.info.source); });   // HERESY 3571: the take itself is «The sound as it came», in any format
       var own = d.own || [];
       window.HeresyMenu.open(x, y, [
         { label: "The sound as it came", icon: "○", checked: !S.ref.spec, hint: "The source the stems were split from", action: pick(null, "") },
@@ -4458,8 +4468,7 @@
       '<button type="button" class="btn ghost small mxl-x" data-x="1" aria-label="' + esc(tr("Close")) + '">×</button></div><ul class="mxl-list mx-refpick-list" role="listbox"></ul></div>';
     document.body.appendChild(back);
     var list = back.querySelector("ul"), inp = back.querySelector("input");
-    var shut = function () { back.remove(); document.removeEventListener("keydown", key, true); };
-    var key = function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(); } };
+    var shut = function () { back.remove(); };
     var show = function () {
       var qq = inp.value.trim().toLowerCase(), hits = all.filter(function (t) { return !S.take || t.name !== S.take.name; }).filter(function (t) { return !qq || (t.title + " " + t.name).toLowerCase().indexOf(qq) >= 0; }).slice(0, 200);
       list.innerHTML = hits.length ? hits.map(function (t) { return '<li><button type="button" class="mxl-row" data-take="' + esc(t.name) + '"><span class="mxl-name" translate="no">' + esc(t.title) + '</span><span class="mxl-meta mono" translate="no">' + esc(t.name) + "</span></button></li>"; }).join("")
@@ -4473,7 +4482,7 @@
       shut(); chosen(b.dataset.take, t ? t.title : b.dataset.take);
     });
     inp.addEventListener("input", show);
-    document.addEventListener("keydown", key, true);
+    RuachEsc.on(back, shut);
     show(); inp.focus();
   }
 
@@ -4526,6 +4535,7 @@
     if (!S.take || S.take.name !== name) return;
     getJson("/derived?" + q({ name: name })).then(function (d) {
       var run = (d.running || []).filter(function (j) { return j.id === id; })[0], made = (d.derived || []).filter(function (m) { return m.id === id; })[0];
+      if (window.HeresyJobs.stoppedIn(d, id)) return mixStopped(true);   // HERESY 3573
       if (run && run.status === "failed") { S.busy = ""; S.mixId = ""; paintHead(); say(run.error || tr("failed"), true); bounceFail(run.error || tr("failed")); return; }
       if (!made) {
         if (!run && ++S.mixGone >= 2) { S.busy = ""; S.mixId = ""; paintHead(); say(tr("The bounce is no longer running on Forge"), true); bounceFail(tr("The bounce is no longer running on Forge")); return; }
@@ -4565,17 +4575,22 @@
     else if (ag) say(tr("Bounced {0} again into a new lane: its lanes and the lane before muted, the mix as its lanes sound now (Ctrl+Z gives the lane before back)").replace("{0}", title));   // HERESY 3165
     else say(tr(ask.dry ? (carried ? "Bounced {0} dry into a lane of its own: its lanes muted, their room and delay carried onto its sends (Ctrl+Z puts them back)" : "Bounced {0} dry into a lane of its own: its lanes muted, without their room and delay (Ctrl+Z puts them back)") : "Bounced {0} into a lane of its own: its lanes muted, the mix as it was (Ctrl+Z puts them back)").replace("{0}", title));   // HERESY 2407
   }
+  function bounceTitle(of) {                          // HERESY 3573 (A-100): «Vocals» beside «Vocals»: the new lane says it is a bounce, the second of them its number
+    var says = tr("{0} · bounce"), base = says.replace("{0}", String(of || "").slice(0, Math.min(44, 58 - (says.length - 3)))), taken = (S.info ? S.info.strips : []).map(function (s) { return s.title; }), t = base, k = 2;
+    while (taken.indexOf(t) >= 0) t = base + " " + k++;
+    return t;
+  }
   function bounceItems(n) {
     var bus = subOfStrip(n), gs = groupsOf(n), busy = !!S.busy, out = [];
-    if (bus) out.push({ label: tr("Its bus «{0}»").replace("{0}", bus.name), raw: true, disabled: busy, action: function () { bounceRun(bus.members.slice(), bus.name); } });
+    if (bus) out.push({ label: tr("Its bus «{0}»").replace("{0}", bus.name), raw: true, disabled: busy, why: busy ? "A mix or a bounce is on its way" : "", action: function () { bounceRun(bus.members.slice(), bounceTitle(bus.name)); } });
     gs.forEach(function (gr) {
       var inBus = gr.members.map(subOfStrip).filter(Boolean), partial = inBus.some(function (b2) { return b2.members.some(function (m) { return gr.members.indexOf(m) < 0; }); });
-      out.push({ label: tr("Its VCA «{0}»").replace("{0}", gr.name), raw: true, disabled: busy || partial, hint: partial ? "A lane of this VCA shares a bus with lanes outside it: bounce the bus" : "",
-                 action: function () { bounceRun(gr.members.slice(), gr.name); } });
+      out.push({ label: tr("Its VCA «{0}»").replace("{0}", gr.name), raw: true, disabled: busy || partial, why: busy ? "A mix or a bounce is on its way" : "", hint: partial ? "A lane of this VCA shares a bus with lanes outside it: bounce the bus" : "",
+                 action: function () { bounceRun(gr.members.slice(), bounceTitle(gr.name)); } });
     });
     var lonely = bus && bus.members.length > 1;
-    out.push({ label: tr("This lane alone, with its devices"), raw: true, disabled: busy || lonely, hint: lonely ? "It shares a bus: bounce the bus" : "",
-               action: function () { bounceRun([n], (S.info.strips.filter(function (x) { return x.name === n; })[0] || { title: tr("Rest") }).title); } });
+    out.push({ label: tr("This lane alone, with its devices"), raw: true, disabled: busy || lonely, why: busy ? "A mix or a bounce is on its way" : "", hint: lonely ? "It shares a bus: bounce the bus" : "",
+               action: function () { bounceRun([n], bounceTitle((S.info.strips.filter(function (x) { return x.name === n; })[0] || { title: tr("Rest") }).title)); } });
     // HERESY 2366 (Viktor 11.11.2026, «Пока что делай как советуешь там»: «сухой баунс — сделать вариантом»): the bounce without its share of the room and
     // the delay, a switch kept in this browser; with its lanes muted the mix then has less of both (the new lane's own sends bring them back)
     var dry = bounceDry();
@@ -4680,7 +4695,7 @@
       { label: "S-curve", icon: "∿", checked: cur === "s", disabled: !sg, action: function () { shapeSet(n, prm, sg.p, "s"); } },
       { sep: true },
       { label: tr("An LFO over {0}…").replace("{0}", where), raw: true, icon: "∿", action: function () { lfoBox(n, prm, st[0], st[1], x, y); } },
-      { label: tr("The spread over {0}…").replace("{0}", where), raw: true, icon: "↕", disabled: !sortedPts(n, prm).some(function (p) { return p[0] >= st[0] && p[0] <= st[1]; }), action: function () { rangeBox(n, prm, st[0], st[1], x, y); } },
+      { label: tr("The spread over {0}…").replace("{0}", where), raw: true, icon: "↕", why: "No point of the line lies there", disabled: !sortedPts(n, prm).some(function (p) { return p[0] >= st[0] && p[0] <= st[1]; }), action: function () { rangeBox(n, prm, st[0], st[1], x, y); } },
       { sep: true },
       { label: "The line taken off", icon: "✕", danger: true, disabled: !drawn(n, prm), action: function () {
         mark(); var lst = rawPts(n, prm); lst.splice(0, lst.length); keep(); draw(n); autoSchedule(n); lanePaintAuto(n); emit("change", { n: n, key: "auto" }); } }
@@ -4695,10 +4710,11 @@
     var w = b.offsetWidth, h = b.offsetHeight;
     b.style.left = Math.max(6, Math.min(x + 10, window.innerWidth - w - 6)) + "px";
     b.style.top = Math.max(6, Math.min(y + 10, window.innerHeight - h - 6)) + "px";
-    var out = function (e) { if (!b.contains(e.target)) close2(); }, key = function (e) { if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); close2(); } };
-    function close2() { document.removeEventListener("pointerdown", out, true); window.removeEventListener("keydown", key, true); b.remove(); }
+    var out = function (e) { if (!b.contains(e.target)) close2(); };
+    function close2() { document.removeEventListener("pointerdown", out, true); b.remove(); }
     b._close = close2;
-    setTimeout(function () { document.addEventListener("pointerdown", out, true); window.addEventListener("keydown", key, true); }, 0);
+    setTimeout(function () { document.addEventListener("pointerdown", out, true); }, 0);
+    RuachEsc.on(b, close2);
     return b;
   }
   function rangeBox(n, prm, a, b, x, y) {               // «размах»: the points of the stretch spread or drawn in about their middle, 0 to 200 %
@@ -4804,8 +4820,10 @@
   // HERESY 3160 (the DAW follow-ups of 02.12.2026: «the mix take's title in the page's language («· сведение N»)»): the take a mix makes is titled in the
   // page's words, «{0} · mix {1}» as the page's language writes it, sent with the mix; a title made before stays as it was written
   function mixTitle(title, k) { return tr("{0} · mix {1}").replace("{1}", String(k)).replace("{0}", title); }
+  function nothingToMix() { return !!S.info && !names().length; }   // HERESY 3573 (A-99): a new project: its mix was a silent take
   function mix() {
     if (!S.info || S.busy) return;
+    if (nothingToMix()) { say(tr("Nothing to mix yet: lay a file, a layer or a note lane first"), true); return; }
     var versions = {};
     S.info.strips.forEach(function (s) { var v = versionOf(s.name); if (v !== s.path) versions[s.name] = v; });
     var mv = value(), body = { name: S.take.name, set: S.set, mix: S.way === "forge" ? plugInto(mv, versions) : mv, versions: versions, print: S.print, mix_title: tr("{0} · mix {1}") };   // HERESY 3160; DAW Ф4 · 06: the Forge way's live chains, mixed as heard
@@ -4823,8 +4841,13 @@
     var b = $("mxStop"); if (b) b.disabled = true;
     fetch("/lab/daw/mix/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name, id: id }) })
       .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error || r.status); return x; }); })
-      .then(function () { clearTimeout(S.watch); S.busy = ""; S.mixId = ""; paintHead(); say(tr("Stopped: no mix was made")); if (window.HeresyDerived) window.HeresyDerived.refresh(); },
+      .then(function () { mixStopped(S.busy === "bouncing"); if (window.HeresyDerived) window.HeresyDerived.refresh(); },
             function (e) { var b2 = $("mxStop"); if (b2) b2.disabled = false; say(e.message, true); });
+  }
+  function mixStopped(bounce) {                       // HERESY 3573: «Stopped», the same words wherever the hand was; a bounce was called a mix
+    clearTimeout(S.watch); S.busy = ""; S.mixId = ""; paintHead();
+    say(tr(bounce ? "Stopped: no lane was bounced" : "Stopped: no mix was made"));
+    if (bounce) bounceFail(tr("Stopped"));
   }
   function watch(id, name) {
     clearTimeout(S.watch);
@@ -4844,6 +4867,7 @@
         if (window.HeresyDerived) window.HeresyDerived.refresh();
         return;
       }
+      if (window.HeresyJobs.stoppedIn(d, id)) return mixStopped(false);   // HERESY 3573: by a hand, in this page or another, now or while this one slept
       if (run && run.status === "failed") { S.busy = ""; S.mixId = ""; paintHead(); say(run.error || tr("failed"), true); return; }
       if (!run && ++S.mixGone >= 2) { S.busy = ""; S.mixId = ""; paintHead(); say(tr("The mix is no longer running on Forge"), true); return; }   // HERESY 1539
       if (run) S.mixGone = 0;
@@ -4880,7 +4904,12 @@
       if (!S.take || !e.detail || e.detail.name !== S.take.name) return;
       onTree(e.detail.files);
     });
-    if (window.ResizeObserver) new ResizeObserver(function () { if (S.info) { drawRuler(); names().forEach(draw); paintPlayhead(); } }).observe(body);
+    if (window.ResizeObserver) new ResizeObserver(function () { if (S.info) { redrawAll(); lanesPaint(); } }).observe(body);   // 3573: the words, the notes and the chords too
+    if (window.MutationObserver) new MutationObserver(function () { requestAnimationFrame(function () { if (S.info) { redrawAll(); lanesPaint(); } }); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });   // HERESY 3573 (A-94): another theme, another ink
+    window.addEventListener("heresy-job-stopped", function (e) {   // HERESY 3573: the mix or the bounce stopped from the strip or the queue
+      if (!S.mixId || !S.take || (e.detail || {}).key !== "daw:" + S.take.name + ":" + S.mixId) return;
+      mixStopped(S.busy === "bouncing");
+    });
     setInterval(function () {                         // HERESY 1532: the sections arrive when the player has timed the take
       if (!S.info || !document.querySelector("canvas[data-mx-ruler]")) return;
       var k2 = secKey();

@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 
+import failwords
 import paths                       # HERESY 2330: where the weights live
 import winx                        # HERESY 2992: the Windows package's build found beside the engine
 
@@ -127,13 +128,16 @@ def run(kit, audio, out, size, only="", job=None):
     p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(audio), "-ac", "1", "-ar", "16000", "-f", "f32le", str(raw)],
                        capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
     if p.returncode != 0 or not raw.is_file():
-        raise RuntimeError("ffmpeg did not read the sound: " + (p.stderr.strip()[-200:] or "no output"))
+        raise RuntimeError("ffmpeg did not read the sound: " + failwords.cause(p.stderr, "no output", code=p.returncode))
     args = [str(binary(kit)), "--model", str(weights(kit, size)), "--in", str(raw), "--json", str(out / "notes.json"),
             "--mid", str(out / "song.mid"), "--threads", str(threads()), "--device", "cpu", "--no-prelude"]
     if only:
         args += ["--only", only]
     err = ""
     with _ONE:
+        if job is not None and job.get("cancel"):           # HERESY 3573: stopped while it waited for the transcriber
+            raw.unlink(missing_ok=True)
+            raise RuntimeError("stopped")
         if job is not None:
             job["status"] = "running"
         behind = _beside()

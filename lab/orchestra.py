@@ -13,11 +13,14 @@ a take's stems into MIDI parts with their own dynamics, and the parts back into 
     the song. The renderers are built by heresy/MISC/claude-tc/midi/build-renderers.sh into build/build-sfizz and build/build-fluidsynth."""
 import json
 import os
+import shutil
 import struct
 import subprocess
 import tempfile
 from pathlib import Path
 
+import failwords
+import jobtable
 import paths                       # HERESY 2330: where the weights live
 import backups                                     # HERESY 3456: read_or_empty
 
@@ -334,7 +337,7 @@ def render(kit, mid, inst, out, rate=48000):
         p = subprocess.run([str(sfizz(kit)), "--sfz", str(f), "--midi", str(mid), "--wav", str(out), "--samplerate", str(rate), "--use-eot"],   # to the end's mark
                            capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not out.is_file():
-            raise RuntimeError("sfizz_render: " + (p.stderr.strip() or p.stdout.strip())[-300:])
+            raise RuntimeError("sfizz_render: " + failwords.cause(p.stderr or p.stdout, code=p.returncode))
         return str(out)
     if inst["kind"] != "sf2":
         raise ValueError(f"an instrument is sfz or sf2, not {inst['kind']}")
@@ -356,11 +359,11 @@ def render(kit, mid, inst, out, rate=48000):
         p = subprocess.run([str(fluidsynth(kit)), "-ni", "-q", "-R", "0", "-C", "0", "-g", "0.6", "-r", str(rate), "-T", "raw", "-O", "s16",
                             "-F", str(raw), str(f), str(play)], capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not raw.is_file():
-            raise RuntimeError("fluidsynth: " + (p.stderr.strip() or p.stdout.strip())[-300:])
+            raise RuntimeError("fluidsynth: " + failwords.cause(p.stderr or p.stdout, code=p.returncode))
         q = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "2", "-i", str(raw), str(out)],
                            capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
         if q.returncode != 0:
-            raise RuntimeError("ffmpeg: " + q.stderr.strip()[-200:])
+            raise RuntimeError("ffmpeg: " + failwords.cause(q.stderr, code=q.returncode))
     return str(out)
 
 
@@ -513,8 +516,16 @@ def make_version(kit, d, source, inst=None, mode="instead", shift=12, size="", j
         if not size:
             raise FileNotFoundError("no MuScriptor model here: Engine → Models → Sound to MIDI fetches one")
         did = f"midi-{size}-" + _t.strftime("%Y%m%d-%H%M%S")
+        base, k = did, 2
+        while (d / "derived" / did).exists() or (d / "derived" / (did + ".part")).exists():   # HERESY 3573: pressed again in the second of a Stop
+            did, k = f"{base}-{k}", k + 1
         tmp, folder = d / "derived" / (did + ".part"), d / "derived" / did
-        r = muscriptor.run(kit, stem, tmp, size, only, job)
+        try:
+            r = muscriptor.run(kit, stem, tmp, size, only, job)
+            jobtable.still()                          # HERESY 3573
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
         man = {"id": did, "kind": "midi", "parent": d.name, "source": source, "size": size, "only": only, "engine": r.get("engine"),
                "device": r.get("device"), "seconds": r.get("seconds"), "took": r.get("took"), "instruments": r.get("instruments", []),
                "notes": len(r.get("notes", [])),
@@ -536,6 +547,18 @@ def make_version(kit, d, source, inst=None, mode="instead", shift=12, size="", j
     oid = oid or "orchestra-" + _t.strftime("%Y%m%d-%H%M%S")
     tmp = d / "derived" / (oid + ".part")
     tmp.mkdir(parents=True, exist_ok=True)
+    try:
+        return _play(kit, d, source, inst, mode, shift, job, oid, folder, stem, tmp, notes, _inst, vel, rate, frames, info.channels)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)       # HERESY 3573: a stopped or a failed one left its half-made render
+        raise
+
+
+def _play(kit, d, source, inst, mode, shift, job, oid, folder, stem, tmp, notes, _inst, vel, rate, frames, channels):
+    """make_version's render: each part on its instrument, their sum beside or over the stem, the branch put in its place."""
+    import time as _t
+    import numpy as np
+    import soundfile as sf
     if job is not None:
         job.update(stage="render")
     groups = {}                                       # each part on its own instrument: the one asked, or the map's, or its GM program
@@ -546,6 +569,7 @@ def make_version(kit, d, source, inst=None, mode="instead", shift=12, size="", j
         groups.setdefault(128 if n[4] else int(n[3]), []).append((n, v))
     mix = None
     for prog, sel in sorted(groups.items()):
+        jobtable.still()
         ns, vs = [x[0] for x in sel], [x[1] for x in sel]
         use = inst
         if use is None:
@@ -560,8 +584,8 @@ def make_version(kit, d, source, inst=None, mode="instead", shift=12, size="", j
             render(kit, write_mid(prepare(kit, ns, use), vs, tmp / f"part-{prog}.mid"), use, part_wav, rate)
         a, _ = sf.read(str(part_wav), always_2d=True, dtype="float32")
         a = np.pad(a, ((0, max(0, frames - len(a))), (0, 0)))[:frames]
-        if a.shape[1] != info.channels:
-            a = np.repeat(a[:, :1], info.channels, axis=1) if a.shape[1] == 1 else a[:, :info.channels]
+        if a.shape[1] != channels:
+            a = np.repeat(a[:, :1], channels, axis=1) if a.shape[1] == 1 else a[:, :channels]
         mix = a if mix is None else mix + a
     s, _ = sf.read(str(stem), always_2d=True, dtype="float32")
     mix = mix * (_level(s) / _level(mix))             # the render at the stem's level
@@ -580,6 +604,7 @@ def make_version(kit, d, source, inst=None, mode="instead", shift=12, size="", j
            "files": [{"file": name, "name": f"MIDI · {label} · {shown}", "path": f"derived/{oid}/{name}", "source": source, "kind": "audio"}],
            "created": _t.strftime("%Y-%m-%d %H:%M")}
     Path(tmp / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
+    jobtable.lands()
     tmp.rename(d / "derived" / oid)
     return man
 

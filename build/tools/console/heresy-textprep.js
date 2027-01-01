@@ -118,7 +118,8 @@
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  var hooks = null, editing = null;
+  var hooks = null, editing = null, sure = "";
+  function tr(s) { return window.RuachI18n ? window.RuachI18n.t(s) : s; }
   function toast(t, bad) { if (hooks) hooks.toast(t, bad ? "bad" : ""); }
 
   function paintPickers() {
@@ -209,9 +210,14 @@
         if (BUILT_IN.some(function (p) { return p.name === name; })) return toast("That name is a built-in profile: choose another", true);
         var why = window.HeresyNames && name !== editing.name ? window.HeresyNames.refusal(name, { max: 120 }) : "";   // HERESY 2462: a new name keeps the rule
         if (why) return window.HeresyNames.ask(name, { max: 120 }).then(function (v) { if (v) { $("tpEdName").value = v; $("tpEdSave").click(); } });
+        // HERESY 3573 (A-47): another profile kept by this name is asked about before it is written over; the one in hand is saved again, as before
+        if (sure !== name && name !== editing.name && saved.some(function (p) { return p.name === name; }) && window.HeresyDialog) {
+          return window.HeresyDialog.confirm(tr("«{0}» is kept already: put this one in its place?").replace("{0}", name), { ok: tr("Replace"), cancel: tr("Cancel") }).then(function (yes) { if (yes === true) { sure = name; $("tpEdSave").click(); } });
+        }
+        sure = "";
         send({ op: "put", kind: "textprofile", name: name, data: { shape: editing.shape, rules: editing.rules } })
           .then(function () { editing.name = name; editing.builtin = false; toast("Text profile “" + name + "” saved on Forge"); return load(); })
-          .then(function () { $("tpEdPick").value = name; })
+          .then(function () { $("tpEdPick").value = name; openEditor(name); })   // HERESY 3571: the editor on the profile as it is kept now: its Delete lives
           .catch(function (e) { toast("Not saved: " + e.message, true); });
       });
       $("tpEdDel").addEventListener("click", function () {

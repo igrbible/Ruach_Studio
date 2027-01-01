@@ -155,7 +155,7 @@ echo
 echo "${B}converted${X} in ${secs}s into $(real "$RS_MODELS")/<room>$([ "$LOW" = 1 ] && echo " ${D}(low-memory mode)${X}")"
 for rel in "${OUTPUTS[@]}"; do
     f="$ROOT/$(room "models/${rel#build/models/}")"   # paths: 2.0.6 (the map's own question)
-    [ -f "$f" ] && echo "  ${G}${f#"$ROOT"/}${X}  ${D}$(du -h "$f" | cut -f1)${X}"
+    [ -f "$f" ] && echo "  ${G}${f#"$ROOT"/}${X}  ${D}$(du -hL "$f" | cut -f1)${X}"
 done
 [ -f "$ROOT/sliders/catalog.json" ] && echo "  sliders: $(ls "$ROOT"/sliders/*.gguf 2>/dev/null | wc -l | tr -d ' ') GGUF files, catalog present"   # HERESY 1566: none since 1449, nothing to say
 echo "  outputs checked: ${#OUTPUTS[@]}; from an interrupted run: $partials .partial removed, $rejected incomplete moved to tmp/rejected/$([ "$rejected" -gt 0 ] && echo " ${D}(delete them once this run is done)${X}"); incomplete or missing now: $([ $bad = 0 ] && echo "${G}0${X}" || echo "${R}$bad${X}")"

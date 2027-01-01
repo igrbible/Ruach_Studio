@@ -305,6 +305,7 @@ def stems(set_folder, kit, cot="off", device="cuda", only=None, transcriber="she
     sep = Separator(model_file_dir=os.path.join(kit, paths.REFINER_SEPARATION, "roformer"), output_dir=work, output_format="WAV",
                     sample_rate=rate, log_level=30)
     sep.load_model(model_filename=ROFORMER)
+    stem_engines.own_windows(sep)                        # HERESY 3592
     tok = SemanticTokenizer(head_path(kit), os.path.join(kit, paths.MISC, "MERT-v2-FullSong")).to(device)   # HERESY 3328: the v9 head
     print(f"stems: separator and MERT head ready in {time.time() - t0:.0f} s; {len(todo)} tracks", flush=True)
     for i, stem in enumerate(todo):

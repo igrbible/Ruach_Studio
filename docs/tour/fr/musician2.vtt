@@ -1,0 +1,281 @@
+WEBVTT
+Kind: captions
+Language: fr
+Title: Le Musicien, de plus près
+Voice: musician2.opus
+
+NOTE title: Le Musicien, de plus près
+
+room
+00:00:00.000 --> 00:00:07.898
+Nous revoilà chez le Musicien. Tu as déjà fait une chanson ou deux, et tu voudrais que la prochaine soit meilleure.
+
+room.2
+00:00:08.318 --> 00:00:20.816
+Nous suivons le chemin d'une chanson : le style, les paroles, la partition, les nombres. Puis un air à toi, et ce qu'on peut faire d'une chanson presque réussie.
+
+room.3
+00:00:21.236 --> 00:00:31.084
+Tu n'as pas besoin de tout cela aujourd'hui. Prends une chose, va l'essayer, et reviens. Je me souviendrai de l'endroit où nous nous sommes arrêtés.
+
+NOTE title: Les mots que le modèle connaît
+
+known
+00:00:31.834 --> 00:00:42.666
+Dès que tu écris un style, de petits boutons apparaissent en dessous. Ce sont les mots que le Studio connaît : des genres, des instruments, des voix.
+
+known.2
+00:00:43.086 --> 00:00:54.612
+Les nombres disent combien de chansons portaient ce mot pendant que nos modèles apprenaient. Le violoncelle était dans des centaines d'entre elles, ils l'ont donc souvent rencontré.
+
+known.3
+00:00:55.032 --> 00:01:04.436
+Un mot tout au bout, pâle et sans nombre, n'a jamais été dans leurs leçons. Des noms simples te servent donc mieux que la poésie.
+
+known.4
+00:01:04.856 --> 00:01:12.508
+Et malgré tout, un nom dans le style n'est qu'une demande. Si elle a été exaucée, tes oreilles te le diront.
+
+NOTE title: Dis ce que tu veux, et dis-le court
+
+short
+00:01:13.258 --> 00:01:25.090
+N'écris pas ce que tu ne veux pas. Tu écris « pas de batterie », et la batterie est toujours là. Nous l'avons essayé à l'oreille, et ces mots-là ne font qu'étouffer le chant.
+
+short.2
+00:01:25.510 --> 00:01:36.747
+Dis ce qui doit sonner à la place : seulement une voix et un piano. Si une négation se glisse quand même, le Studio te pose la question avant de chanter.
+
+short.3
+00:01:37.167 --> 00:01:49.785
+Et sois bref. Le petit compteur à côté du mot « Style » est heureux au-dessous de deux cents caractères. Au-delà de huit cents, rien n'est chanté tant que tu n'as pas raccourci.
+
+NOTE title: Qui chante
+
+singer
+00:01:50.535 --> 00:01:59.107
+Ces deux signes sont la voix d'un homme et celle d'une femme. Une pression l'écrit dans le style, une seconde la retire.
+
+singer.2
+00:01:59.527 --> 00:02:13.495
+Pour un duo, nomme les voix dans les paroles. Sur sa propre ligne, entre crochets, écris Vocal: Female. Plus bas, là où il entre, Vocal: Male.
+
+singer.3
+00:02:13.915 --> 00:02:25.515
+Mets Spoken à la place de Vocal, et les vers sont dits, pas chantés. C'est une demande, là aussi, et de temps en temps le modèle a ses propres idées.
+
+NOTE title: Les crochets
+
+tags
+00:02:26.265 --> 00:02:39.667
+Tu n'as pas à retenir les noms des parties. Tape un crochet ouvrant au début d'une ligne, et une liste s'ouvre, dans l'ordre où va une chanson. Choisis avec les flèches et appuie sur Entrée.
+
+tags.2
+00:02:40.087 --> 00:02:48.497
+Essaie-le quand notre promenade sera finie. Les noms marqués TEST sont un pari, car le modèle peut les chanter comme des mots.
+
+tags.3
+00:02:48.917 --> 00:02:57.831
+Si tu apportes des paroles d'ailleurs, regarde d'abord les intitulés. Chorus sans ses crochets, c'est un mot de plus à chanter.
+
+tags.4
+00:02:58.251 --> 00:03:07.723
+Une petite surprise : sous Intro, le modèle chante rarement. Si ta chanson s'ouvre sur quelques mots, mets-les sous Verse.
+
+NOTE title: Lire les barres
+
+bars
+00:03:08.473 --> 00:03:22.228
+Dès qu'il y a des paroles ici, chaque vers reçoit une barre et un nombre, qui compte ses syllabes. Le grand trait vertical montre la longueur habituelle de tes vers dans cette partie de la chanson.
+
+bars.2
+00:03:22.648 --> 00:03:40.499
+Vert, c'est près du trait. Ambre, un peu à côté. Rouge, loin de lui. Mais le rouge n'est pas une faute. Un vers long se chante à la hâte, alors coupe-le, ou raccourcis-le, ou laisse-le, si c'est ce que tu voulais.
+
+bars.3
+00:03:40.919 --> 00:03:54.459
+Il y a un avertissement qui mérite qu'on l'écoute : « Balises non fermées ou égarées ». Ce qui suit un crochet resté ouvert peut se perdre. Appuie sur l'avertissement, et il t'emmène à l'endroit.
+
+NOTE title: Quand le pont disparaît
+
+follow
+00:03:55.209 --> 00:04:06.008
+Tu as écrit un pont, et la chanson est revenue sans lui. Cela arrive. Le modèle prévoit les parties tout seul, et c'est le pont qu'il laisse tomber le plus souvent.
+
+follow.2
+00:04:06.428 --> 00:04:13.054
+Appuie sur « Suivre mes sections », et le plan garde les parties que tu as écrites, dans ton ordre.
+
+follow.3
+00:04:13.474 --> 00:04:29.293
+C'est éteint tant que tu ne le demandes pas, car chaque partie allonge la chanson. C'est jusqu'à quatre minutes environ que cela marche le mieux. Allume-le donc quand quelque chose s'est perdu, et n'y touche pas quand rien ne manque.
+
+NOTE title: Regarde la partition avant de la chanter
+
+score
+00:04:30.043 --> 00:04:38.227
+Une chanson prend des minutes. Sa partition, des secondes. Cela vaut donc la peine de regarder avant de chanter.
+
+score.2
+00:04:38.647 --> 00:04:54.055
+Quand le style et les paroles sont en place, appuie sur « Créer une partition ABC ». La partition arrive dans le cadre en dessous, encore sans aucun son, et « Générer la chanson » chante alors exactement celle-là.
+
+score.3
+00:04:54.475 --> 00:05:12.357
+Ou appuie sur « Plusieurs partitions ». Tu en reçois trois d'ordinaire, et elles attendent sur la page « Génération », l'une sous l'autre. Parmi celles qui chantent toutes tes parties, le Studio marque la plus longue. Une petite flèche met dans le cadre celle qui te plaît.
+
+score.4
+00:05:12.777 --> 00:05:22.687
+Dans le cadre, on dirait un code secret. Appuie juste en dessous sur « Lire en notation », et ce sont de vraies notes sur une portée.
+
+NOTE title: La partition reste dans le cadre
+
+stays
+00:05:23.437 --> 00:05:36.778
+Une partition que tu mets dans ce cadre ne s'en va pas toute seule. La chanson suivante la suit aussi, mesure après mesure, même avec d'autres mots et un autre style.
+
+stays.2
+00:05:37.198 --> 00:05:47.004
+Si une chanson nouvelle sort avec un vieil air, regarde donc d'abord ici. « Retirer la partition », en bas, vide le cadre.
+
+stays.3
+00:05:47.424 --> 00:06:01.177
+D'ordinaire, le Studio demande avant de chanter. « Sur cette partition » te donne le même air sous de nouveaux habits. « Une nouvelle partition » laisse le modèle tout repenser à neuf.
+
+NOTE title: Les nombres, et le chemin du retour
+
+numbers
+00:06:01.927 --> 00:06:10.423
+Voici « Échantillonnage », toute une page de nombres. Tu peux faire de bonnes chansons sans jamais en toucher un seul.
+
+numbers.2
+00:06:10.843 --> 00:06:23.512
+Si tu veux autre chose, prends un réglage tout prêt dans cette liste. Les mots se comprennent mal ? Essaie « Mots en avant ». La chanson s'emballe ? Essaie « Retenu ».
+
+numbers.3
+00:06:23.932 --> 00:06:35.713
+Tu as déplacé quelque chose, et maintenant c'est pire ? Le mot « modifié » apparaît ici, avec une flèche ronde à côté. La flèche remet tout en place.
+
+numbers.4
+00:06:36.133 --> 00:06:49.402
+Juste un avertissement. Plus bas, il y a deux curseurs, « Guidage » et « Guidage des paroles ». Ne les règle jamais à égalité, sinon les mots commencent à partir à la dérive.
+
+NOTE title: La longueur de la chanson
+
+length
+00:06:50.152 --> 00:06:59.533
+« Durée max. » est un plafond, pas un souhait. La chanson finit d'elle-même, là où finit sa partition.
+
+length.2
+00:06:59.953 --> 00:07:08.143
+Règle-la sur trois minutes, et une chanson prévue pour cinq est coupée en plein milieu. Laisse-la donc à huit.
+
+length.3
+00:07:08.563 --> 00:07:18.927
+Pour une chanson plus longue, écris plus de paroles, ou offre un Interlude à l'orchestre. Pour une plus courte, retire un couplet.
+
+NOTE title: Les dés
+
+seeds
+00:07:19.677 --> 00:07:30.994
+Une graine, c'est un lancer de dés. Tant que ce champ est vide, chaque pression est un nouveau lancer. Ne juge donc jamais un style sur une seule chanson.
+
+seeds.2
+00:07:31.414 --> 00:07:43.187
+Un nombre dans le champ veut dire : encore le même lancer. Si chaque pression t'apporte la même chanson, regarde ici. Appuie sur les dés, et le nombre s'en va.
+
+seeds.3
+00:07:43.607 --> 00:07:57.343
+Il y en a trois : une pour la partition, une pour la musique, et une pour le son. Garde le nombre de la partition, relance les dés pour la musique, et la même partition est jouée autrement.
+
+NOTE title: Un air à toi
+
+hum
+00:07:58.093 --> 00:08:04.734
+Un air te suit depuis ce matin ? Fredonne-le dans ton téléphone, et apporte le fichier ici.
+
+hum.2
+00:08:05.154 --> 00:08:19.553
+Choisis « Mélodie vocale seule », et appuie sur « Transcrire ». Ton air revient sous forme de notes dans le cadre de la partition. Puis le modèle le chante, et bâtit un orchestre autour.
+
+hum.3
+00:08:19.973 --> 00:08:27.442
+Si tu n'as fredonné que le début, coche « Seulement le début » sous la partition, et le modèle écrit la suite.
+
+hum.4
+00:08:27.862 --> 00:08:37.632
+Regarde les notes avant de les chanter, car le Studio peut mal entendre. Il prend l'air et rien d'autre, c'est donc à toi d'écrire les mots.
+
+NOTE title: Sur ton propre accompagnement
+
+backing
+00:08:38.382 --> 00:08:49.634
+Peut-être as-tu déjà la musique : ta guitare, ou tout un groupe sans chanteur. Cette carte, « Sur mon instrumental », pose une voix dessus.
+
+backing.2
+00:08:50.054 --> 00:09:05.154
+Choisis le fichier et appuie sur « Lire l'instrumental ». Le Studio entend sa tonalité, son tempo et ses parties. Si tes paroles sont encore vides, il y écrit pour toi les noms des parties.
+
+backing.3
+00:09:05.574 --> 00:09:16.673
+Écris tes vers en dessous, et appuie sur « Chanter dessus ». Ici, la mélodie est celle du modèle. Si tu veux la tienne, reviens d'un pas en arrière.
+
+backing.4
+00:09:17.093 --> 00:09:24.037
+Ton enregistrement n'est jamais modifié. Presque huit minutes, c'est le plus long qu'il puisse prendre.
+
+NOTE title: Encore une fois, de plusieurs façons
+
+again
+00:09:24.787 --> 00:09:38.036
+Une chanson y est presque, mais pas encore ? Appuie sur les trois points, ou fais un clic droit sur la chanson, et trouve « Régénérer ». Derrière ce mot vivent plusieurs choses différentes.
+
+again.2
+00:09:38.456 --> 00:09:53.559
+« Reprendre comme base » ramène les mots, le style et les réglages, et laisse l'ancienne partition derrière. Tu obtiens une chanson nouvelle à partir de la même idée. La plupart du temps, c'est celle-là que tu veux.
+
+again.3
+00:09:53.979 --> 00:10:08.942
+« Reprendre » tout court, c'est l'inverse. Il ramène cette musique même. Change les mots comme tu veux, tu entendras toujours la même chanson, jusqu'à ce que tu appuies sur « Abandonner les codes » à la page « Plan ».
+
+NOTE title: Garde ce qui est bon
+
+keep
+00:10:09.692 --> 00:10:17.620
+Souvent, une chanson commence à merveille, puis elle se perd. Mets-la en pause là où elle était encore bonne.
+
+keep.2
+00:10:18.040 --> 00:10:32.593
+Fais un clic droit sur l'onde, puis « Régénérer », puis « Régénérer depuis ». Ton instant y est déjà écrit. Tout ce qui précède reste, et la suite est refaite à neuf, sur les mêmes mots.
+
+keep.3
+00:10:33.013 --> 00:10:49.149
+Et si une chanson ne sait pas quand s'arrêter, mets-la en pause à sa vraie fin. Dans le même menu, choisis « Modifier », puis « Finir à ». Dans les deux cas, tu reçois une nouvelle prise, et l'ancienne reste avec toi.
+
+NOTE title: Un seul changement à la fois
+
+history
+00:10:49.899 --> 00:11:04.050
+Et maintenant, une habitude qui mène aux bonnes chansons. Garde le nom, change une chose, chante-la, et écoute. Change-en cinq d'un coup, et tu ne sauras jamais laquelle a aidé.
+
+history.2
+00:11:04.470 --> 00:11:25.965
+Cette petite horloge se souvient de tout le chemin : chaque version que tu as chantée sous ce nom. La liste s'ouvre à droite, et si tu ne l'y vois pas, appuie sur « Génération ». Clique sur deux versions, et tu vois la différence ligne par ligne. Une plus ancienne peut revenir dans le formulaire.
+
+history.3
+00:11:26.385 --> 00:11:38.932
+Et quand tu n'arrives pas à choisir entre deux, fais un clic droit sur l'une, et prends « Comparer avec ses homonymes ». Elles jouent à partir de la même seconde, et ton oreille décide vite.
+
+NOTE title: Va en faire une
+
+bye
+00:11:39.682 --> 00:11:51.176
+Des mots simples, et peu nombreux. Des noms entre crochets. Un regard sur la partition, et un seul changement à la fois. C'est là presque tout le métier.
+
+bye.2
+00:11:51.596 --> 00:12:01.550
+Le reste peut attendre qu'il te manque. Ce chapitre reste dans la liste des salles, et tu peux revenir à n'importe lequel de ses pas.
+
+bye.3
+00:12:01.970 --> 00:12:10.143
+Maintenant, va en faire une. Et quand il y en aura trop pour s'en souvenir, le Bibliothécaire t'aidera à trouver les bonnes.

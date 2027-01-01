@@ -1,0 +1,3 @@
+# The tools the few packages that come as source are built with (HERESY 3592): held as the packages are, for their newest is a stranger's release too.
+setuptools==81.0.0
+wheel==0.48.0

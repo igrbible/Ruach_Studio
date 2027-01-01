@@ -53,7 +53,22 @@
   function keep(k, v) { try { if (v == null || v === "") localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private window */ } }
   function tr(s) { return window.RuachI18n ? window.RuachI18n.t(s) : s; }
   function toast(t, kind) { if (state.hooks) state.hooks.toast(t, kind || ""); }
+  // HERESY 3602: a painter this computer's memory would most likely not hold (Windows counts what is asked for): said under the brushes, and asked once
+  // before it paints; the answer holds until the page is loaded again
+  function shortSays(p) {
+    return tr("On Windows this painter needs some {0} GB or more of memory and pagefile together, and this computer has {1} GB now: the run would most likely stop on the way. Let Windows manage the pagefile's size and keep some 40 GB free on its disk, or set it larger by hand.")
+      .replace("{0}", p.memory.need).replace("{1}", p.memory.have);
+  }
   function api(path, body) {
+    var short = path === "/artist/draw" && body && !state.memoryAsked && PAINTER_INFO[body.painter];
+    if (!short || !short.memory || !window.HeresyDialog) return send(path, body);
+    return window.HeresyDialog.confirm(tr("Paint all the same?") + "\n\n" + shortSays(short), { ok: tr("Paint"), cancel: tr("Cancel") }).then(function (yes) {
+      if (!yes) throw new Error(tr("left as it was, by your word"));
+      state.memoryAsked = true;
+      return send(path, body);
+    });
+  }
+  function send(path, body) {
     var opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
     return fetch("/lab" + path, opt).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (b) {
@@ -97,6 +112,7 @@
     var on = advOn(), L = state.sizes, el = $("arAdvSay");
     $("arAdvSize").hidden = !on;
     $("arShapes").classList.toggle("is-off", on);
+    Array.prototype.forEach.call(document.querySelectorAll("#arShapes input"), function (i) { i.disabled = on; });   // HERESY 3570: grey for the keyboard too, and it says why
     if (!on || !L) {                                       // HERESY 2339: the limits unread are said, not left blank
       el.textContent = on && state.sizesFailed ? tr("The size limits could not be read: {0}").replace("{0}", state.sizesFailed) : "";
       el.classList.toggle("is-warn", !!(on && state.sizesFailed));
@@ -108,12 +124,21 @@
       (big ? " · " + tr("too large for the painter") : over ? " · " + tr("more than your largest card ({gb} GB): it will stream from RAM, slowly, or run out of memory").replace("{gb}", gb(L.card_mb)) : "");
     el.classList.toggle("is-warn", !!(big || over));
   }
+  function seedBad() {                                    // HERESY 3574: letters in the field drew a new seed in silence
+    var v = $("arSeed").value.trim();
+    if (!v || /^\d{1,10}$/.test(v)) return false;
+    toast(tr("“{0}” is not a seed: a whole number of up to ten digits, or an empty field for a new one").replace("{0}", v), "bad");
+    $("arSeed").focus();
+    return true;
+  }
   function seedAsked() { var v = $("arSeed").value.trim(); return /^\d{1,10}$/.test(v) ? +v : null; }
   function paintForm() {
-    var shapes = shapesPicked(), count = +$("arCount").value || 1, n = shapes.length * count;
+    // HERESY 3574: a size of one's own is one shape, whatever shapes stay ticked, and takes its time by its pixels
+    var own = advOn() ? advSize() : null, shapes = own ? ["1:1"] : shapesPicked(), count = +$("arCount").value || 1, n = shapes.length * count;
     var secs = 25 + count * shapes.reduce(function (a, id) { return a + shapeOf(id).s; }, 0);
     var pk = $("arPainter").value, ps = sampNow(pk);   // HERESY 1319: the time follows the steps
     if (/^qwen/.test(pk)) secs = 90 + n * (pk === "qwen21" ? 3 * (+ps.steps || 30) : 3.5 * (+ps.steps || 8) * (sampFast(pk, ps) ? 1 : 2) * sampLooks(ps));   // HERESY 1318: its parts; 1328: the switch; 1333: its looks first, then each picture
+    if (own) secs = 25 + (secs - 25) * Math.max(0.2, own[0] * own[1] / ((state.sizes || {}).base_px || 1763584));
     if (pk !== "qwen21") secs = 25 + (secs - 25) * (1 + regionsBody().length);   // HERESY 1387: a whole pass more a step for each region
     var lt = lettersBody();                          // HERESY 1394: each picture read back (6 s), the misspelled painted again
     if (lt && /^qwen/.test(pk)) secs += n * 8;
@@ -126,10 +151,10 @@
     // two at a time; Stop is a button of its own (1270's: the drawing run, else the waiting one)
     var busy = drawingRun(), full = runsFull();
     $("arDraw").textContent = tr("Draw");
-    $("arDraw").dataset.tip = full ? tr("Two runs at a time: the next one can be asked when one of them ends")
+    $("arDraw").dataset.tip = state.noPainter ? tr("No painter is on this computer yet: the Artist paints with Qwen-Image.") : full ? tr("Two runs at a time: the next one can be asked when one of them ends")
       : busy ? tr("Draw these too: the run waits behind the one going now (two runs at a time; Ctrl+Enter)")
       : tr("Draw the pictures picked: every shape, every variation (Ctrl+Enter)");   // HERESY 1332: a tip of its own, not an empty one
-    $("arDraw").disabled = full || !n || (!$("arPrompt").value.trim() && !(lt && lt.way === "letter")) || state.sending;
+    $("arDraw").disabled = !!state.noPainter || full || !n || (!$("arPrompt").value.trim() && !(lt && lt.way === "letter")) || state.sending;
     $("arStop").hidden = !busy;
     $("arStop").disabled = !!state.stopping;
     $("arStop").dataset.tip = tr("Stop the run: a waiting one leaves the queue, a drawing one ends now; the pictures it finished stay");
@@ -285,6 +310,7 @@
       var sel = $("arPainter"), was = recall(KEY.painter) || sel.value || "qwen2512-q4", list = (d.painters || []).filter(function (p) { return p.ready; });
       // HERESY 1323: the painters not here yet (an fp8 fine-tune is the user's own file, not a fetch), said under the choice
       state.notHere = (d.painters || []).filter(function (p) { return !p.ready && !isFp8(p.key); }).map(function (p) { return p.label; });
+      noPainter(!list.length);
       if (!list.length) return;
       PAINTER_INFO = {};
       list.forEach(function (p) { PAINTERS[p.key] = p.label; PAINTER_INFO[p.key] = p; });
@@ -301,6 +327,19 @@
       if ((state.paintersTries = (state.paintersTries || 0) + 1) <= 12) state.paintersTimer = setTimeout(loadPainters, 10000);
       paintPainter();
     });
+  }
+  window.addEventListener("ruach-weights", function (e) {   // HERESY 3574: a painter fetched while the room says it has none
+    var j = e.detail && e.detail.job;
+    if (state.noPainter && !(j && j.status === "running") && $("arPainter")) loadPainters();
+  });
+  function noPainter(none) {                              // HERESY 3574: the room says it has nobody to paint, where the brush is chosen, not after Draw alone
+    var el = $("arNoPainter"), W = window.HeresyWeights;
+    state.noPainter = none;
+    if (!el) return;
+    el.hidden = !none;
+    if ($("arBrush")) $("arBrush").disabled = none;      // its two names are the page's own, no brush of this computer
+    if (none && W && W.packSay) W.packSay(el, tr("No painter is on this computer yet: the Artist paints with Qwen-Image."), "qwen");
+    paintForm();
   }
   function paintPainter() {
     var p = PAINTER_INFO[$("arPainter").value] || {}, note = $("arPainterNote");
@@ -319,6 +358,7 @@
       note.textContent = unread || (p.note ? tr(p.note) : more);
       note.dataset.tip = note.textContent;              // HERESY 1345: an i, its words in its tip
       note.classList.toggle("is-warn", !!unread || p.key === "qwen21");
+      if ($("arNoPainter") && !state.noPainter) { $("arNoPainter").hidden = !p.memory; $("arNoPainter").textContent = p.memory ? shortSays(p) : ""; }   // HERESY 3602
     }
     if (typeof paintRefAs === "function" && $("arRefAs")) paintRefAs();   // HERESY 1388: Qwen-Image 2.1 here or not
     paintLoras();
@@ -386,6 +426,7 @@
     [].forEach.call(s.options, function (o) { if (o.value) o.disabled = !ok; });
     if (!ok && s.value) s.value = "";
     $("arRef").classList.toggle("is-q21", !!refAs());
+    ["arRefStr", "arRefNoise", "arRefFit"].forEach(function (id) { if ($(id)) $(id).disabled = !!refAs(); });   // HERESY 3570: not 2.1's, and they say so
   }
   function paintRefSay() {
     var fit = $("arRefFit") && $("arRefFit").checked;   // HERESY 1307: painting around: the edges from the noise, the middle kept
@@ -476,12 +517,11 @@
     box.addEventListener("pointerup", function () { down = false; });
     var close = function () { document.removeEventListener("keydown", key, true); window.removeEventListener("resize", size); back.remove(); state.compare = null; };
     var key = function (e) {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-      else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); setX(x + (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 0.1 : 0.02)); }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); setX(x + (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 0.1 : 0.02)); }
       else if (e.key === "s" || e.key === "S") { side = !side; paint(); }
       else if (e.key === "x" || e.key === "X") { var t = a; a = b; b = t; paint(); }
     };
-    document.addEventListener("keydown", key, true);
+    document.addEventListener("keydown", key, true); RuachEsc.on(back, close);
     window.addEventListener("resize", size);
     back.addEventListener("click", function (e) {
       var c = e.target.closest("[data-c]");
@@ -559,10 +599,9 @@
       clearTimeout(timer);
       if (going) timer = setTimeout(function () { window.HeresyWeights.load(); }, 2000);
     }
-    function close() { clearTimeout(timer); window.removeEventListener("ruach-weights", paint); document.removeEventListener("keydown", key, true); back.remove(); }
-    function key(e) { if (e.key === "Escape" && !document.querySelector(".hd-back, .dialog-back")) { e.preventDefault(); close(); } }
+    function close() { clearTimeout(timer); window.removeEventListener("ruach-weights", paint); back.remove(); }
     window.addEventListener("ruach-weights", paint);
-    document.addEventListener("keydown", key, true);
+    RuachEsc.on(back, close);
     back.addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (e.target === back || (b && b.dataset.get === "close")) return close();
@@ -599,7 +638,7 @@
     var cp = back.querySelector(".ar-mk-pic"), cm = back.querySelector(".ar-mk-paint"), ring = back.querySelector(".ar-mask-ring"), size = back.querySelector("[data-mk-size]");
     cp.width = cm.width = W; cp.height = cm.height = Hh;
     cp.getContext("2d").drawImage(pic, 0, 0, W, Hh);
-    var g = cm.getContext("2d"), mode = "paint", down = false, last = null;
+    var g = cm.getContext("2d"), mode = "paint", down = false, last = null, painted = false;
     size.value = String(parseInt(recall("yue2.arBrush"), 10) || 60);
     if (state.mask) {                                     // the mask kept, back on the canvas in red
       var was = new Image();
@@ -610,6 +649,7 @@
     var r = function () { return +size.value / 2; };
     var at = function (e) { var b = cm.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
     var dab = function (p) {
+      painted = true;
       g.globalCompositeOperation = mode === "erase" ? "destination-out" : "source-over";
       g.strokeStyle = g.fillStyle = "#e02828"; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = r() * 2;
       g.beginPath();
@@ -643,13 +683,12 @@
       close();
     };
     var key = function (e) {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-      else if (e.key === "Enter") { e.preventDefault(); done(); }
+      if (e.key === "Enter") { e.preventDefault(); done(); }
       else if (e.key === "b" || e.key === "B") setMode("paint");
       else if (e.key === "e" || e.key === "E") setMode("erase");
       else if (e.key === "[" || e.key === "]") { size.value = String(Math.max(4, Math.min(240, +size.value + (e.key === "]" ? 10 : -10)))); keep("yue2.arBrush", size.value); }
     };
-    document.addEventListener("keydown", key, true);
+    document.addEventListener("keydown", key, true); RuachEsc.on(back, function () { close(); }, { asks: function () { return painted; } });
     back.addEventListener("click", function (e) {
       var b = e.target.closest("[data-mk]");
       if (!b) return;
@@ -706,7 +745,7 @@
     cfSay();
   }
   function cfParts(enc, vae) {                          // his encoder and VAE offered when their files are here (/artist/painters «comfy»)
-    var p = state.cfParts || { encoders: ["qwen"], vaes: ["qwen"] }, name = { qwen: "Qwen's own", abliterated: "Qwen2.5-VL abliterated (his)", clear: "Clear VAE (his)" };
+    var p = state.cfParts || { encoders: ["qwen"], vaes: ["qwen"] }, name = { qwen: "Qwen's own", abliterated: "Qwen2.5-VL abliterated", clear: "Clear VAE" };
     $("arCfEnc").innerHTML = p.encoders.map(function (k) { return '<option value="' + esc(k) + '">' + esc(tr(name[k] || k)) + "</option>"; }).join("");
     $("arCfVae").innerHTML = p.vaes.map(function (k) { return '<option value="' + esc(k) + '">' + esc(tr(name[k] || k)) + "</option>"; }).join("");
     $("arCfEnc").value = p.encoders.indexOf(enc) >= 0 ? enc : "qwen";
@@ -763,7 +802,7 @@
   }
   function cfSampling(s) { var key = $("arPainter").value, all = sampAll(); all[sampKey(key)] = Object.assign(sampDefaults(key), s); keep(KEY.sampling, JSON.stringify(all)); paintSampling(); }
   function cfPreset(which) {                            // his AIO #4, as its saved graph runs it
-    if (!cfBrush(CF_HIS.model)) toast(tr("His fine-tune Hyphoria is not among the brushes here: the brush stays"), "bad");
+    if (!cfBrush(CF_HIS.model)) toast(tr("The fine-tune Hyphoria is not among the brushes here: the brush stays"), "bad");
     var o = Object.assign(cfRead(), { on: true, cfg: 4.5, skim: 2.5, ms: "flux", zero: true, varOn: true, varStr: 12, varSw: 25, encoder: "abliterated", vae: "clear",
       main: true, mainFrom: 0, mainTo: 1, mainHow: "ease_in", mainP0: 30, mainP1: 100 });   // HERESY 2360: his MAIN CONTROL as he set it, working
     if (o.hook) o.hookW = 0.8;                         // the hooked adapter and its trigger: the one picked here, kept
@@ -781,8 +820,8 @@
     }
     cfPut(o); cfKeep(); keepForm(); paintForm();
     $("arComfy").open = true;
-    toast(tr(which === 1 ? "His AIO #4 first pass in the form: write the prompt and Draw; the second pass from the picture's Second pass… ×2"
-      : "His AIO #4 second pass in the form: on a picture, Second pass… ×2; then Passes… for his 8K chain"));
+    toast(tr(which === 1 ? "AIO #4's first pass in the form: write the prompt and Draw; the second pass from the picture's Second pass… ×2"
+      : "AIO #4's second pass in the form: on a picture, Second pass… ×2; then Passes… for the 8K chain"));
   }
   // ---- the grid
   function gridChecks(id, list, on) {
@@ -825,11 +864,12 @@
     if ($("arGridAdapter").value) $("arGridWeights").value = "0.9";   // the stepped adapter: the one picked here
     if (loraFind(CF_HIS.lightning)) setLoras([{ id: CF_HIS.lightning, weight: 0.8 }]);
     gridSay();
-    toast(tr("His Ultimate Samplers Testing grid in the form: the fine-tune is the brush's; prompts one a line (empty: the prompt above)"));
+    toast(tr("The Ultimate Samplers Testing grid in the form: the fine-tune is the brush's; prompts one a line (empty: the prompt above)"));
   }
   function drawGrid() {
     if (runsFull()) return toast(tr("Two runs at a time: the next one can be asked when one of them ends"), "bad");
     var g = gridBody();
+    if (seedBad()) return;
     if (!g.prompts.length) return toast(tr("Write what to paint first"), "bad");
     if (!g.samplers.length || !g.schedules.length) return toast(tr("Pick a sampler and a schedule at least"), "bad");
     var body = { painter: $("arPainter").value, shapes: shapesPicked().slice(0, 1), seed: seedAsked(), grid: g, preview: $("arLive").checked,
@@ -920,6 +960,7 @@
   }
   function draw(again) {
     if (runsFull()) return toast(tr("Two runs at a time: the next one can be asked when one of them ends"), "bad");   // HERESY 1340
+    if (!again && seedBad()) return;
     if (again && again.grid) return gridAgain(again);   // HERESY 2332: a grid once more, its own axes, a new seed
     var body = again ? { prompt: again.prompt, shapes: again.shapes, count: again.count, seed: null, painter: again.painter }
       : (function () { if (state.seedMode) state.seedMode.before(); return { prompt: $("arPrompt").value.trim(), shapes: shapesPicked(), count: +$("arCount").value || 1, seed: seedAsked(), painter: $("arPainter").value }; })();   // HERESY 1330: the seed as its mode wants it
@@ -1062,6 +1103,7 @@
       if (r.status === "queued") alog(who + ": " + (r.waiting ? tr("waits:") + " " + tr(r.waiting) : tr("in the queue")));
       else if (r.status === "running") alog(who + ": " + tr("paints on GPU") + " " + r.gpu);
       else if (r.status === "done") alog(who + ": " + tr("done") + ", " + kept + " " + tr("of") + " " + r.of + (r.took ? " · " + Math.round(r.took) + " s" : ""), kept ? "good" : "bad");
+      else if (r.off) alog(who + ": " + tr("Taken off the queue"));
       else if (r.status === "stopped") alog(who + ": " + tr("stopped") + ", " + kept + " " + tr("of") + " " + r.of + " " + tr("kept"));
       else if (r.status === "failed") alog(who + ": " + tr("failed:") + " " + (r.error || ""), "bad");
     });
@@ -1082,6 +1124,7 @@
         var last = (r.pictures || []).filter(function (p) { return p.kept; }).pop();   // HERESY 1271: the stage takes its last picture
         if (last) { state.sel = { id: r.id, file: last.file }; state.pinSel = false; }
         if (r.status === "done") toast(tr("The Artist drew " + kept + " of " + countOf(r.of, "picture", "pictures")), kept ? "good" : "bad");   // HERESY 1339: one sentence each
+        else if (r.off) toast(tr("Taken off the queue"));   // HERESY 3574: his own word, not a failure
         else if (r.status === "stopped") toast(tr("The Artist stopped: " + kept + " of " + countOf(r.of, "picture", "pictures") + " kept"));   // HERESY 1270
         else toast(tr("The Artist's run failed: " + (r.error || "")), "bad");
         if (r.status !== "stopped" && window.RuachChime) window.RuachChime.ring(r.status === "done" && kept > 0);   // HERESY 1275: heard too
@@ -1109,6 +1152,7 @@
     // HERESY 2583 (UIX audit №73: CUDA's own paragraph open in the run's card): a failure's raw words one line, cut with …, whole in its tip
     if (r.status === "failed") return '<span class="ar-state is-bad">' + esc(tr("failed")) + "</span> " + '<span class="ar-why is-raw" translate="no" data-tip="' + esc(r.error || "") + '">' + esc(r.error || "") + "</span>" +
       (r.smaller ? ' <button type="button" class="btn ghost small" data-act="smaller">' + esc(tr("Try {size}").replace("{size}", r.smaller[0] + "×" + r.smaller[1])) + "</button>" : "");   // HERESY 2278
+    if (r.off) return '<span class="ar-state">' + esc(tr("Taken off the queue")) + "</span>";   // HERESY 3574
     if (r.status === "stopped") {                       // HERESY 1270
       var k0 = (r.pictures || []).filter(function (p) { return p.kept; }).length;
       return '<span class="ar-state is-bad">' + esc(tr("stopped")) + "</span> " + '<span class="ar-why">' + esc(tr(k0 + " of " + r.of + " kept")) + "</span>";
@@ -1380,9 +1424,8 @@
         }).join("") + "</ul></section>";
       }).join("") + "</div></div>";
     document.body.appendChild(back);
-    function close() { document.removeEventListener("keydown", key, true); back.remove(); }
-    function key(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }
-    document.addEventListener("keydown", key, true);
+    function close() { back.remove(); }
+    RuachEsc.on(back, close);
     back.addEventListener("click", function (e) {
       if (e.target === back || e.target.closest('[data-ug="close"]')) return close();
       if (e.target.closest("a")) return;
@@ -1617,7 +1660,7 @@
     return spOk(r) ? '<button type="button" class="btn ghost small' + (state.spOpen ? " is-on" : "") + '" data-stage="second" data-tip="' +
       esc(tr("A second pass, as Viktor's ComfyUI workflow makes it: the picture brought up 1.5 or 2 times and painted over by its own painter, adapters, prompt and seed, with the form's steps and sampler; a run of its own")) + '">' + esc(tr("Second pass\u2026")) + "</button>" : "";
   }
-  var NOISE_TIP = "Fresh noise added to the picture before it is painted from, as Viktor's ComfyUI workflow does (InjectLatentNoise): 0 none, 0.3 new grain and detail, 0.6 his second pass, above 1 the picture's forms begin to break";
+  var NOISE_TIP = "Fresh noise added to the picture before it is painted from, as Viktor's ComfyUI workflow does (InjectLatentNoise): 0 none, 0.3 new grain and detail, 0.6 a second pass, above 1 the picture's forms begin to break";
   function spRow(p) {
     var s = spStr();
     return '<div class="ar-up-row ar-sp-row">' + [1.5, 2].map(function (k) {
@@ -2122,7 +2165,7 @@
     var room = function (fn) { return function () { if (vw && state.view) state.view.close(); fn(); }; };   // what lands in the room leaves the view over the page
     var up = function (t) {
       var sz = upSize(p, t), done = long >= UP_TARGETS[t], m = state.upscalers && upModel(state.upscalers);
-      return { label: t.toUpperCase() + (sz ? " · " + sz[0] + "×" + sz[1] : ""), raw: true, disabled: done,
+      return { label: t.toUpperCase() + (sz ? " · " + sz[0] + "×" + sz[1] : ""), raw: true, disabled: done, why: done ? tr("It is as large already") : "",
         hint: done ? tr("It is as large already") : m ? tr("With " + m.replace(/\.(pth|safetensors)$/, "") + ": the upscaler picked under the stage") : tr("With the upscaler picked under the stage"),
         action: function () {
           loadUpscalers().then(function (list) {
@@ -2395,10 +2438,9 @@
     function step(d) { i = (i + d + list.length) % list.length; paint(); }
     function key(e) {
       if (document.querySelector(".hm-menu")) return;    // HERESY 1336: a picture's menu over it has the keys while it is open
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-      else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); if (list.length > 1) step(e.key === "ArrowRight" ? 1 : -1); }
+      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); if (list.length > 1) step(e.key === "ArrowRight" ? 1 : -1); }
     }
-    document.addEventListener("keydown", key, true);
+    document.addEventListener("keydown", key, true); RuachEsc.on(back, function () { close(); });
     back.addEventListener("click", function (e) {
       if (e.target === back || e.target.closest(".art-close")) return close();
       if (e.target.closest(".art-prev")) return step(-1);
@@ -2622,9 +2664,8 @@
       '<div class="ar-get-body ar-li-body"><p class="row-hint">' + esc(tr("Reading the adapter\u2026")) + "</p></div><div class=\"ar-li-acts\"></div></div>";
     document.body.appendChild(back);
     var body = back.querySelector(".ar-li-body"), acts = back.querySelector(".ar-li-acts");
-    function close() { document.removeEventListener("keydown", key, true); back.remove(); }
-    function key(ev) { if (ev.key === "Escape" && !document.querySelector(".hd-back, .dialog-back, .hm-menu")) { ev.preventDefault(); ev.stopPropagation(); close(); } }
-    document.addEventListener("keydown", key, true);
+    function close() { back.remove(); }
+    RuachEsc.on(back, close);
     function paint(d) {
       var info = d.info || {}, how = d.how || {}, inList = lorasNow().some(function (l) { return l.id === d.id; });
       back.querySelector(".ar-li-title").textContent = info.title ? info.title + (info.version ? " \u00b7 " + info.version : "") : d.name;
@@ -2744,9 +2785,8 @@
         }
       }
     };
-    function close() { document.removeEventListener("keydown", onKey, true); back.remove(); }
-    function onKey(ev) { if (ev.key === "Escape" && !document.querySelector(".hd-back, .dialog-back, .hm-menu")) { ev.preventDefault(); ev.stopPropagation(); close(); } }
-    document.addEventListener("keydown", onKey, true);
+    function close() { back.remove(); }
+    RuachEsc.on(back, close);
     function paintWhat() {
       var v = seen, notes = [];
       if (!v) { what.innerHTML = ""; return; }
@@ -2883,9 +2923,8 @@
       };
       next();
     }
-    function close() { looking = false; document.removeEventListener("keydown", key, true); back.remove(); paintLoras(); }
-    function key(e) { if (e.key === "Escape" && !document.querySelector(".ar-li-back, .hd-back, .dialog-back, .hm-menu")) { e.preventDefault(); e.stopPropagation(); close(); } }   // HERESY 1353: the Info window first
-    document.addEventListener("keydown", key, true);
+    function close() { looking = false; back.remove(); paintLoras(); }
+    RuachEsc.on(back, close);
     back.addEventListener("mousedown", function (e) { if (e.target === back) close(); });
     back.querySelector(".ar-lib-q").addEventListener("input", function () { query = this.value.trim(); paintLib(); });
     grid.addEventListener("contextmenu", function (e) {   // HERESY 1353: the library's own menu on an adapter
@@ -3040,7 +3079,7 @@
     $("arShapes").addEventListener("change", paintCanvasSay);
     $("arRefTake").addEventListener("click", refFromTake);   // HERESY 1309
     paintRefTake();
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && state.cmpA) { compareOff(); toast(tr("No comparing")); } });   // HERESY 1308
+    RuachEsc.on(function () { return !!state.cmpA && document.body.dataset.tab === "artist"; }, function () { compareOff(); toast(tr("No comparing")); }, { id: "compare a picture" });   // HERESY 1308
     $("arRefFit").addEventListener("change", paintRefSay);    // HERESY 1307
     loadMaskOpts();                                     // HERESY 1320
     ["arMkGrow", "arMkEdge", "arMkSoft", "arMkGrain"].forEach(function (id) { $(id).addEventListener("change", keepMaskOpts); });
@@ -3168,9 +3207,7 @@
         else if (b.dataset.pick === "star") starPicked();
         else if (b.dataset.pick === "protect") protectPicked();   // HERESY 1367
       });
-      document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && Object.keys(state.picked).length && !$("view-artist").classList.contains("is-hidden")) { clearPicked(); }
-      });
+      RuachEsc.on(function () { return Object.keys(state.picked).length > 0 && !$("view-artist").classList.contains("is-hidden"); }, clearPicked, { id: "pictures picked" });
     })();
     $("arBar").addEventListener("click", function (e) {
       var b = e.target.closest("[data-look], [data-filter], [data-size]");
@@ -3214,7 +3251,7 @@
     mask: function () { return state.mask; }, editor: function () { return state.maskEditor; },     // 1306
     setMask: function (m) { setMask(m); paintRefSay(); },                                            // 1320
     compare: function () { return state.compare; }, picking: function () { return !!state.cmpA; } };  // 1308
-  window.HeresyArtist = { init: init, reload: function () { state.pinSel = false; paintHead(); return load(); }, setTake: setTake,
+  window.HeresyArtist = { init: init, painters: loadPainters, reload: function () { state.pinSel = false; paintHead(); return load(); }, setTake: setTake,
     loras: { reload: loadLoras, now: lorasNow, set: setLoras, open: openLoraLib, lib: function () { return state.loraLibOpen; },   // HERESY 1316: for the checks
              toggle: loraToggle, mute: loraMute, off: loraOff, info: openLoraInfo, menu: loraMenu, max: function () { return [LORA_MAX, LORA_ON]; } },   // HERESY 1353
     painters: loadPainters, sampling: { now: sampNow, body: samplingBody, paint: paintSampling },   // HERESY 1318, 1319

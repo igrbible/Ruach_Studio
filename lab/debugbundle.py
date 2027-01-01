@@ -38,6 +38,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import winx
+
 # HERESY 2140 (Viktor 06.11.2026: «Меняй адрес в коде и готов замены в карточки репозиториев. Старый URL станет редиректом 301.»): the receiver at the card's own domain. The old address keeps /debug/ served ahead of its 301
 # for the labs before this one: urllib turns a 301 into a GET without the body, and follows no 307 or 308
 RECEIVER = os.environ.get("RUACH_DEBUG_RECEIVER", "https://ruachstudio.art/debug/upload")
@@ -385,7 +387,7 @@ def send(kit, bid, note="", version=""):
             msg = str(e)
         raise ValueError(f"the receiver said no: {msg}")
     except (OSError, ValueError) as e:
-        raise RuntimeError(f"the receiver did not answer: {e}")
+        raise RuntimeError(f"the receiver did not answer: {winx.said(e)}")
     if not out.get("ticket"):
         raise RuntimeError("the receiver gave no ticket")
     return {"ticket": out["ticket"]}

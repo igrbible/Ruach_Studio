@@ -18,7 +18,7 @@ Ruach_Studio/
 │   │   │   ├── legacy/                  IRA and the five IRAE merges
 │   │   │   └── own/                     a YuE2-3B merge of your own (YuE2-3B-<name>.gguf)
 │   │   ├── vae/                         the decoders: YuE2-VAE-RS x3 v1, v2, v3.1 and v3.2, m-a-p's Standard, and their sources
-│   │   ├── vae256/                      the 256 chain, U1 and D256: the Studio's decoder on an NVIDIA card
+│   │   ├── vae256/                      the 256 chain, U1 and D256: a decoder for an NVIDIA card, where you choose it
 │   │   ├── tokenizers/                  the realaudio tokenizer
 │   │   └── helpers/                     hum-to-song, the EAGLE3 draft, the particle sliders
 │   ├── listener/                        Qwen2.5-Omni-7B (GGUF, AWQ, whole), audiobox-aesthetics

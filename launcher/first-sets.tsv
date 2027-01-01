@@ -1,0 +1,8 @@
+# HERESY 3539: the first start's two sets by the card's quant, in bytes, counted from the pinned files (goldhub's repos at heresy/hf-revisions.txt).
+# RuachStudio.exe says them on its two buttons before anything of the Studio's Python is here; fetch-models.sh and launcher/fetch_models.py count
+# theirs from the pinned lists themselves. After a pin moves: launcher/fetch_models.py --first-sets writes this file anew.
+#quant	song_files	song_bytes	all_files	all_bytes
+BF16	3	6213698848	9	16294275127
+Q8_0	3	6213698848	9	12938434839
+Q6_K	3	5103003936	9	10960838935
+Q5_K_M	3	3956490944	8	6870994871

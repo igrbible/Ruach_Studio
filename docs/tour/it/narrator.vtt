@@ -1,0 +1,199 @@
+WEBVTT
+Kind: captions
+Language: it
+Title: Il Lettore
+Voice: narrator.opus
+
+NOTE title: Il Lettore
+
+room
+00:00:00.000 --> 00:00:04.630
+Questo è il Lettore, e qui lo Studio legge ad alta voce.
+
+room.2
+00:00:05.050 --> 00:00:15.959
+Tu porti un testo: un capitolo, una lettera, una favola della buonanotte, le parole di un film. Il Lettore gli dà una voce.
+
+room.3
+00:00:16.379 --> 00:00:23.032
+Andremo in ordine: prima il testo, poi la voce, e alla fine un pulsante.
+
+NOTE title: Che cosa entra, che cosa esce
+
+links
+00:00:23.782 --> 00:00:34.229
+Incolla un testo direttamente in questa stanza, o mandalo qui dallo Scrittore. Lo Scrittore conserva anche ogni testo che hai fatto leggere qui.
+
+links.2
+00:00:34.649 --> 00:00:44.772
+Una lettura finita resta in questa stanza, e ti aspetta anche dal Bibliotecario, in un lato tutto suo, separata dalle canzoni.
+
+links.3
+00:00:45.192 --> 00:00:50.736
+Se vuoi un suono più pulito, il Rifinitore ha strumenti fatti per il parlato.
+
+NOTE title: Il testo
+
+text
+00:00:51.486 --> 00:01:03.292
+Metti qui il tuo testo, e verrà letto parola per parola. Quindi prima dagli un'occhiata. Il Lettore legge gli errori di battitura con grande rispetto.
+
+text.2
+00:01:03.712 --> 00:01:08.118
+Lascia una riga vuota dove la voce deve riposare un po' di più.
+
+text.3
+00:01:08.538 --> 00:01:12.143
+Sopra il testo vedi più o meno quanto durerà.
+
+NOTE title: Da una registrazione
+
+record
+00:01:12.893 --> 00:01:24.025
+A volte le parole sono state dette e mai scritte. Scegli qui il file: una lezione, una conferenza, una nota dal tuo telefono.
+
+record.2
+00:01:24.445 --> 00:01:37.507
+Premi l'orecchio, e lo Studio scrive quello che sente. Quando ha finito, l'occhio lo apre. Leggilo tutto, correggi quello che è stato sentito male, e mandalo nel testo.
+
+record.3
+00:01:37.927 --> 00:01:43.320
+Se non ha ancora niente con cui ascoltare, ti dirà qui che cosa scaricare.
+
+NOTE title: Una voce, o una conversazione
+
+mode
+00:01:44.070 --> 00:01:47.628
+«Modalità» chiede quante persone parlano.
+
+mode.2
+00:01:48.048 --> 00:02:03.958
+«Narrazione» è una voce sola, dalla prima riga all'ultima. Se un paragrafo ne vuole un'altra, premi la piccola freccia accanto. Anche i paragrafi che seguono tengono quella voce, finché non scegli di nuovo.
+
+mode.3
+00:02:04.378 --> 00:02:21.609
+«Dialogo» si scrive come un testo teatrale. Un nome, due punti, e le parole, ogni battuta su una riga a sé. I nomi compaiono allora tra le voci, ciascuno già con la sua, e tu la cambi come vuoi.
+
+NOTE title: Chi legge
+
+voice
+00:02:22.359 --> 00:02:37.253
+Qui scegli chi legge. Lo Studio porta una dozzina di voci pronte, una per ciascuna di una dozzina di lingue. Prendine una nella lingua del tuo testo, e premi il piccolo altoparlante per sentirla.
+
+voice.2
+00:02:37.673 --> 00:02:47.560
+Oppure lascia fare al motore. Trova una voce da solo e la tiene fino alla fine. La prossima volta potrebbe essere qualcun altro.
+
+NOTE title: Una voce fatta da te
+
+make
+00:02:48.310 --> 00:02:51.444
+Questi due pulsanti portano voci nuove.
+
+make.2
+00:02:51.864 --> 00:03:12.933
+La bacchetta magica apre il «Costruttore di voci». Descrivi una voce in poche parole, meglio in inglese: se è profonda o chiara, calma o vivace. Qualche candidato ti legge un brano, e tu tieni quello che ti piace. Dietro non c'è nessuno di reale.
+
+make.3
+00:03:13.353 --> 00:03:33.314
+La piccola figura con un più prende una voce da una registrazione. Mezzo minuto di parlato pulito è più che abbastanza. Prendi solo la tua voce, o quella di una persona che ha detto chiaramente di sì. Lo Studio ti chiede la tua parola su questo, e fa sul serio.
+
+NOTE title: Come viene letto
+
+manner
+00:03:34.064 --> 00:03:43.506
+«Stile» è una parola al lettore su tutto il testo. Per esempio: calm, warm, unhurried narration.
+
+manner.2
+00:03:43.926 --> 00:03:48.259
+Bastano poche parole in inglese, e può anche restare vuoto.
+
+NOTE title: Un sospiro, una risata
+
+tags
+00:03:49.009 --> 00:04:08.919
+E questo è per un punto soltanto. Metti il cursore nel testo, premi una parola nella «Tavolozza dei tag», e la voce lì sospirerà, o riderà, o canticchierà un poco. Altre parole portano uno stato d'animo, un sussurro, una pausa.
+
+tags.2
+00:04:09.339 --> 00:04:21.957
+Subito sopra la tavolozza c'è una spunta, «Leggere i tag in linea». Si accende da sola quando premi una parola. Toglila, e i tag vengono saltati in silenzio.
+
+NOTE title: Parole che non vogliono venire
+
+stress
+00:04:22.707 --> 00:04:27.744
+Ogni lettore inciampa in un nome raro. Qui puoi aiutarlo.
+
+stress.2
+00:04:28.164 --> 00:04:40.011
+Apri il «Dizionario degli accenti» e scrivi la parola una volta, con il suo accento, o scritta come suona. Viene ricordata per tutte le letture successive.
+
+stress.3
+00:04:40.431 --> 00:04:48.492
+Per il russo e l'ucraino lo Studio porta grandi dizionari propri, quindi lascia acceso «Metti gli accenti».
+
+stress.4
+00:04:48.912 --> 00:04:55.598
+E se una parola resta testarda, dillo in un altro modo. Lo fanno anche i bravi lettori.
+
+NOTE title: Che cosa legge
+
+engine
+00:04:56.348 --> 00:05:08.460
+Questo è il motore, il modello che parla. È grosso. Se non è ancora su questo computer, questa scheda lo dice e propone di scaricarlo. Dagli tempo.
+
+engine.2
+00:05:08.880 --> 00:05:25.157
+«Quantizzazione» è quanto stretto è impacchettato il modello. La copia più grande è più vicina all'originale, la più piccola è più veloce. Lascia «Auto», e lo Studio prende quella che ci sta.
+
+engine.3
+00:05:25.577 --> 00:05:29.868
+La riga qui sotto dice quanto tempo richiederà il tuo testo.
+
+NOTE title: Leggi
+
+go
+00:05:30.618 --> 00:05:39.851
+E questo è il pulsante. Premi «Leggi», e comincia. Se la scheda grafica è occupata, la lettura aspetta il suo turno.
+
+go.2
+00:05:40.271 --> 00:05:51.539
+Prima di un testo lungo, prendi un piccolo assaggio. «Lunghezza» può leggere solo i primi minuti, e «Versioni» ne fa fino a quattro letture.
+
+NOTE title: Che cosa è stato letto
+
+runs
+00:05:52.289 --> 00:06:08.514
+Le tue letture si raccolgono qui, la più recente in alto. Il triangolo ne suona una, una pressione sulla scheda la apre, e il tasto destro del mouse porta tutto il suo menu, con lo scaricamento dentro.
+
+runs.2
+00:06:08.934 --> 00:06:18.689
+Lo Studio ascolta anche sé stesso. Dove sente una parola persa o scambiata, rilegge quel pezzo, e la scheda te lo dice.
+
+runs.3
+00:06:19.109 --> 00:06:37.443
+Se questo era solo un assaggio e ti piace, apri la scheda e premi i cursori, «Voce e impostazioni». La stessa voce torna nel modulo. Poi metti «Lunghezza» sul testo intero e «Versioni» su una, e premi «Leggi».
+
+NOTE title: Una parola è venuta male
+
+fix
+00:06:38.193 --> 00:06:47.484
+Per favore, non rileggere un capitolo intero per una sola parola. Apri la scheda della lettura, e premi la chiave inglese.
+
+fix.2
+00:06:47.904 --> 00:07:02.379
+Il tuo testo è lì, in piccoli pezzi. Scegline uno, correggi una parola o sposta un accento, e fai rileggere solo quel pezzo. Tutto quello che gli sta intorno rimane com'era.
+
+fix.3
+00:07:02.799 --> 00:07:05.401
+E ogni passo si può annullare.
+
+NOTE title: E adesso, dove andiamo?
+
+bye
+00:07:06.151 --> 00:07:14.030
+Questo è il Lettore. Un testo, una voce, prima un piccolo assaggio, e poi tutto.
+
+bye.2
+00:07:14.450 --> 00:07:24.724
+Alla porta accanto c'è lo Scrittore, dove i testi si scrivono e si conservano, canzoni e letture insieme. Diamo un'occhiata?

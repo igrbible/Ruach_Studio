@@ -113,6 +113,11 @@ try:
     check("its working folder gone, the clip told by clip_info", not out.with_name("t.clip.part").exists() and v.clip_info(kit, "t")["exists"])
     print("the clip's lyrics and its transitions (1916)")
     rows = [{"start": 0.4, "end": 2.6, "text": "one line {in braces}"}, {"start": 3.2, "end": 5.5, "text": "two"}]
+    # HERESY 3574: a line guessed past the song's end is on no clip: the clip, its settings and the editor's project say so; none is missing, none is said
+    past = [{"start": 9.0, "end": 9.0, "text": "never sung", "guessed": True}]
+    left = [(v.clip(kit, "t", audio, None, {}, {}, rows=x, lyrics=True, draft=True)["lines_left"], json.loads(v.settings_path(v.clip_path(kit, "t", draft=True)).read_text(encoding="utf-8"))["lines_left"],
+             v.edit_timeline(kit, "t", audio, "T", x)["lines_left"]) for x in (rows + past, rows)]
+    check("the lines the song had no time for are counted, 0 when all are written", left == [(1, 1, 1), (0, 0, 0)], left)
     r = v.clip(kit, "t", audio, None, {}, {"shot": "What is seen"}, rows=rows, lyrics=True, between="black")
     dur = float((probe(out, "format=duration") or ["0"])[0])
 

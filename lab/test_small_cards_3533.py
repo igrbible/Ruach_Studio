@@ -147,7 +147,7 @@ until(lambda: lab.jobs.get(key), lambda j: j is None or j.get("status") == "fail
 check("24 GB: the upscale as it always was, no length said", lab.jobs.get(key) is None and "UPSCALE_CHUNK_S" not in RUNS[-1][1], RUNS[-1][1].get("UPSCALE_CHUNK_S"))
 
 # ---- a job refused before its first answer is out: said in that answer and let go, or the processor chosen next was answered with the old refusal
-was_spawn, lab._spawn = lab._spawn, lambda fn: fn()
+was_spawn, lab._spawn = lab._spawn, lambda fn, *a: fn()
 CARD.update(mb=6144)
 r1 = lab.stems_async("t1", "eight")
 left = [k for k in lab.jobs if k.startswith("stems:")]

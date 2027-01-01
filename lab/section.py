@@ -406,7 +406,7 @@ def _repeat_run(jid, name, req, codes, a, b, section, lyrics, abc, state, gap=0.
             if new[:kb] != codes[:kb]:
                 raise RuntimeError("the kept start came back changed: nothing made from it")
             ver.update(finding="the voice")            # HERESY 1717: where the model played and sang, by its own voice split off
-            voice = _voice(P["outputs"] / drafts[-1] / "audio.wav", max(0.0, (a if kind == "repeat" else b) - 0.5), len(new) / FPS)   # a repeat: its lines' length too
+            voice = _voice(take_audio.of(P["outputs"] / drafts[-1]) or P["outputs"] / drafts[-1] / "audio.wav", max(0.0, (a if kind == "repeat" else b) - 0.5), len(new) / FPS)   # a repeat: its lines' length too
             ver.pop("finding", None)
             if isinstance(voice, str):
                 raise RuntimeError(voice + ": nothing cut blind")
@@ -636,6 +636,7 @@ import math, os, re, shutil, signal, subprocess  # noqa: E402,E401
 import winx  # noqa: E402   HERESY 2934: nice where the system has it
 from pathlib import Path  # noqa: E402
 import lineage                                     # HERESY 3456: bad_take
+import take_audio  # noqa: E402   HERESY 3571
 
 CHAIN = {"poll": 2.0, "full_every": 15.0, "full_for": 1800.0, "away_for": 180.0, "lost": 20}   # the waits, seconds (the test makes them short)
 A_OPS, B_OPS, ENDS, CUTS = ("replace", "line"), ("once", "interlude"), ("from", "extend"), ("copy", "remove", "insert")
@@ -681,7 +682,7 @@ def _tags(text):
 
 
 def _seconds(name):
-    """a take's length: its meta.json, else its audio.wav; 0 when neither says"""
+    """a take's length: its meta.json, else its sound; 0 when neither says"""
     d = P["outputs"] / name
     try:
         s = float(json.loads(Path(d / "meta.json").read_text(encoding="utf-8")).get("seconds") or 0)
@@ -691,7 +692,7 @@ def _seconds(name):
         pass
     try:
         import soundfile as sf
-        i = sf.info(str(d / "audio.wav"))
+        i = sf.info(str(take_audio.need(d)))
         return i.frames / i.samplerate
     except Exception:
         return 0.0
@@ -1272,7 +1273,7 @@ def _phase_b(led, s, req, run):
     if new[:kb] != joined[:kb]:
         raise RuntimeError("the kept start came back changed: nothing made from it")
     s["phase"] = "the voice is found"
-    voice = (P.get("voice") or _chain_voice)(P["outputs"] / draft / "audio.wav", max(0.0, (o["a"] if kind == "repeat" else o["b"]) - 0.5), len(new) / FPS, run)
+    voice = (P.get("voice") or _chain_voice)(take_audio.of(P["outputs"] / draft) or P["outputs"] / draft / "audio.wav", max(0.0, (o["a"] if kind == "repeat" else o["b"]) - 0.5), len(new) / FPS, run)
     _stopping(run)
     if isinstance(voice, str):
         raise RuntimeError(voice + ": nothing cut blind")
@@ -1467,7 +1468,7 @@ def _arranged(led, spans):
     tmp = P["outputs"] / ("." + new + ".part")
     tmp.mkdir(parents=True)
     try:
-        said = P["takeedit"].arrange(src / "audio.wav", spans, tmp / "audio.wav")
+        said = P["takeedit"].arrange(take_audio.wav(src), spans, tmp / "audio.wav")
         rq = json.loads((src / "request.json").read_text(encoding="utf-8"))
         meta = json.loads((src / "meta.json").read_text(encoding="utf-8")) if (src / "meta.json").is_file() else {}
         codes = [int(x) for x in str(rq.get("semantic_tokens") or "").split(",") if x.strip()]

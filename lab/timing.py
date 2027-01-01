@@ -200,6 +200,157 @@ def _word_times(r):
     return out
 
 
+def word_places(r, even=False):
+    """HERESY 3574: every word of a line as written with its moment in the song, [(word, seconds)], none left out: the middle of its own time where Whisper
+    heard it; a word unheard, a dash, a choir's (words) go with the word before them. A line none of whose words was timed, or whose words and tokens do
+    not line up: None, or with `even` its words shared over its span. Whoever cuts a line in pieces (a shot, an edit of the timeline, the lips) cuts it by this, so that each word is in
+    exactly one piece: the name יְהוֹשׁוּעַ, unheard by Whisper, was dropped from the shots and with them from the clip."""
+    ws = str(r.get("text") or "").split()
+    a, b = float(r["start"]), float(r["end"])
+    depth, counts = 0, []
+    for w in ws:                                         # as _word_times counts them
+        inside = depth > 0 or w.startswith("(")
+        depth = max(0, depth + w.count("(") - w.count(")"))
+        counts.append(0 if inside else len(norm(re.sub(r"\([^)]*\)", "", w)).split()))
+    tt = (r.get("tt") or []) if not r.get("guessed") else []
+    if sum(counts) != len(tt) and len(ws) == len(tt):    # a time (or none) a word as written, the dash too
+        counts = [1] * len(ws)
+    if not any(tt) or sum(counts) != len(tt):
+        return [(w, a + (b - a) * (i + 0.5) / len(ws)) for i, w in enumerate(ws)] if even else None
+    out, k, at = [], 0, a
+    for w, n in zip(ws, counts):
+        mine = [x for x in tt[k:k + n] if x]
+        k += n
+        if mine:
+            at = (float(mine[0][0]) + float(mine[-1][1])) / 2
+        out.append((w, max(a, min(at, b - (b - a) / 100))))   # inside its line, whose end may have been drawn in to the next one's start
+    return out
+
+
+READ, HURRY = 22.0, 40.0                              # signs a second an unheard line stands for: as one reads at ease, and the fastest that is still read
+
+
+def placed(rows, end, least=0.3, most=120):
+    """HERESY 3574: where a clip writes each line of a song: (cards, asides, left).
+    cards: the lines in time order, each at the foot of the picture. A line with no time to be read (Whisper did not hear it and its heard neighbours
+    stand close) was left off the picture; it stands with the line before it now, or else with the next, while the two are no longer than `most` signs.
+    asides: [{start, end, text, of}], the longer runs, `of` lines each: they had no place at all, and a heard line is never moved for them, so they stand
+    above it in smaller type, a card after a card, in the time that follows (the lines and the rests after the run); a run the song leaves no time for
+    begins with the line before it. Never two asides at once.
+    left: the texts that found no place even so: guessed past the song's end, or squeezed so close to it that nobody could read them. The page says how
+    many they are."""
+    has = [r for r in rows or [] if str(r.get("text") or "").strip()]
+    gone = [r for r in has if r.get("start") is None or r.get("end") is None or r.get("guessed") and end and float(r["start"]) >= end - 0.05]
+    skip = {id(r) for r in gone}
+    rs = sorted((r for r in has if id(r) not in skip), key=lambda r: float(r["start"]))
+
+    def one(a, b):
+        ta, tb = [([None] * len(r["tt"]) if r.get("guessed") else r["tt"]) if r.get("tt") else None for r in (a, b)]
+        return dict(a, text=str(a["text"]).strip() + " " + str(b["text"]).strip(), end=max(float(a["end"]), float(b["end"])),
+                    guessed=bool(a.get("guessed") and b.get("guessed")), tt=ta + tb if ta and tb else None)
+
+    out, wait, runs = [], [], []                         # wait: squeezed lines on their way to the next one
+
+    def aside():
+        """the waiting lines as asides of up to `most` signs, from their own first moment, or if need be from the card before them"""
+        for r in wait:
+            t = str(r["text"]).strip()
+            if r is not wait[0] and len(runs[-1]["text"]) + len(t) < most:
+                runs[-1].update(text=runs[-1]["text"] + " " + t, of=runs[-1]["of"] + [t])
+            else:
+                runs.append({"text": t, "of": [t], "at": float(wait[0]["start"]), "from": float(out[-1]["start"]) if out else float(wait[0]["start"])})
+
+    for i, r in enumerate(rs):
+        b = float(r["end"]) + 0.3
+        if i + 1 < len(rs):
+            b = min(b, float(rs[i + 1]["start"]) - 0.05)
+        tight = (min(b, end) if end else b) - (float(r["start"]) - 0.1) < least
+        if not tight:
+            if wait:
+                w = wait[0]
+                for x in wait[1:]:
+                    w = one(w, x)
+                if len(w["text"]) + len(r["text"]) < most:
+                    r = one(w, r)
+                else:
+                    aside()
+            out.append(r)
+            wait = []
+        elif out and not wait and len(out[-1]["text"]) + len(r["text"]) < most:
+            out[-1] = one(out[-1], r)
+        else:
+            wait.append(r)
+    if wait:
+        aside()
+
+    # The asides stand one after another, each read before the song's end. What does not fit is let go from the end of the song: most often a take cut
+    # short, whose last lines were never sung; the asides before them are not hurried for their sake.
+    stop, asides = float(end) if end else float("inf"), []
+    need = [max(1.0, len(r["text"]) / HURRY) for r in runs]
+    while runs:
+        last = [stop] * len(runs)                        # when an aside has to be gone for all after it to have their time
+        for i in range(len(runs) - 2, -1, -1):
+            last[i] = min(stop, last[i + 1] - need[i + 1])
+        asides, free = [], 0.0
+        for r, to, n in zip(runs, last, need):
+            a = max(free, r["at"] if r["at"] + n <= to else max(r["from"], min(r["at"], to - n)))
+            free = min(stop, a + max(n, min(max(1.5, len(r["text"]) / READ), to - a)))
+            asides.append({"start": round(a, 2), "end": round(free, 2), "text": r["text"], "of": len(r["of"])})
+            if a + n > stop + 0.001:
+                break
+        else:
+            break
+        gone += [{"text": t} for t in runs.pop()["of"]]
+        asides = []
+    return out, asides, [str(r["text"]).strip() for r in gone]
+
+
+def shown(rows, end, least=0.3, most=120):
+    """HERESY 3574: the lines at the foot of the picture alone; what stands above them, and what is left off, is in placed()"""
+    return placed(rows, end, least, most)[0]
+
+
+def cues(rows, end):
+    """HERESY 3574: the lines as subtitles of a file, never two at once, for an editor takes no overlapping ones: an aside is written over the line sung
+    under it, which is given again with each aside that stands above it."""
+    cards, asides, _ = placed(rows, end)
+    cards = [dict(r) for r in cards]
+    for i, r in enumerate(cards):                        # a line of no length with room after it: seen, as the clip shows it
+        if float(r["end"]) - float(r["start"]) < 0.3:
+            r["end"] = min(float(r["end"]) + 0.3, float(cards[i + 1]["start"]) if i + 1 < len(cards) else float("inf"), end or float("inf"))
+    if not asides:
+        return cards
+    main = [[float(r["start"]), float(r["end"]), str(r["text"]).strip()] for r in cards]
+    for x, y in zip(main, main[1:]):
+        x[1] = min(x[1], y[0])
+    main = [x for x in main if x[1] > x[0]]
+    over = [[r["start"], r["end"], r["text"]] for r in asides]
+    marks = sorted({round(t, 2) for x in main + over for t in x[:2]})
+    out = []
+    for a, b in zip(marks, marks[1:]):
+        t = [next((x[2] for x in lane if x[0] <= (a + b) / 2 < x[1]), "") for lane in (over, main)]
+        if not any(t):
+            continue
+        if out and out[-1]["t"] == t and abs(out[-1]["end"] - a) < 0.005:
+            out[-1]["end"] = b
+        else:
+            out.append({"start": a, "end": b, "t": t})
+    i = 0
+    while i < len(out):                                  # a blink between two changes: its time goes to a neighbour, when they show all it has
+        r = out[i]
+        beside = [x for x, touch in ((out[i - 1] if i else None, i and abs(out[i - 1]["end"] - r["start"]) < 0.005),
+                                     (out[i + 1] if i + 1 < len(out) else None, i + 1 < len(out) and abs(out[i + 1]["start"] - r["end"]) < 0.005)) if touch]
+        if r["end"] - r["start"] < 0.3 and all(not x or any(x == y["t"][k] for y in beside) for k, x in enumerate(r["t"])):
+            if beside[0]["end"] <= r["start"] + 0.005:
+                beside[0]["end"] = r["end"]
+            else:
+                beside[0]["start"] = r["start"]
+            out.pop(i)
+        else:
+            i += 1
+    return [{"start": r["start"], "end": r["end"], "text": "\n".join(x for x in r["t"] if x)} for r in out]
+
+
 def lrc_words(rows, title=""):
     """HERESY 1646: the enhanced LRC, a time on every word (players that sing along light each word as it is sung)"""
     head = [f"[ti:{title}]"] if title else []

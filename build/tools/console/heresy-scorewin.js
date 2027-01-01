@@ -177,23 +177,16 @@
     $("swText").addEventListener("input", function () { W.typed = true; });
     $("swT").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); toTime(); } });
     $("swText").addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!$("swGo").disabled) go(); } });
-    document.addEventListener("keydown", keys, true);
+    RuachEsc.on(back, function () { if (window.HeresyRoll.hearing()) return window.HeresyRoll.hearStop(); close(); }, { asks: function (typed) { return typed && !window.HeresyRoll.hearing(); } });   // 3570: Esc while it plays stops the music, no more
     drag($("swWhole"));
     act("rewrite");
     if (window.HeresyChoices) window.HeresyChoices.within(back);
     if (window.RuachI18n && window.RuachI18n.apply) { try { window.RuachI18n.apply(back); } catch (e) { /* its observer does it */ } }
   }
-  function keys(e) {
-    if (!W || e.key !== "Escape" || document.querySelector(".hd-back:not(.sw-back):not(.is-leaving)")) return;
-    e.preventDefault(); e.stopPropagation();
-    if (window.HeresyRoll.hearing()) return window.HeresyRoll.hearStop();
-    close();
-  }
   function close() {
     if (!W) return;
     if (W.stopper) W.stopper.abort();
     window.HeresyRoll.hearStop();
-    document.removeEventListener("keydown", keys, true);
     var b = W.back;
     W = null;
     b.classList.add("is-leaving");
@@ -326,8 +319,8 @@
     if (e.target === W.back) return;                   // a click beside it does not throw the versions away
     var b = e.target.closest("button");
     if (!b) return;
-    if (b.id === "swClose") return close();
-    if (b.dataset.swEngine) { close(); return H.engine(); }
+    if (b.id === "swClose") { window.HeresyRoll.hearStop(); return RuachEsc.leave(W.back); }
+    if (b.dataset.swEngine) { window.HeresyRoll.hearStop(); return RuachEsc.leave(W.back).then(function (gone) { if (gone) H.engine(); }); }
     if (b.dataset.swSec !== undefined) { var s = W.S.sections[+b.dataset.swSec]; return pick(s.first, s.last); }
     if (b.dataset.swAct) { W.chip = ""; return act(b.dataset.swAct); }
     if (b.dataset.swChip) return chip(b.dataset.swChip);

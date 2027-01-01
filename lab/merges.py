@@ -8,6 +8,7 @@ without its adapters is still told by name.
 """
 from pathlib import Path
 import json
+import re
 import struct
 from pathlib import PurePosixPath
 
@@ -17,6 +18,9 @@ KEY = "heresy.merged_loras"
 FIXED = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}   # GGUF value types of a fixed size
 STRING, ARRAY = 8, 9
 _CACHE = {}
+
+
+GROWN = re.compile(r"YuE2-RS-FTW-\d+(?:\.\d+)?B(?: v\d+)?")   # HERESY 3598
 
 
 def header_value(path, want):
@@ -99,9 +103,9 @@ def parse(said, sources):
 
 
 def merges(kit):
-    """{"merges": {model name: [{name, source, ar, nar}, …]}, "errors": {model name: why}, "sizes": {model name: bytes}} for every YuE2-3B-<name>.gguf under models/engine/ (lab/paths.py backbones()).
+    """{"merges": {model name: [{name, source, ar, nar}, …]}, "errors": {model name: why}, "sizes": {model name: bytes}, "names": {model name: our grown model's own name}} for every YuE2-3B-<name>.gguf under models/engine/ (lab/paths.py backbones()).
     A file without the key is m-a-p's own (or a merge from elsewhere): it is not listed; one that cannot be read is said."""
-    sources, out, errors, sizes = _sources(kit), {}, {}, {}
+    sources, out, errors, sizes, names = _sources(kit), {}, {}, {}, {}
     for f in paths.backbones(kit):
         # HERESY 3428 (Viktor 13.12.2026: «На HF лежит BF16 весом в 9.18GB… а в Студии на v1 и v2 показывает 7.2GB»): each backbone's own bytes, by
         # the engine's name for it (start.sh: YuE2-3B-<n> is <n>, YuE2-<n> is <n>), for the page's list instead of the 3B's sizes by format
@@ -109,6 +113,17 @@ def merges(kit):
             sizes[f.name[len("YuE2-3B-"):-5] if f.name.startswith("YuE2-3B-") else f.name[len("YuE2-"):-5]] = f.stat().st_size
         except OSError:
             pass
+        # HERESY 3598: the grown models' files are named alike in both versions, and each published file says in its header which it is
+        # («YuE2-RS-FTW-4.6B v2»); a header that says anything else is not passed on
+        try:
+            st = f.stat()
+            k = (str(f), st.st_size, st.st_mtime_ns, "name")
+            if k not in _CACHE:
+                _CACHE[k] = header_value(f, "general.name") or ""
+            if GROWN.fullmatch(_CACHE[k]):
+                names[f.name[len("YuE2-3B-"):-5] if f.name.startswith("YuE2-3B-") else f.name[len("YuE2-"):-5]] = _CACHE[k]
+        except (OSError, ValueError, struct.error):
+            pass                                         # said below
         name = f.name[len("YuE2-3B-"):-len(".gguf")]
         try:
             st = f.stat()
@@ -121,4 +136,4 @@ def merges(kit):
             continue
         if said:
             out[name] = parse(said, sources)
-    return {"merges": out, "errors": errors, "sizes": sizes}
+    return {"merges": out, "errors": errors, "sizes": sizes, "names": names}

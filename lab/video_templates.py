@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+import failwords
 
 HERE = Path(__file__).resolve().parent / "video_templates"
 TEMPLATES = ("verse-card",)
@@ -76,7 +77,7 @@ def render(name, variables, out, font=None, chrome=None, workers=2, timeout=900)
                            cwd=tmp, env=env, capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not part.is_file():
             part.unlink(missing_ok=True)
-            raise RuntimeError("HyperFrames: " + ((p.stderr or p.stdout).strip()[-400:] or "no output"))
+            raise RuntimeError("HyperFrames: " + failwords.cause(p.stderr or p.stdout, "no output", code=p.returncode))
         part.replace(out)
     return Path(out)
 
@@ -91,6 +92,6 @@ def overlay(video, layer, out, at=0.0, threads="4"):
                        capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
     if p.returncode != 0 or not part.is_file():
         part.unlink(missing_ok=True)
-        raise RuntimeError("ffmpeg, the overlay: " + (p.stderr.strip()[-300:] or "no output"))
+        raise RuntimeError("ffmpeg, the overlay: " + failwords.cause(p.stderr, "no output", code=p.returncode))
     part.replace(out)
     return Path(out)

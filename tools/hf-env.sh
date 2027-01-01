@@ -56,7 +56,9 @@ hf_ready() {
   fi
   echo "${D:-}setting up the pinned downloader (huggingface_hub $want) in .venv${X:-}"
   [ -x "$HF_VENV/$VB/python$VX" ] || python3 -m venv "$HF_VENV"
-  "$HF_VENV/$VB/pip$VX" install --quiet -r "$HF_REQ"
+  # HERESY 3592: on Linux under the versions the Studio was tried with; where those cannot be had, whatever fits
+  local held="$ROOT/lab/constraints/linux.txt"
+  { [ "$VB" = bin ] && [ -f "$held" ] && "$HF_VENV/$VB/pip$VX" install --quiet -r "$HF_REQ" -c "$held"; } || "$HF_VENV/$VB/pip$VX" install --quiet -r "$HF_REQ"
   local got
   got=$("$HF_VENV/$VB/python$VX" -c 'import huggingface_hub as h; print(h.__version__)')
   [ "$got" = "$want" ] || { echo "the downloader is huggingface_hub $got, not the pinned $want"; return 1; }

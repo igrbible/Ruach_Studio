@@ -1,0 +1,281 @@
+WEBVTT
+Kind: captions
+Language: it
+Title: Il Musicista, più da vicino
+Voice: musician2.opus
+
+NOTE title: Il Musicista, più da vicino
+
+room
+00:00:00.000 --> 00:00:08.158
+Siamo di nuovo dal Musicista. Ormai una canzone o due le hai fatte, e vorresti che la prossima fosse migliore.
+
+room.2
+00:00:08.578 --> 00:00:22.486
+Andiamo per la strada che fa una canzone: lo stile, il testo, la partitura, i numeri. Poi un motivo tuo, e che cosa fare con una canzone che è quasi giusta.
+
+room.3
+00:00:22.906 --> 00:00:31.579
+Non ti serve tutto oggi. Prendi una cosa, vai a provarla, e torna. Ricorderò dove ci siamo fermati.
+
+NOTE title: Le parole che il modello conosce
+
+known
+00:00:32.329 --> 00:00:43.126
+Appena scrivi uno stile, sotto compaiono dei piccoli pulsanti. Sono le parole che lo Studio conosce: generi, strumenti, voci.
+
+known.2
+00:00:43.546 --> 00:00:56.102
+I numeri dicono quante canzoni portavano quella parola mentre i nostri modelli imparavano. Il violoncello era in centinaia di loro, quindi l'hanno incontrato spesso.
+
+known.3
+00:00:56.522 --> 00:01:08.148
+Una parola proprio in fondo, pallida e senza numero, non è mai stata nelle loro lezioni. Perciò i nomi semplici ti servono meglio della poesia.
+
+known.4
+00:01:08.568 --> 00:01:16.840
+E comunque, un nome nello stile è solo una richiesta. Se si è avverata, te lo diranno le tue orecchie.
+
+NOTE title: Di' quello che vuoi, e dillo in breve
+
+short
+00:01:17.590 --> 00:01:30.868
+Non scrivere quello che non vuoi. Scrivi «niente batteria», e la batteria è ancora lì. L'abbiamo provato a orecchio, e parole così non fanno che soffocare il canto.
+
+short.2
+00:01:31.288 --> 00:01:42.219
+Di' che cosa deve suonare al suo posto: solo voce e pianoforte. Se un «no» ti scappa lo stesso, lo Studio ti chiede prima di cantare.
+
+short.3
+00:01:42.639 --> 00:01:56.044
+E sii breve. Il piccolo contatore accanto alla parola «Stile» è più felice sotto i duecento caratteri. Oltre gli ottocento non si canta niente finché non lo accorci.
+
+NOTE title: Chi canta
+
+singer
+00:01:56.794 --> 00:02:06.564
+Questi due segni sono la voce di un uomo e quella di una donna. Una pressione la scrive nello stile, una seconda la toglie.
+
+singer.2
+00:02:06.984 --> 00:02:22.202
+Per un duetto, nomina le voci nel testo. Su una riga a sé, tra parentesi quadre, scrivi Vocal: Female. Più in basso, dove entra lui, Vocal: Male.
+
+singer.3
+00:02:22.622 --> 00:02:35.043
+Metti Spoken al posto di Vocal, e i versi vengono detti, non cantati. Anche questa è una richiesta, e di tanto in tanto il modello ha idee sue.
+
+NOTE title: Le parentesi quadre
+
+tags
+00:02:35.793 --> 00:02:50.736
+Non serve ricordare i nomi delle parti. Scrivi una parentesi quadra aperta all'inizio di una riga, e si apre un elenco, nell'ordine in cui va una canzone. Scegli con le frecce e premi Invio.
+
+tags.2
+00:02:51.156 --> 00:03:01.964
+Provalo quando la nostra passeggiata sarà finita. I nomi segnati TEST sono una scommessa, perché il modello potrebbe cantarli come parole.
+
+tags.3
+00:03:02.384 --> 00:03:12.701
+Se porti un testo da un altro posto, guarda prima le intestazioni. Chorus senza le sue parentesi è una parola in più da cantare.
+
+tags.4
+00:03:13.121 --> 00:03:23.438
+Una piccola sorpresa: sotto Intro il modello canta di rado. Se la tua canzone si apre con qualche parola, mettile sotto Verse.
+
+NOTE title: Leggere le barre
+
+bars
+00:03:24.188 --> 00:03:39.204
+Appena qui c'è un testo, ogni verso riceve una barra e un numero, che conta le sue sillabe. L'alto segno verticale mostra quanto sono lunghi di solito i tuoi versi in quella parte della canzone.
+
+bars.2
+00:03:39.624 --> 00:03:57.957
+Verde è vicino al segno, ambra un po' lontano, rosso lontanissimo. Ma il rosso non è un errore. Un verso lungo viene cantato di fretta, quindi dividilo, o accorcialo, o lascialo, se lo volevi così.
+
+bars.3
+00:03:58.377 --> 00:04:13.998
+C'è un avviso a cui conviene dare retta: «Tag non chiusi o fuori posto». Quello che sta dopo una parentesi aperta può andare perduto dalla canzone. Premi l'avviso, e ti porta sul punto.
+
+NOTE title: Quando il ponte sparisce
+
+follow
+00:04:14.748 --> 00:04:27.680
+Hai scritto un ponte, e la canzone è tornata senza. Succede. Il modello progetta le parti per conto suo, e il ponte è quello che lascia cadere più spesso.
+
+follow.2
+00:04:28.100 --> 00:04:35.031
+Premi «Segui le mie sezioni», e il piano conserva le parti che hai scritto, nel tuo ordine.
+
+follow.3
+00:04:35.451 --> 00:04:51.242
+Resta spento finché non lo chiedi, perché ogni parte allunga la canzone. Dà il meglio fino a circa quattro minuti. Quindi accendilo quando qualcosa si è perso, e lascialo stare quando non manca niente.
+
+NOTE title: Guarda la partitura prima di cantarla
+
+score
+00:04:51.992 --> 00:05:00.368
+Una canzone richiede minuti. La sua partitura, secondi. Quindi conviene guardare prima di cantare.
+
+score.2
+00:05:00.788 --> 00:05:17.786
+Con lo stile e il testo al loro posto, premi «Crea la partitura ABC». La partitura arriva nel riquadro qui sotto, ancora senza alcun suono, e «Genera canzone» canta poi esattamente quella.
+
+score.3
+00:05:18.206 --> 00:05:37.099
+Oppure premi «Più partiture». Di solito ne ricevi tre, e aspettano nella pagina «Generazione», una sotto l'altra. Tra quelle che cantano tutte le tue parti, lo Studio segna la più lunga. Una piccola freccia mette nel riquadro quella che ti piace.
+
+score.4
+00:05:37.519 --> 00:05:46.552
+Nel riquadro sembra un codice segreto. Premi proprio sotto «Leggi come notazione», ed è un normale spartito.
+
+NOTE title: La partitura resta nel riquadro
+
+stays
+00:05:47.302 --> 00:06:00.450
+Una partitura che metti in questo riquadro non se ne va da sola. Anche la canzone successiva la segue, battuta per battuta, perfino con altre parole e un altro stile.
+
+stays.2
+00:06:00.870 --> 00:06:12.096
+Quindi, se una canzone nuova esce con un motivo vecchio, guarda prima qui dentro. «Togli la partitura», in fondo, svuota il riquadro.
+
+stays.3
+00:06:12.516 --> 00:06:26.547
+Di solito lo Studio chiede prima di cantare. «Su questa partitura» ti dà lo stesso motivo in vestiti nuovi. «Una nuova partitura» lascia che il modello ripensi tutto da capo.
+
+NOTE title: I numeri, e la via del ritorno
+
+numbers
+00:06:27.297 --> 00:06:36.178
+Questo è «Campionamento», una pagina intera di numeri. Puoi fare belle canzoni senza toccarne mai uno.
+
+numbers.2
+00:06:36.598 --> 00:06:51.362
+Se vuoi qualcosa di diverso, prendi un'impostazione già pronta da questo elenco. Le parole si capiscono male? Prova «Parole in avanti». La canzone va per conto suo? Prova «Contenuto».
+
+numbers.3
+00:06:51.782 --> 00:07:04.350
+Hai spostato qualcosa, e adesso è peggio? Qui compare la parola «modificato», con accanto una freccia rotonda. La freccia rimette tutto a posto.
+
+numbers.4
+00:07:04.770 --> 00:07:16.715
+Solo un avviso. Più in basso ci sono due cursori, «Guida» e «Guida del testo». Non metterli mai uguali, o le parole cominciano ad andare alla deriva.
+
+NOTE title: Quanto durerà la canzone
+
+length
+00:07:17.465 --> 00:07:27.449
+«Durata massima» è un soffitto, non un desiderio. La canzone finisce da sola, dove finisce la sua partitura.
+
+length.2
+00:07:27.869 --> 00:07:36.229
+Mettila a tre minuti, e una canzone pensata per cinque viene tagliata a metà. Quindi lasciala a otto.
+
+length.3
+00:07:36.649 --> 00:07:46.039
+Per una canzone più lunga, scrivi più testo, o regala alla band un Interlude. Per una più corta, togli una strofa.
+
+NOTE title: I dadi
+
+seeds
+00:07:46.789 --> 00:07:59.372
+Un seme è un lancio di dadi. Finché questo campo è vuoto, ogni pressione è un nuovo lancio. Perciò non giudicare mai uno stile da una sola canzone.
+
+seeds.2
+00:07:59.792 --> 00:08:13.114
+Un numero nel campo vuol dire: di nuovo lo stesso lancio. Se ogni pressione ti porta la stessa canzone, guarda qui. Premi i dadi, e il numero sparisce.
+
+seeds.3
+00:08:13.534 --> 00:08:29.560
+Ce ne sono tre: uno per la partitura, uno per la musica e uno per il suono. Tieni il numero della partitura, rilancia per la musica, e la stessa partitura viene suonata in un altro modo.
+
+NOTE title: Un motivo tuo
+
+hum
+00:08:30.310 --> 00:08:36.774
+C'è un motivo che ti insegue da stamattina? Canticchialo al telefono, e porta il file qui.
+
+hum.2
+00:08:37.194 --> 00:08:52.145
+Scegli «Solo la melodia vocale», e premi «Trascrivi». Il tuo motivo torna come note nel riquadro della partitura. Poi il modello lo canta, e gli costruisce intorno una band.
+
+hum.3
+00:08:52.565 --> 00:09:00.879
+Se hai canticchiato solo l'inizio, spunta «Solo l'inizio» sotto la partitura, e il modello scrive il resto.
+
+hum.4
+00:09:01.299 --> 00:09:12.317
+Guarda le note prima di cantarle, perché lo Studio può sentire male. Prende il motivo e nient'altro, quindi le parole tocca a te scriverle.
+
+NOTE title: Sulla tua base
+
+backing
+00:09:13.067 --> 00:09:24.664
+Forse la musica ce l'hai già: la tua chitarra, o un'intera band senza cantante. Questa scheda, «Sulla mia base», ci mette sopra una voce.
+
+backing.2
+00:09:25.084 --> 00:09:39.127
+Scegli il file e premi «Leggi la base». Lo Studio ne sente la tonalità, il tempo e le parti. Se il tuo testo è ancora vuoto, ci scrive per te i nomi delle parti.
+
+backing.3
+00:09:39.547 --> 00:09:50.360
+Scrivi i tuoi versi sotto, e premi «Canta sopra». Qui la melodia è quella del modello. Se vuoi la tua, torna indietro di un passo.
+
+backing.4
+00:09:50.780 --> 00:09:58.216
+La tua registrazione non viene mai cambiata. Quasi otto minuti è il massimo che può accogliere.
+
+NOTE title: Ancora una volta, in modi diversi
+
+again
+00:09:58.966 --> 00:10:13.614
+Una canzone c'è quasi, ma non ancora? Premi i tre puntini, o il tasto destro del mouse sulla canzone, e trova «Rigenera». Dietro quella parola vivono diverse cose.
+
+again.2
+00:10:14.034 --> 00:10:29.561
+«Usa come base» riporta le parole, lo stile e le impostazioni, e lascia indietro la vecchia partitura. Ottieni una canzone nuova dalla stessa idea. Il più delle volte è questa che vuoi.
+
+again.3
+00:10:29.981 --> 00:10:45.182
+«Nuovo take» fa il contrario. Riporta proprio questa musica. Cambia le parole quanto vuoi, sentirai sempre la stessa canzone, finché non premi «Scarta i codici» nella pagina «Piano».
+
+NOTE title: Tieni la parte buona
+
+keep
+00:10:45.932 --> 00:10:53.954
+Spesso una canzone comincia benissimo, e poi si perde. Mettila in pausa dove era ancora buona.
+
+keep.2
+00:10:54.374 --> 00:11:11.622
+Premi il tasto destro del mouse sull'onda, poi «Rigenera», poi «Rigenera da». Il tuo momento è già scritto lì. Tutto quello che veniva prima resta, e il resto viene rifatto da capo, sulle stesse parole.
+
+keep.3
+00:11:12.042 --> 00:11:29.293
+E se una canzone non sa quando smettere, mettila in pausa alla sua vera fine. Nello stesso menu scegli «Modifica», poi «Finisci a». In entrambi i casi ricevi un nuovo take, e il vecchio resta con te.
+
+NOTE title: Un cambiamento alla volta
+
+history
+00:11:30.043 --> 00:11:43.962
+E ora un'abitudine che porta a buone canzoni. Tieni il nome, cambia una cosa, cantala, e ascolta. Cambiane cinque insieme, e non saprai mai quale ha aiutato.
+
+history.2
+00:11:44.382 --> 00:12:06.987
+Questo piccolo orologio ricorda tutta la strada: ogni versione che hai cantato con quel nome. L'elenco si apre a destra, e se non lo vedi lì, premi «Generazione». Fai clic su due versioni, e vedi la differenza riga per riga. Una più vecchia può tornare nel modulo.
+
+history.3
+00:12:07.407 --> 00:12:21.962
+E quando non riesci a scegliere tra due, premi il tasto destro del mouse su una, e prendi «Confronta con gli omonimi». Suonano dallo stesso secondo, e il tuo orecchio decide in fretta.
+
+NOTE title: Vai a farne una
+
+bye
+00:12:22.712 --> 00:12:34.658
+Parole semplici, e poche. Nomi tra parentesi quadre. Uno sguardo alla partitura, e un cambiamento alla volta. Il mestiere è quasi tutto qui.
+
+bye.2
+00:12:35.078 --> 00:12:44.312
+Il resto può aspettare che ti manchi. Questo capitolo rimane nell'elenco delle stanze, e puoi tornare a qualunque suo passo.
+
+bye.3
+00:12:44.732 --> 00:12:53.546
+E adesso vai a farne una. E quando saranno troppe da ricordare, il Bibliotecario ti aiuterà a trovare quelle buone.

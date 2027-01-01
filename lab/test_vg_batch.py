@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import artist  # noqa: E402
 import videographer as v  # noqa: E402
 import frames_job as fj  # noqa: E402
 import h3_shots  # noqa: E402
@@ -31,6 +32,10 @@ def check(name, ok, detail=""):
 class Artist:
     """artist's stand-in: draw() makes a run whose pictures come one by one; read(), picture(), stop()."""
     PROMPT_MAX = 4000
+    H, NEED, STREAM_NEED, QWEN = {}, artist.NEED, artist.STREAM_NEED, artist.QWEN   # HERESY 3574: frames_job picks the painter that is here
+
+    def qwen_ready(self, p):
+        return p in ("qwen2512-q6", "qwen21")
 
     def __init__(self, kit, flag=(), fail_painter=None):
         self.kit, self.runs, self.asked, self.flag, self.fail = kit, {}, [], set(flag), fail_painter

@@ -100,6 +100,10 @@ def _clean(i, x, strict=True):
             out[k] = v.strip()
         elif k == "model" and i == "openrouter" and isinstance(v, str) and (not v.strip() or _MODEL.fullmatch(v.strip())):
             out[k] = v.strip()
+        elif strict and k == "url" and i in SERVERS:     # HERESY 3574: what a person wrote in the field, answered in a person's words
+            raise ValueError("this is not an address: write it as http://127.0.0.1:1234, without spaces")
+        elif strict and k == "model" and i == "openrouter":
+            raise ValueError("this is not a model's name: write it as OpenRouter lists it, provider/model")
         elif strict:
             raise ValueError(f"{i}: {k} is not one of its fields, or not as it must be (active: true or false; url: an address of up to 300 characters "
                              "without spaces; model: provider/model)")

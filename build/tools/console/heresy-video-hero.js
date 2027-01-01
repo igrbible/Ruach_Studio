@@ -21,11 +21,9 @@
 
   function close(keep) {
     if (!W) return;
-    document.removeEventListener("keydown", key, true);
     if (!keep) SLOTS.forEach(function (s) { var x = W.a[s[0]]; if (x && x.file && x !== W.was[s[0]]) URL.revokeObjectURL(x.url); });
     W.el.remove(); W = null;
   }
-  function key(e) { if (e.key === "Escape" && W && !document.querySelector(".hd-box")) { e.preventDefault(); e.stopPropagation(); close(); } }
   // choose(what was chosen before or null, then(got)): got = {face: {file, url} | {url}, figure, words, child}; a slot without a file keeps the photo on disk
   function choose(was, then) {
     close();
@@ -49,7 +47,7 @@
     $("vdhWords").value = a.words || "";
     back.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("button");
-      if (e.target === back || (b && b.hasAttribute("data-vdhx"))) return close();
+      if (e.target === back || (b && b.hasAttribute("data-vdhx"))) return RuachEsc.leave(back);
       if (!b || b.disabled) return;
       if (b.dataset.vdhpick) { $("vdhFile").dataset.which = b.dataset.vdhpick; $("vdhFile").click(); return; }
       if (b.dataset.vdhoff) { W.a[b.dataset.vdhoff] = null; return paint(); }
@@ -66,7 +64,7 @@
         if (s && f) take(s.dataset.vdhslot, f);
       });
     });
-    document.addEventListener("keydown", key, true);
+    RuachEsc.on(back, function () { close(); }, { asks: true });
     paint(); sureSoon();
     setTimeout(function () { var b = back.querySelector("[data-vdhpick]"); if (b) b.focus(); }, 0);
   }

@@ -227,6 +227,7 @@ def post(kit, data, scope=""):
                 t = wd / ".trash"
                 t.mkdir(exist_ok=True)
                 shutil.move(str(p), str(t / p.name))
+                os.utime(t / p.name, None)                # HERESY 3571: the trash reads the day it was thrown away from the file; the move kept the last save's
             return listing(kit, scope)
     raise ValueError("put, snapshot, link, restore, delete, trash, untrash, draft, drafts, export, import, world, soul, soul_version, soul_seed, "
                      "template, candidates, migrate, to_reader, from_reader, reader_keep, reader_find or song_keep")

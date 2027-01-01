@@ -120,7 +120,7 @@ func powershell() string {
 	return "powershell.exe"
 }
 
-// RunInstall runs launcher\install.ps1 in a console window of its own and waits for it, as RuachStudio.cmd runs it: the window shows
+// RunInstall runs launcher\install.ps1 in a console window of its own and waits for it, as launcher\RuachStudio-console.cmd runs it: the window shows
 // each step and asks about the models; when the install stops, the window stays until Enter, so its last lines can be read.
 func (NativePlatform) RunInstall(l native.Layout, env []string) (int, error) {
 	script := strings.ReplaceAll(l.Install(), "'", "''")

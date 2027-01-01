@@ -1,0 +1,185 @@
+WEBVTT
+Kind: captions
+Language: it
+Title: Lo Scrittore
+Voice: writer.opus
+
+NOTE title: Lo Scrittore
+
+room
+00:00:00.000 --> 00:00:10.506
+Questo è lo Scrittore, il quaderno dello Studio. Le parole vivono qui prima di essere cantate o lette, e a lungo anche dopo.
+
+room.2
+00:00:10.926 --> 00:00:22.715
+In questa stanza ci sono due cose: un quaderno dalla memoria lunga, e un aiutante, un modello linguistico che scrive insieme a te quando glielo chiedi.
+
+room.3
+00:00:23.135 --> 00:00:28.588
+Puoi usare anche solo il primo. Molte belle canzoni sono state scritte così.
+
+NOTE title: Dove vanno le parole
+
+links
+00:00:29.338 --> 00:00:35.274
+Da qui una canzone va dal Musicista, e un testo da leggere va dal Lettore.
+
+links.2
+00:00:35.694 --> 00:00:50.561
+Funziona anche al contrario. Dai un titolo alla tua canzone dal Musicista, e quando la fai, le sue parole vengono conservate qui da sole. Anche quello che legge il Lettore è conservato qui.
+
+links.3
+00:00:50.981 --> 00:00:58.022
+Quindi, se mai ti chiedi quali parole hai cantato martedì scorso, è qui che si domanda.
+
+NOTE title: Due mondi
+
+worlds
+00:00:58.772 --> 00:01:10.995
+Questo piccolo interruttore sceglie che cosa vedi. A sinistra ci sono le canzoni, a destra le letture, e in mezzo tutt'e due insieme.
+
+worlds.2
+00:01:11.415 --> 00:01:15.331
+Un documento nuovo nasce nel mondo che stai guardando.
+
+NOTE title: Cominciare una pagina
+
+start
+00:01:16.081 --> 00:01:38.984
+Una pagina nuova comincia qui. Finché nessun documento è aperto, la stanza dispone tutto su delle schede. «Nuova canzone» e «Nuova lettura» ti danno ciascuna una pagina vuota. «Dal Musicista» prende la canzone che in questo momento sta lì, con tutte le sue impostazioni.
+
+start.2
+00:01:39.404 --> 00:01:47.140
+E ogni tanto fai una copia del quaderno. «Esporta tutto» mette ogni cosa in un unico file.
+
+NOTE title: I tuoi documenti
+
+list
+00:01:47.890 --> 00:01:54.273
+Ecco i tuoi documenti, l'ultimo che hai cambiato in alto. Premine uno, e si apre.
+
+list.2
+00:01:54.693 --> 00:02:07.694
+Le versioni di una stessa canzone stanno insieme sotto un nome solo, così l'elenco resta corto. Una pagina che cancelli va nel «Cestino», e puoi riaverla.
+
+list.3
+00:02:08.114 --> 00:02:18.336
+La ricerca in alto guarda nel titolo, nello stile, nel testo e nelle note. Spesso basta una parola che ti è rimasta in mente.
+
+NOTE title: Che cosa c'è in una pagina
+
+page
+00:02:19.086 --> 00:02:40.218
+Apri un documento, e vedi le sue parti: lo stile, il testo e le note. Le note sono solo per te. Scrivici di che cosa parla la canzone, o che cosa fare meglio la prossima volta. Sotto ci sono le impostazioni del Musicista, e quelle puoi lasciarle stare.
+
+page.2
+00:02:40.638 --> 00:02:49.718
+Le piccole barre accanto al testo sono le stesse del Musicista. Mostrano se i tuoi versi sono più o meno della stessa lunghezza.
+
+page.3
+00:02:50.138 --> 00:02:56.300
+Non cercare un pulsante «Salva». Smetti di scrivere, ed è già conservato.
+
+NOTE title: Com'era prima
+
+versions
+00:02:57.050 --> 00:03:17.613
+Quando torni su una pagina dopo una pausa e la cambi, il testo com'era viene conservato come una versione, con la sua data, proprio sotto il titolo. Aprine una, e ti mostra riga per riga che cosa è cambiato da allora. Se la vecchia era migliore, riportala indietro.
+
+versions.2
+00:03:18.033 --> 00:03:29.961
+Quando una pagina riesce bene, premi la bandierina in alto e dai un nome alla versione. Viene conservata subito, e tra un mese un nome dice più di una data.
+
+NOTE title: Pronte per il canto
+
+hand
+00:03:30.711 --> 00:03:39.571
+Quando le parole sono pronte, premi «Carica nel Musicista». Il titolo, lo stile e il testo ci vanno insieme.
+
+hand.2
+00:03:39.991 --> 00:03:49.629
+Da quel momento la pagina e le sue canzoni si conoscono. Ogni canzone nata da lei è elencata in fondo alla pagina.
+
+hand.3
+00:03:50.049 --> 00:03:55.785
+Una lettura ha accanto un pulsante tutto suo, «Leggi nel Lettore».
+
+NOTE title: L'aiutante
+
+helper
+00:03:56.535 --> 00:04:07.654
+E ora la seconda metà della stanza, la «Stanza di scrittura». Qui un modello linguistico legge il tuo stile e il tuo testo, e propone i suoi.
+
+helper.2
+00:04:08.074 --> 00:04:14.161
+Chiedigli una canzone intera, o solo lo stile, o una seconda strofa migliore.
+
+helper.3
+00:04:14.581 --> 00:04:22.513
+E su una cosa puoi contare: non cambia niente da solo. Ogni parola passa prima dalle tue mani.
+
+NOTE title: Chi ti aiuta
+
+who
+00:04:23.263 --> 00:04:27.342
+Questa riga dice chi scrive con te, e con quale modello.
+
+who.2
+00:04:27.762 --> 00:04:46.614
+Alcuni aiutanti vivono sul tuo stesso computer, e le tue parole non ne escono mai. OpenRouter è un servizio su internet. I modelli più grandi vivono lì. Costano un po' di soldi, e lì le tue parole ci viaggiano davvero.
+
+who.3
+00:04:47.034 --> 00:04:57.762
+Chi può aiutare lo decidi tu: nel Motore, alla pagina «Scrittore e copertina». Se qui non risponde nessuno, guarda prima lì.
+
+NOTE title: Chiedere bene
+
+brief
+00:04:58.512 --> 00:05:09.480
+Di' all'aiutante che cosa vuoi, come lo diresti a un amico che scrive. Di che cosa parla la canzone, chi canta, che cosa deve restare com'è.
+
+brief.2
+00:05:09.900 --> 00:05:18.950
+«Rendilo migliore» ti dà poco. «Accorcia la seconda strofa e lascia stare il ritornello» ti dà molto.
+
+brief.3
+00:05:19.370 --> 00:05:31.998
+Poi scegli in che cosa deve aiutare, e premi «Invia la richiesta all'LLM». LLM è solo un altro nome per un modello linguistico come questo.
+
+NOTE title: La risposta
+
+answer
+00:05:32.748 --> 00:05:43.944
+La risposta si apre qui, come una bozza. Vedi quali righe cambia, la vecchia sopra la nuova, e puoi ancora correggere qualsiasi parola.
+
+answer.2
+00:05:44.364 --> 00:05:54.089
+Prendila tutta con «Applica la bozza», o solo il testo, o solo lo stile. Se te ne penti, c'è «Annulla».
+
+answer.3
+00:05:54.509 --> 00:06:01.535
+Ogni bozza viene conservata qui sotto. A volte il verso migliore era nella terza.
+
+NOTE title: Cambiare la musica con le parole
+
+words
+00:06:02.285 --> 00:06:07.989
+Lo stesso aiutante sa scrivere anche la musica, qualche battuta alla volta.
+
+words.2
+00:06:08.409 --> 00:06:27.108
+Quando nel modulo del Musicista c'è una partitura, premi «Cambia con le parole». Il pulsante è qui, accanto alla canzone, e dal Musicista, sotto la partitura. Ne ha uno anche una canzone finita, una bacchetta sopra la sua partitura.
+
+words.3
+00:06:27.528 --> 00:06:44.509
+Segna qualche battuta e di' che cosa deve succedere lì: un interludio per il violino, o accordi più morbidi. Lo Studio controlla che le battute nuove tornino. Ascolti le versioni e ne prendi una, o nessuna.
+
+NOTE title: E adesso, dove andiamo?
+
+bye
+00:06:45.259 --> 00:06:53.099
+Questo è lo Scrittore. Scrivi da solo, o in compagnia, e lascia che sia il quaderno a ricordare.
+
+bye.2
+00:06:53.519 --> 00:07:04.490
+Dopo le parole viene il suono. Il prossimo è il Rifinitore, dove una canzone finita viene pulita e lucidata. Proseguiamo?

@@ -20,6 +20,7 @@ from faster_whisper import WhisperModel
 HERE = Path(__file__).resolve().parent
 K = HERE.parent
 sys.path.insert(0, str(HERE))
+import take_audio  # noqa: E402   HERESY 3571
 import paths  # noqa: E402   HERESY 2330: where the weights live
 TAIL, FPS = 1.5, 25
 
@@ -49,7 +50,7 @@ def lines_of(text):
 
 
 def end_of_text(model, take, lyrics):
-    x, sr = sf.read(str(take / "audio.wav"), dtype="float32", always_2d=True)
+    x, sr = sf.read(str(take_audio.need(take)), dtype="float32", always_2d=True)
     a = torchaudio.functional.resample(torch.from_numpy(x.mean(1)), sr, 16000).numpy()
     segs, _ = model.transcribe(a, multilingual=True, condition_on_previous_text=False, vad_filter=True, beam_size=1)
     segs = [(s.start, s.end, s.text) for s in segs]

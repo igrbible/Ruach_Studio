@@ -3,7 +3,10 @@
 // экскурсовода Студии»): the Guided Tour. A guide walks through a room, step by step: the thing it speaks of stands in the light, the text and the
 // voice go together, and it remembers in each room where you stopped. ☰ › Guided Tour or Shift+F1 (F1 stays the written guide); a first start offers
 // it once, in a window that takes a «Not now», and never again unasked.
-// All of it behind one switch, Engine → Defaults → «Guided Tour (experimental)» (yue2.guidedTour, kept with the other settings, off until Viktor's word): off, there is
+// HERESY 3488 (Viktor walked it whole, 30.12.2026): an early preview, said so wherever it is offered, in English and Russian (rooms.json, «whole»: the languages with every room).
+// HERESY 3589: and Spanish, German, French, Italian, Portuguese…, whose voices are packs one downloads (voices.json, lab/tour_voice.py); without its pack a language is told in text.
+// In any other language of the page it says first that it is not in that language yet and goes on in English when told to; what is there in that language already is shown in it.
+// All of it behind one switch, Engine → Defaults → «Guided Tour (early preview)» (yue2.guidedTour, kept with the other settings, off until Viktor's word): off, there is
 // no line in ☰, no key (Shift+F1 opens the written guide, as it did), no offer, and not one file of the tour is asked for.
 //
 // The words are files beside the guide (docs/tour/, served by the lab at /lab/guide/tour/), so a translation or a voice comes without code:
@@ -23,7 +26,7 @@
 
   var KEY = "yue2.tour", SWITCH = "yue2.guidedTour", BASE = "/lab/guide/tour/", FIRST = "welcome";
   var S = { open: false, view: "", room: "", at: 0, playing: false, text: null, after: "", say: "" };
-  var ROOMS = null, TEXTS = {}, box = null, audio = null, undo = [], timer = 0, track = 0, before = null, turn = 0, laid = "", slid = [];
+  var ROOMS = null, WHOLE = ["en", "ru"], PACKS = null, PACK = {}, TEXTS = {}, box = null, audio = null, undo = [], timer = 0, track = 0, before = null, turn = 0, laid = "", slid = [];
   // what a step's thing waits for, said in the panel while it is not on the page; the page stays bright and open to the hand then, and the light comes with the thing
   var NEEDS = {
     song: "There is no song here yet. Make one in the Musician, and it will show.",
@@ -60,13 +63,82 @@
     change(m);
     try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { /* a private window */ }
   }
+  function whole() { return WHOLE.indexOf(lang()) >= 0; }
+  // HERESY 3589: the languages by their own list, not by name in the words: one more needs no new sentence. {0}: their names in the page's language
+  var FOLLOW = "This is an early preview. The languages I speak so far: {0}. The Studio's other languages will follow.";
+  var NOT_YET = "There is no whole tour in your language yet. It is an early preview. The languages I speak so far: {0}. The Studio's other languages will follow.";
+  function follow(s) {
+    var names = WHOLE.slice();
+    try { var d = new Intl.DisplayNames([lang()], { type: "language" }); names = names.map(function (c) { return d.of(c) || c; }); names = [new Intl.ListFormat([lang()], { type: "conjunction" }).format(names)]; }
+    catch (e) { names = [names.map(function (c) { return ((window.RuachI18n.langs || []).filter(function (x) { return x.code === c; })[0] || {}).name || c; }).join(", ")]; }
+    return tr(s).replace("{0}", names[0]);
+  }
   function soundOn() { return memory().sound !== 0; }
 
   // ---- the words
   function get(file) { return fetch(BASE + file, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(file + ": " + r.status); return r; }); }
   function rooms() {
     if (ROOMS) return Promise.resolve(ROOMS);
-    return get("rooms.json").then(function (r) { return r.json(); }).then(function (d) { return (ROOMS = d.rooms); });
+    return Promise.all([get("rooms.json").then(function (r) { return r.json(); }), get("voices.json").then(function (r) { return r.json(); }).catch(function () { return {}; })]).then(function (x) {
+      PACKS = x[1].packs || {};
+      if (x[0].whole) WHOLE = x[0].whole;
+      return (ROOMS = x[0].rooms);
+    });
+  }
+
+  // ---- HERESY 3589: English and Russian ship with the Studio; any other voice is a pack of some 30 MB (docs/tour/voices.json), fetched by the lab (tour_voice.py) when one says yes to it here.
+  // Until then the tour in that language is told in text, at the pace the voice would have; the room in hand speaks as soon as its own recording has come
+  var VOICE = "/lab/tour/voice", coming = 0;
+  function pack(l) {                                     // what of a language's voice is here: null when it ships, or when there is none
+    if (!PACKS || !PACKS[l]) return Promise.resolve(null);
+    return fetch(VOICE + "?lang=" + l, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }).then(function (d) { return (PACK[l] = d && d.pack ? d : { pack: true, rooms: [], missing: 0, bytes: 0, away: true }); });
+  }
+  function mb(n) { return String(Math.max(1, Math.round(n / 1e6))); }
+  function busy(d) { return !!(d && d.job && d.job.state === "running"); }
+  function bringing() {                                  // looked at once a second while it comes, the tour open or not
+    clearTimeout(coming);
+    var l = lang();
+    coming = setTimeout(function () {
+      pack(l).then(function (d) {
+        if (busy(d)) bringing();
+        if (!S.open || l !== lang()) return;
+        var id = S.room;
+        if (S.view === "step" && S.text && S.text.pack && d.rooms.indexOf(id) >= 0) return words(id).then(function (t) {   // this room's own has come: the same times, now heard
+          if (!S.open || S.room !== id || S.view !== "step") return;
+          var at = now(), run = S.playing && !songOn();
+          halt(); S.text = TEXTS_NOW[id] = t; S.mute = false; S.say = run || !soundOn() ? "" : "The voice is here. Press Play to hear it.";
+          seek(at);
+          if (run) play(); else paint();
+        });
+        var e = box && box.querySelector(".tour-coming");
+        if (busy(d) && e) e.textContent = come(d); else if (S.view === "step" && S.text && S.text.pack) paint();
+      });
+    }, 1000);
+  }
+  function come(d) { return tr("The voice is on its way: {0} of {1} MB. The tour goes on in text meanwhile.").replace("{0}", String(Math.floor((d.job.got || 0) / 1e6))).replace("{1}", mb(d.bytes)); }
+  function fetchVoice() {
+    var l = lang();
+    remember(function (m) { delete m.pack; });
+    return fetch(VOICE + "/fetch" + (/[?&]scope=([\w-]+)/.test(location.search) ? "?scope=" + RegExp.$1 : ""), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: l, first: S.room || S.then && S.then.id || FIRST }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || r.status); PACK[l] = d; bringing(); }); })
+      .catch(function (e) { PACK[l] = Object.assign({}, PACK[l], { job: { state: "failed", say: e instanceof TypeError ? "The Studio does not answer" : e.message } }); });
+  }
+  function voiceNote(d) {                                // in a step told in text because its voice is not here: how it comes, or why it does not
+    if (!d || !d.job) return "";
+    if (busy(d)) return '<p class="tour-note tour-coming">' + esc(come(d)) + "</p>";
+    if (d.job.state !== "failed") return "";
+    return '<p class="tour-note" role="status">' + esc(tr(d.job.say || "").replace("{0}", d.job.n || "")) + " " + '<button type="button" class="btn small ghost" data-tour="voice-get">' + esc(tr("Try again")) + "</button></p>";
+  }
+  function gate() {                                      // before the first step: the language, then its voice
+    var id = S.then && S.then.id, at = S.then && S.then.at, l = lang();
+    if (!id && !whole() && memory().english !== l) return show("lang");
+    return pack(l).then(function (d) {
+      if (!S.open || l !== lang()) return;
+      if (busy(d)) bringing();
+      if (d && !d.away && d.missing > 0 && !d.job && soundOn() && memory().pack !== l) return show("pack");   // one fetched, or tried just now, is not asked about again: the step says how it stands
+      S.then = null;
+      return id ? start(id, at || "") : begin();
+    });
   }
   function room(id) { return (ROOMS || []).filter(function (r) { return r.id === id; })[0] || null; }
   function told(r) { return !!(r && r.steps && r.steps.length); }
@@ -100,6 +172,11 @@
     return (l === "en" ? en : file(id, l).catch(function () { return en; })).then(function (t) {
       return en.catch(function () { return t; }).then(function (e) {
         var own = t === e ? "en" : l, out = { lang: own, voice: "", voiceLang: "", steps: t.steps, silent: ((t.head.voice ? t : e).head.silent || "").split(/\s+/) };
+        if (t.head.voice && PACKS && PACKS[own]) return pack(own).then(function (d) {   // HERESY 3589: a voice of its own that did not come with the Studio
+          out.voiceLang = own;
+          if (d.rooms.indexOf(id) >= 0) out.voice = VOICE + "/" + own + "/" + t.head.voice; else out.pack = true;
+          return out;
+        });
         if (t.head.voice) { out.voice = BASE + own + "/" + t.head.voice; out.voiceLang = own; }
         else if (e.head.voice) { out.voice = BASE + "en/" + e.head.voice; out.voiceLang = "en"; out.steps = onto(t.steps, e.steps); }
         return out;
@@ -454,7 +531,7 @@
     box.className = "tour-back";
     box.innerHTML = '<div class="tour-veil"></div><div class="tour-ring" aria-hidden="true"></div>' +
       '<section class="tour-panel" role="dialog" aria-modal="true" aria-labelledby="tourName" tabindex="-1">' +
-      '<header class="tour-head"><b class="tour-name" id="tourName"></b><span class="tour-count mono" translate="no"></span>' +
+      '<header class="tour-head"><b class="tour-name" id="tourName"></b><span class="beta-badge tour-early">early preview</span><span class="tour-count mono" translate="no"></span>' +
       '<button type="button" class="btn ghost small icon-btn" data-tour="rooms" aria-label="The list of rooms" data-tip="The list of rooms: what you have heard, and where you stopped">' + ico("list") + "</button>" +
       '<button type="button" class="btn ghost small icon-btn" data-tour="close" aria-label="Close the tour" data-tip="Close the tour (Esc): it remembers where you stopped">' + ico("x") + "</button></header>" +
       '<div class="tour-body"></div>' +
@@ -476,11 +553,16 @@
     if (what === "close") return close();
     if (what === "rooms") { halt(); return S.view === "rooms" && step() ? show("step") : show("rooms"); }
     if (what === "play") return S.playing ? halt() : play();
+    if (what === "sound" && S.text && S.text.pack) { if (!busy(PACK[lang()])) { halt(); S.then = { id: S.room, at: step().id }; show("pack"); } return; }
     if (what === "sound") { var run = S.playing, t = now(); halt(); remember(function (m) { m.sound = m.sound === 0 ? 1 : 0; }); seek(t); if (run) play(); else paint(); return; }
     if (what === "next") return next();
     if (what === "back") return S.at > 0 ? go(S.at - 1) : null;
     if (what === "go") return start(b.dataset.room, b.dataset.step || "");
+    if (what === "english") { remember(function (m) { m.english = lang(); }); return begin(); }
+    if (what === "voice-no") { remember(function (m) { m.pack = lang(); }); return onward(); }
+    if (what === "voice-get") return fetchVoice().then(function () { if (!S.open) return; if (S.view === "pack") onward(); else paint(); });
   }
+  function onward() { var t = S.then; S.then = null; return t && t.id ? start(t.id, t.at || "") : begin().catch(fail); }
   function name(r) {                                     // the bar's own word for the room, in the page's language
     var b = r.tab && !r.own && document.querySelector('.topbar [data-tab="' + r.tab + '"]');
     return b ? b.textContent.trim() : tr(r.name || r.id);
@@ -506,12 +588,19 @@
       if (S.say) notes.push(S.say);
       if (S.text.lang !== lang()) notes.push("This part is not in your language yet: it is in English.");
       else if (S.text.voice && S.text.voiceLang !== lang() && soundOn() && S.text.silent.indexOf(s.id) < 0) notes.push("The voice is in English for now; the text is in your language.");
+      if (S.text.pack) h = voiceNote(PACK[lang()]);
       if (voiced() && S.text.silent.indexOf(s.id) >= 0) notes.push("This step is new: its voice is not recorded yet.");   // HERESY 3541: the recording is quiet here, as long as it takes to read
       S.gone = 0;
-      if ((s.on || []).length) h = '<p class="tour-note tour-miss" role="status" hidden>' + esc(tr(NEEDS[s.needs] || NEEDS.other)) + "</p>";
+      if ((s.on || []).length) h += '<p class="tour-note tour-miss" role="status" hidden>' + esc(tr(NEEDS[s.needs] || NEEDS.other)) + "</p>";
       if (s.run) h += '<p class="tour-note tour-made" role="status" hidden>' + esc(tr(MADE)) + "</p>";
       h += notes.map(function (n) { return '<p class="tour-note" role="status">' + esc(tr(n)) + "</p>"; }).join("") + '<div class="tour-text" translate="no" lang="' + S.text.lang + '" dir="' + dir(S.text.lang) + '"' + (voiced() && S.playing ? "" : ' aria-live="polite" aria-atomic="true"') + ">" +
         "<h3>" + esc(t.title) + "</h3><p>" + t.cues.map(function (c) { return '<span data-cue="' + esc(c.id) + '">' + esc(c.text) + "</span>"; }).join(/^(ja|zh)$/.test(S.text.lang) ? "" : " ") + "</p></div>";   // no space between sentences there
+    } else if (S.view === "lang") {                       // not one of the languages with every room
+      h = "<p>" + esc(follow(NOT_YET)) + '</p><div class="tour-acts">' + button(tr("Go on in English"), "english", "", true) + button(tr("Not now"), "close") + "</div>";
+    } else if (S.view === "pack") {                       // HERESY 3589: its voice is not on this computer yet
+      var pk = PACK[lang()] || {};
+      h = "<p>" + esc(tr("I speak your language. My voice is {0} MB to download, once; after that it needs no network.").replace("{0}", mb(pk.missing || pk.bytes || 0))) + "</p>" +
+        '<div class="tour-acts">' + button(tr("Download the voice"), "voice-get", "", true) + button(tr("Go on in text"), "voice-no") + "</div>";
     } else if (S.view === "again" && r) {
       var got = m.rooms[r.id] || {}, st = titleOf(r.id, got.at), go = !got.done && got.at;
       h = "<p>" + esc(got.done ? tr("You have heard this room to its end.") : st ? tr("You stopped at “{0}”.").replace("{0}", st) : tr("You have begun this room.")) + '</p><div class="tour-acts">' +
@@ -528,7 +617,7 @@
         var word = !told(x) ? tr("not told yet") : !opens(x) ? tr("needs a wider window") : !g ? "" : g.done ? tr("heard to the end") : i ? i + " / " + n : "";
         return '<li><button type="button" data-tour="go" data-room="' + x.id + '"' + (g && !g.done && g.at ? ' data-step="' + esc(g.at) + '"' : "") + (told(x) && opens(x) ? "" : " disabled") + (x.id === S.room ? ' aria-current="true"' : "") + ">" +
           "<span>" + esc(name(x)) + '</span><small class="' + (g && g.done ? "is-done" : "") + '">' + (g && g.done ? ico("check") : "") + esc(word) + "</small></button></li>";
-      }).join("") + "</ul>";
+      }).join("") + '</ul><p class="tour-note tour-follow">' + esc(follow(whole() ? FOLLOW : NOT_YET)) + "</p>";
     }
     body.innerHTML = h;
     controls();
@@ -544,10 +633,12 @@
     p.setAttribute("aria-label", S.playing ? "Pause" : "Play");
     p.dataset.tip = S.playing ? "Pause" : on ? "Play the voice from here" : "Go on by itself, in the time it takes to read";
     v.innerHTML = speaker(on);
-    v.disabled = !has;
+    var far = !!(S.text && S.text.pack), pd = PACK[lang()];   // HERESY 3589: a voice to be downloaded: the button asks for it
+    v.disabled = !has && (!far || busy(pd));
     v.setAttribute("aria-pressed", on ? "true" : "false");
     v.setAttribute("aria-label", "The voice");
-    v.dataset.tip = !has ? "This room has no voice yet: the tour is in text" : on ? "The voice is on: press for text alone" : "Text alone: press for the voice";
+    if (far) v.dataset.tip = busy(pd) ? come(pd) : tr("The voice is not on this computer yet: press to download it ({0} MB)").replace("{0}", mb(pd && (pd.missing || pd.bytes) || 0));
+    else v.dataset.tip = !has ? "This room has no voice yet: the tour is in text" : on ? "The voice is on: press for text alone" : "Text alone: press for the voice";
     var t = box.querySelector(".tour-text");
     if (t) { if (S.playing && on) t.removeAttribute("aria-live"); else t.setAttribute("aria-live", "polite"); }   // a screen reader never talks over the voice
   }
@@ -660,6 +751,7 @@
       S.open = true; S.room = ""; S.after = ""; S.say = ""; S.text = null; S.view = "";
       box.hidden = false;
       document.body.classList.add("tour-on");
+      RuachEsc.on(function () { return S.open && !onTop(); }, function () { close(); }, { over: true, id: "tour" });   // over what its own steps open
       laid = "";
       clearInterval(track);
       var tick2 = 0;
@@ -670,8 +762,13 @@
     paint();
     return rooms().then(function () {
       if (!S.open) return;
-      var m = memory(), r = id ? room(id) : hereRoom();
-      if (id && told(r)) return start(id, at || "");
+      S.then = id && told(room(id)) ? { id: id, at: at || "" } : null;
+      return gate();
+    }).catch(fail);
+  }
+  function begin() {
+    return Promise.resolve().then(function () {
+      var m = memory(), r = hereRoom();
       if (!Object.keys(m.rooms).length) { S.after = r ? r.id : ""; return start(FIRST); }
       if (r && m.rooms[r.id] && told(r)) return words(r.id).then(function (t) { TEXTS_NOW[r.id] = t; S.room = r.id; show("again"); });
       if (told(r)) return start(r.id);
@@ -701,7 +798,6 @@
     if (!on()) return;                                  // the switch off: no key of the tour's
     if (e.key === "F1" && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) open(); return; }
     if (!S.open || onTop()) return;
-    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); return close(); }
     if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
     var p = box.querySelector(".tour-panel"), here = p.contains(document.activeElement);
     if (e.key === "Tab") {
@@ -730,6 +826,7 @@
     if (S.view === "step" && document.documentElement.clientWidth !== S.wide) resized = setTimeout(function () { if (S.open && S.view === "step") light(); }, 250);
   });
   window.addEventListener("ruach-lang", function () {
+    if (S.open && (S.view === "lang" || S.view === "pack")) { if (S.view === "lang" && !whole()) paint(); else gate().catch(fail); return; }
     if (!S.open || !S.room) return;
     var id = S.room, st = step() ? step().id : "", view = S.view;
     halt();
@@ -747,8 +844,12 @@
   function offer() {
     if (!on()) return Promise.resolve(false);
     remember(function (m) { m.offered = 1; });
+    var en = !whole();
     return window.HeresyDialog.confirm("Shall I show you round?\n\nI am the Studio's guide. I walk with you from room to room, show what is where, and say what each room is for. A few minutes a room; you can stop at any moment, and I remember where." +
-      "\n\nLater I am under ☰ › Guided Tour, or Shift+F1.", { ok: "Show me round", cancel: "Not now" }).then(function (yes) { if (yes) open(); return !!yes; });
+      "\n\n" + follow(en ? NOT_YET : FOLLOW) + "\n\nLater I am under ☰ › Guided Tour, or Shift+F1.", { ok: en ? "Show me round in English" : "Show me round", cancel: "Not now" }).then(function (yes) {
+      if (yes) { if (en) remember(function (m) { m.english = lang(); }); open(); }   // asked once, not again in the panel
+      return !!yes;
+    });
   }
   function first() {
     if (!on() || navigator.webdriver || /[?&]scope=/.test(location.search) || memory().offered) return;

@@ -1,6 +1,6 @@
 #!/bin/bash
 # HERESY 2649, the Mac kit (16.11.2026, a tester on an Apple M1): Ruach Studio on macOS with Apple Silicon, double-clicked in Finder.
-# RuachStudio.cmd's twin: the first start installs (uv, Python 3.12 and the Studio's .venv inside this folder, then launcher/setup_win.py: the
+# launcher/RuachStudio-console.cmd's twin: the first start installs (uv, Python 3.12 and the Studio's .venv inside this folder, then launcher/setup_win.py: the
 # lab's packages and the models a song needs, the backbone sized by the Mac's memory), every start runs the lab in the background (its log in
 # tmp/logs/lab.log) and the engine in this window (Metal), and opens the Studio in the browser. Closing this window stops the engine.
 # macOS ships bash 3.2: nothing newer is used here.
@@ -52,14 +52,17 @@ if [ ! -x .venv/bin/python ] || [ "$(head -n 1 "$MARK" 2>/dev/null)" != "$(head 
         echo "-- Python 3.12 (about 20 MB from github.com, uv shows how far) and the Studio's .venv"
         "$UV" venv --python 3.12 --seed .venv || stop "uv could not make .venv."
     fi
-    .venv/bin/python launcher/setup_win.py "$@" || stop "the install stopped. The lines above say why; start RuachStudio.command again to go on where it stopped."
+    .venv/bin/python launcher/setup_win.py "$@"; r=$?
+    # HERESY 3592: exit 6, a package with no version that fits: another start does not help
+    [ $r = 6 ] && stop "the Studio's Python packages did not install: one of them has no version that fits this Studio. This is ours to mend, not your internet line. Please send us the lines above, and look at the release page for a fix."
+    [ $r = 0 ] || stop "the install stopped. The lines above say why; start RuachStudio.command again to go on where it stopped."
     { head -n 1 VERSION 2>/dev/null; date -u +%Y-%m-%dT%H:%M:%SZ; } > "$MARK"
 fi
 
 mkdir -p tmp/logs
 if ! up http://127.0.0.1:41870/health; then
     echo "-- the lab, in the background (tmp/logs/lab.log)"
-    nohup .venv/bin/python lab/lab.py >> tmp/logs/lab.log 2>&1 &
+    PYTHONFAULTHANDLER=1 nohup .venv/bin/python lab/lab.py >> tmp/logs/lab.log 2>&1 &
 fi
 # HERESY 3519: the Radio's keeper, a process of its own: idle until a channel is switched on, and a second one goes away by itself
 nohup .venv/bin/python lab/radio_keeper.py >> tmp/logs/radio.log 2>&1 &

@@ -17,7 +17,6 @@ import os
 import shutil
 import sqlite3
 import statistics
-import subprocess
 import threading
 import time
 from pathlib import Path
@@ -84,14 +83,13 @@ def _ram():
 
 def _gpus():
     try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"],
-                             capture_output=True, text=True, timeout=15, encoding="utf-8", errors="replace").stdout
-    except (OSError, subprocess.SubprocessError):
+        got = winx.smi_rows("utilization.gpu,memory.used,memory.total", timeout=15)   # HERESY 3574
+    except RuntimeError:
         return None
     rows = []
-    for line in out.strip().splitlines():
+    for r in got:
         try:
-            u, used, tot = (float(x) for x in line.split(","))
+            u, used, tot = (float(x) for x in r)
             rows.append((u, 100.0 * used / max(1.0, tot)))
         except ValueError:
             continue

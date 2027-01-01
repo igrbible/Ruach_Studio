@@ -211,9 +211,9 @@ with tempfile.TemporaryDirectory() as d:
     check(any(v.startswith(f"missing   {paths.REFINER_SEPARATION}/roformer") for v in verdicts) and any(v.startswith("missing   vendor/UniverSR") for v in verdicts),
           "--check: the stems' ep317 and UniverSR's code said missing, nothing fetched")
     check(not f.guarded_args, "--check downloads nothing")
-    check(any(v.startswith(f"missing   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder)") for v in verdicts) and
-          any(ln.startswith(f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder)") and "not here, optional" in ln for ln in lines) and
-          not any("x3_v2" in v for v in verdicts), "HERESY 3207: --check: v1, what every install brings, a row of its own, counted; v2 said as optional, not counted missing")
+    check(any(v.startswith(f"missing   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder)") for v in verdicts) and
+          any(ln.startswith(f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder)") and "not here, optional" in ln for ln in lines) and
+          not any("x3_v1" in v for v in verdicts), "HERESY 3207: --check: v2, what every install brings (3597), a row of its own, counted; v1 said as optional, not counted missing")
     last = weights._last_run(k)
     check(last and [p["part"] for p in last["parts"]] == ["extras", "transcriber", "whisper", "stems", "stemmers", "upscale", "nam", "fw", "loras"] and last["mode"] == "check",   # HERESY 3085: stemmers
           "the list the Models card reads: every part, in fetch-heresy.sh's order")
@@ -225,9 +225,9 @@ with tempfile.TemporaryDirectory() as d:
     check(len(chain) in (0, 2) and all("optional" in r["text"] for r in chain) and ex["rows"][len(ex["rows"]) - len(chain):] == chain,
           "HERESY 3421: the 256 chain's two files listed last among «Our decoders», optional")
     ex = dict(ex, rows=[r for r in ex["rows"] if r not in chain])
-    check(len(ex["rows"]) == (4 if v3x else 2) and "x3_v1" in ex["rows"][0]["text"] and "x3_v2" in ex["rows"][1]["text"] and "optional" in ex["rows"][1]["text"]
+    check(len(ex["rows"]) == (4 if v3x else 2) and "x3_v2" in ex["rows"][0]["text"] and "x3_v1" in ex["rows"][1]["text"] and "optional" in ex["rows"][1]["text"]
           and (not v3x or ("x3_v3.1" in ex["rows"][2]["text"] and "x3_v3.2" in ex["rows"][3]["text"] and all("optional" in r["text"] for r in ex["rows"][2:]))),
-          "HERESY 3207: the list: v1 and v2 two rows of «Our decoders», v2's listed as optional, so the part's Fetch still brings it; 3326: x3_v3.1 and x3_v3.2 after them, optional as v2, once their pin is there")
+          "HERESY 3207: the list: v2 and v1 two rows of «Our decoders», v1's listed as optional, so the part's Fetch still brings it; 3326: x3_v3.1 and x3_v3.2 after them, optional as v2, once their pin is there")
 
     # a fetch: what the check named comes into the download's own folder (paths.INCOMING) and is put in its room by lab/paths.py's map
     out = io.StringIO()
@@ -235,22 +235,28 @@ with tempfile.TemporaryDirectory() as d:
     f = Stub(k, "fetch", False, listing=False, out=out)
     f.steps(steps)
     f.finish()
-    v1 = k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v1-F32.gguf"
-    check(v1.is_file() and (k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v2-F32.gguf").is_file(), "fetch: our decoders landed in their room, settled from the download's own folder")
+    v2 = k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v2-F32.gguf"
+    check(v2.is_file() and (k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v1-F32.gguf").is_file(), "fetch: our decoders landed in their room, settled from the download's own folder")
     check(not any(p.is_file() for p in (k / paths.INCOMING).rglob("*") if ".cache" not in p.parts), "fetch: nothing left in the download's own folder")
-    check(f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue() and
-          f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue(),
+    check(f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue() and
+          f"fetched   {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder) (goldhub/YuE2-RS-Finetunes @ " in out.getvalue(),
           "fetch: «fetched» and the engine's folder, the line the lab asks the engine's restart after (HERESY 3207: v1 and v2 each, the part fetching both)")
     check(f.guarded_args and f.guarded_args[0][:2] == ["--quiet", "goldhub/YuE2-RS-Finetunes"] and "--revision" in f.guarded_args[0] and
           re.fullmatch(r"[0-9a-f]{40}", f.guarded_args[0][f.guarded_args[0].index("--revision") + 1]), "fetch: through tools/hf_guard.py, at the pin")
-    # HERESY 3207: the soak's case: the install's v1 here, v2 never fetched: «1 here», nothing missing, v2 said as optional
-    (k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v2-F32.gguf").unlink()
+    # HERESY 3207: the soak's case: the install's v2 here, v1 never fetched: «1 here», nothing missing, v1 said as optional
+    (k / paths.ENGINE_VAE / "YuE2-VAE-RS-x3_v1-F32.gguf").unlink()
     out = io.StringIO()
     f = Stub(k, "check", False, listing=False, out=out)
     f.steps(twin.plan(["--check", "--only", "extras"], k)[1])
     f.finish()
-    check(f.n["here"] == (3 if v3x else 1) + len(chain) and f.n["missing"] == 0 and f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf" in out.getvalue(),   # 3326: v3.1, v3.2 fetched above; 3456: and the 256 chain's two
-          f"HERESY 3207: v1 here, v2 not: one here, none missing, v2 said as optional ({dict(f.n)})")
+    check(f.n["here"] == (3 if v3x else 1) + len(chain) and f.n["missing"] == 0 and f"optional  {paths.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf" in out.getvalue(),   # 3326: v3.1, v3.2 fetched above; 3456: and the 256 chain's two
+          f"HERESY 3207: v2 here, v1 not: one here, none missing, v1 said as optional ({dict(f.n)})")
+
+    # HERESY 3597: the Studio's decoder by itself, for a Studio installed before 2.2.4: one part, one file, and never twice beside «extras»
+    alone = str(twin.plan(["--only", "decoder"], k)[1])
+    check(alone.count("x3_v2-F32.gguf (our default decoder)") == 1 and "x3_v1" not in alone and "vae256" not in alone, "HERESY 3597: --only decoder: x3 v2 alone")
+    check(str(twin.plan([], k)[1]).count("x3_v2-F32.gguf (our default decoder)") == 1, "HERESY 3597: a run of everything asks for x3 v2 once")
+    check(weights._args({"part": "decoder"}) == (["--only", "decoder"], "the Studio's decoder") and weights._which({"part": "decoder"})[1] == 800_000_000, "HERESY 3597: the lab fetches it as a part, 0.8 GB")
 
     # a path Windows would not open: refused before the download, with what to do
     real_too = twin.too_long

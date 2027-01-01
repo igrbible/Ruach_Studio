@@ -88,7 +88,7 @@ def _own_pictures(kit):
             if r.get("by") != "videographer" or r.get("status") != "done" or not r.get("took") or len(r.get("gpus") or []) > 1:
                 continue
             his = r.get("painter") == frames_job.HERO
-            want = PAINT_LOAD_S + sum((HERO_S - POLISH_S) if his else POLISH_S if x.get("ref") else WORDS_S for x in r.get("batch") or [])
+            want = PAINT_LOAD_S + sum(WORDS_S if not x.get("ref") else HERO_S - POLISH_S if his else POLISH_S for x in r.get("batch") or [])
             if r.get("batch"):
                 out.append(float(r["took"]) / want)
         except (OSError, ValueError, AttributeError, TypeError):
@@ -171,8 +171,7 @@ def estimate(kit, name, seconds):
 
 def painters_missing(hero):
     """The words when a painter the pictures need is not here, "" when they are."""
-    gone = [artist.QWEN[p][0] for p in dict.fromkeys([frames_job.POLISH] + ([frames_job.HERO] if hero else [])) if not artist.qwen_ready(p)]
-    return "" if not gone else " and ".join(gone) + " not on this machine: Engine → Models and LoRAs → Qwen painters fetches it"
+    return frames_job.missing(hero)                      # HERESY 3574: one answer for every way to the pictures
 
 
 def answers(data):

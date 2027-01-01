@@ -68,26 +68,18 @@ def _limits(root):
 def snapshot(root=KIT):
     """[{index, total_mb, free_mb, limit_mb, room_mb, share, foreign: [(pid, name, mb)], ok, why}] for every card."""
     try:
-        q = subprocess.run(["nvidia-smi", "--query-gpu=index,uuid,memory.total,memory.free", "--format=csv,noheader,nounits"],
-                           capture_output=True, text=True, timeout=20, encoding="utf-8", errors="replace")
+        rows = winx.smi_rows("index,uuid,memory.total,memory.free")   # HERESY 3574: its own words when it does not answer, said on stdout
         a = subprocess.run(["nvidia-smi", "--query-compute-apps=pid,gpu_uuid,used_memory", "--format=csv,noheader,nounits"],
                            capture_output=True, text=True, timeout=20, encoding="utf-8", errors="replace")
     except FileNotFoundError:                          # HERESY 2934: said, not «[WinError 2] The system cannot find the file specified»
         raise RuntimeError(winx.NO_NVSMI)
-    if q.returncode != 0 or not q.stdout.strip():
-        # HERESY 3534: «No devices were found» is an answer: no card here, not one that could not be read
-        raise RuntimeError(winx.NO_CARDS if "no devices were found" in (q.stdout + q.stderr).lower() else
-                           "nvidia-smi did not answer: " + (q.stderr.strip() or "no cards listed"))
-    if q.stdout.strip().lower().startswith("no devices were found"):
-        raise RuntimeError(winx.NO_CARDS)
     apps = {}
     for line in a.stdout.strip().splitlines():
         parts = [p.strip() for p in line.split(",")]
         if len(parts) == 3 and parts[0].isdigit():
             apps.setdefault(parts[1], []).append((int(parts[0]), int(parts[2]) if parts[2].isdigit() else 0))
     cards, limits = [], _limits(root)
-    for line in q.stdout.strip().splitlines():
-        i, uuid, total, free = [p.strip() for p in line.split(",")]
+    for i, uuid, total, free in rows:
         total, free = int(total), int(free)
         foreign = [(pid, _name(pid), mb) for pid, mb in apps.get(uuid, []) if not _ours(pid, root)]
         heavy = [f for f in foreign if f[2] > HEAVY_MB]

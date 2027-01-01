@@ -14,8 +14,7 @@
   function current() { var l = look(); return ((W.list || []).filter(function (w) { return same(w, l); })[0] || {}).id || ""; }
   function scenes() { return (S.plan && S.plan.exists ? K.collect().scenes : []).filter(function (s) { return SCENE.some(function (k) { return (s || {})[k]; }); }).length; }
 
-  function close() { var b = $("vdWorldsWin"); if (b) b.remove(); document.removeEventListener("keydown", key, true); }
-  function key(e) { if (e.key === "Escape" && $("vdWorldsWin") && !document.querySelector(".hd-box")) { e.preventDefault(); e.stopPropagation(); close(); } }
+  function close() { var b = $("vdWorldsWin"); if (b) b.remove(); }
   function open() {
     if (!S.take || !S.plan || !S.plan.exists) return K.say(tr("No plan yet"), true);
     close();
@@ -31,7 +30,7 @@
       if (e.target === back || (b && b.hasAttribute("data-vdwx"))) return close();
       if (b && b.dataset.vdworld) choose(b.dataset.vdworld);
     });
-    document.addEventListener("keydown", key, true);
+    RuachEsc.on(back, close);
     draw();
     (W.list ? Promise.resolve({ worlds: W.list }) : K.api("/video/worlds")).then(function (d) { W.list = d.worlds || []; draw(); })
       .catch(function (e) { var g = back.querySelector(".vdw-grid"); if (g) g.innerHTML = '<p class="vdl-wait is-bad">' + esc(e.message) + "</p>"; });

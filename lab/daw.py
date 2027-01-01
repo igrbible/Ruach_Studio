@@ -18,7 +18,9 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+import failwords
 import stem_engines
+import take_audio
 import lineage                                     # HERESY 3456: bad_take
 
 PARTS = {"instrumental": ("drums", "bass", "other", "guitar", "piano", "winds"), "vocals": ("lead_vocal", "backing_vocals")}
@@ -41,6 +43,8 @@ def _inside(d, rel):
 def split_label(man):
     """HERESY 3116: a set of stems in words, its mode and engines, and its source when that is not the take itself."""
     src = man.get("source") or "the take"
+    if man.get("mode") == "own":                       # HERESY 3576: stems split elsewhere and brought by the user
+        return "your own stems"
     return stem_engines.label(man.get("mode"), man.get("engines")) + ("" if src == "the take" else " \u00b7 " + Path(src).name)
 
 
@@ -86,9 +90,7 @@ def set_info(d, rel, derived):
     parts = [f for f in files if not any(n in names for n in PARTS.get(f["name"], ()))]
     src = man.get("source") or "the take"
     if src == "the take":
-        source = next((f for f in ("audio.wav", "audio.flac") if (Path(d) / f).is_file()), None)
-        if not source:
-            raise FileNotFoundError("the take has no audio.wav to measure the rest against")
+        source = take_audio.need(d).name                 # HERESY 3571
     else:
         source = src
         _inside(d, source)
@@ -120,7 +122,7 @@ def set_info(d, rel, derived):
                 except (OSError, RuntimeError, ValueError):
                     continue
                 if abs(fi.frames / fi.samplerate - seconds) < 0.05 and fi.samplerate == info.samplerate:
-                    versions.append(printed_of(m, insert_of(m, {"id": m["id"], "label": (first.get("name") if mine else None) or m.get("label") or m.get("kind") or m["id"], "path": path,
+                    versions.append(printed_of(m, insert_of(m, {"id": m["id"], "label": version_word(m, first, bool(mine)), "path": path,
                                                              "created": m.get("created", "")})))
                     known.add(path)
                     grew = True
@@ -138,6 +140,19 @@ def set_info(d, rel, derived):
         import daw_project
         out.update(rest=None, rest_of="", project=daw_project.of(d) or {})
     return out
+
+
+KIND_WORDS = {"gate": "Digital Gateway", "debuzz": "Debuzz", "upscale": "Upscale", "remaster": "Remaster"}
+
+
+def version_word(m, f, mine):
+    """HERESY 3573 (A-100: a version made by the gateway was named «gate», the lab's own word for its kind): a version as a person reads it: the file's own
+    name where it names this stem, a step's label, else the step's name with what the file says of it («Digital Gateway \u00b7 tape 4 dB»)."""
+    said, what = str(f.get("name") or ""), KIND_WORDS.get(m.get("kind"))
+    if what:
+        more = said if m.get("kind") == "gate" else str(m.get("mode") or "") if m.get("kind") == "upscale" else f"{round(float(m['strength']) * 100)} %" if m.get("strength") else ""
+        return what + (" \u00b7 " + more if more else "")
+    return (said if mine else "") or str(m.get("label") or m.get("kind") or m.get("id") or "")
 
 
 def inner(m):
@@ -240,7 +255,7 @@ def added_strips(d, derived, seconds, rate, taken):
                     except (OSError, RuntimeError, ValueError):
                         continue
                     if abs(fi.frames / fi.samplerate - seconds) < 0.05 and fi.samplerate == rate:
-                        lane["versions"].append(insert_of(m, {"id": m.get("id", ""), "label": f.get("name") or m.get("label") or m.get("kind") or m.get("id", ""),
+                        lane["versions"].append(insert_of(m, {"id": m.get("id", ""), "label": version_word(m, f, True),
                                                               "path": path, "created": m.get("created", "")}))
                         known.add(path)
                         grew = True
@@ -411,7 +426,7 @@ def ref_path(outputs, refs_dir, spec):
     if not (d / "meta.json").is_file():
         raise FileNotFoundError(f"no take {name}")
     if not rel:
-        p = next((d / f for f in ("audio.wav", "audio.flac", "audio.mp3") if (d / f).is_file()), None)
+        p = take_audio.of(d)
         if p is None:
             raise FileNotFoundError(f"{name} has no sound of its own")
         return p
@@ -453,7 +468,7 @@ def refs_add(refs_dir, filename, body, title=""):
         p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-t", str(REF_MAX_S), "-ac", "2", "-ar", "48000", "-c:a", "flac",
                             "-sample_fmt", "s32", "-bits_per_raw_sample", "24", str(part)], capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
         if p.returncode != 0:
-            raise ValueError("ffmpeg could not read it: " + ((p.stderr or "").strip().splitlines() or ["?"])[-1][-200:])
+            raise ValueError("ffmpeg could not read it: " + failwords.cause(p.stderr, "?", code=p.returncode))
         secs = sf.info(str(part)).duration
         os.replace(part, out)
     finally:
@@ -477,7 +492,7 @@ def refs_delete(refs_dir, rid):
 def take_sounds(name, d, derived):
     """The sounds of a take a reference may be: the take as it came, then each file of its branches (not a set of stems), the newest first."""
     out = []
-    own = next((f for f in ("audio.wav", "audio.flac", "audio.mp3") if (Path(d) / f).is_file()), None)
+    own = take_audio.of(d)
     if own:
         out.append({"spec": f"take:{name}", "label": "the take as it came", "kind": "take", "created": ""})
     for m in sorted(derived, key=lambda m: m.get("created", ""), reverse=True):

@@ -261,6 +261,7 @@
       '<div class="eq-foot"><span class="eq-why"></span><span class="eq-srcbox"><span class="eq-srck">Source</span>: <span class="eq-src"></span></span></div>';
     document.body.appendChild(p);
     S.pop = p;
+    RuachEsc.on(p, close);
     paintList();
     p.addEventListener("click", function (e) {
       var b = e.target.closest("[data-eq]"), it = e.target.closest(".eq-item");
@@ -424,7 +425,6 @@
   function onKey(e) {                                   // before the page's keys and the compare window's (theirs listen on the document)
     if (!S.pop || S.pop.hidden) return;
     if (document.querySelector(".hd-back:not([hidden]):not(.is-leaving)")) return;   // 3307: a dialog over it (a name, a deletion) takes the keys, wherever the focus is (its listener is the document's, after this one)
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (S.pop.contains(e.target)) e.stopPropagation();   // typed into the popup: its own (Space on a fader is not Play)
   }
   function onDown(e) {

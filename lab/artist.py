@@ -26,6 +26,7 @@ from pathlib import Path
 
 import artist_loras                                   # HERESY 1316: the adapters a run asks for
 import paths                                          # HERESY 2330: where the weights live
+import failwords                                      # HERESY 3602: a fallen painter in words
 import artist_recipes                                 # HERESY 2332: his two ComfyUI workflows, the lab's side
 import seedvr2_grain                                  # HERESY 2276: SeedVR2 as a pass of the upscale
 import winx                                           # HERESY 3469: a painter ended and its pipes closed
@@ -186,6 +187,27 @@ def qwen_ready(painter):
     return base and bool(gg) and _art("Qwen-Image-2512", "gguf", gg).is_file()
 
 
+# HERESY 3602 (31.12.2026, a Windows guest with an RTX 3090 and 24 GB of RAM, one 1280 × 1280 picture by 2512 Q4 with Lightning): with 33.5 and with
+# 46.4 GB of memory and pagefile together the painter stopped with «CUDA out of memory» while Windows logged a shortage of virtual memory; with 58.5
+# it painted, the whole computer at 53.9 at its highest. Q6 and fp8 load the same encoder and a larger painter: not measured, so «or more».
+# Windows alone: Linux lends memory it does not have yet, Windows counts every gigabyte that is asked for
+COMMIT_NEED_GB = {"qwen2512-q4": 54, "qwen2512-q6": 54, "qwen2512-fp8": 54}
+
+
+def short_of_memory(painter):
+    """{"need", "have"} in GB when Windows' memory and pagefile together would not hold this painter, else None"""
+    need = COMMIT_NEED_GB.get(painter)
+    if not need or os.name != "nt":
+        return None
+    import winx
+    try:
+        _used, total, _cache, _sused, swap = winx.meminfo_mb()
+    except (ImportError, OSError, ValueError, RuntimeError):
+        return None
+    have = (total + swap) / 1024
+    return {"need": need, "have": round(have, 1)} if 0 < have < need else None
+
+
 def painters():
     """HERESY 1318: the Artist's painters as this machine has them, for the room's choice."""
     out = []                                          # HERESY 1428: Krea 2 gone
@@ -204,6 +226,9 @@ def painters():
             e["lightning"] = turbo21() is not None
             e["speed_name"] = "Turbo"
             e["outpaint"] = outpaint21() is not None   # HERESY 1443
+        short = short_of_memory(k)                     # HERESY 3602
+        if short:
+            e["memory"] = short
         out.append(e)
     cards = H["job_cards"]() if H.get("job_cards") else []   # HERESY 1354: the lab's cards, each one's room
     for e in out:
@@ -308,6 +333,8 @@ def draw_batch(body):
     loras = artist_loras.chosen(H["kit"], painter, body.get("loras"))
     need = dict(NEED, **{painter: NEED[painter] + sum(x["mb"] for x in loras)})
     why = H["refusal"](painter, need, "choose it as the painter here") if H.get("refusal") else ""
+    if why and painter in STREAM_NEED and not H["refusal"](painter, dict(need, **{painter: STREAM_NEED[painter] + sum(x["mb"] for x in loras)}), ""):
+        why = ""                                     # HERESY 3574: too big for a card whole, it streams its blocks from RAM, as a run of one's own does (1342)
     if why:
         raise ValueError(why)
     pics, refs = [], {}
@@ -873,8 +900,8 @@ def work(d, run, job):
                     o = bad[0]
                     if o.get("why"):                 # HERESY 1340: the watchdog's reason, not the last progress line
                         raise RuntimeError(o["why"])
-                    last = [x.strip() for x in o.get("errs") or [] if x.strip()]
-                    raise RuntimeError("the painter stopped: " + (last[-1][-300:] if last else f"exit {o.get('code')}"))
+                    # HERESY 3602: its cause from the beginning (PyTorch says «CUDA out of memory» first, in one long line whose tail alone was kept)
+                    raise RuntimeError("the painter stopped: " + failwords.cause("\n".join(o.get("errs") or []), f"exit {o.get('code')}", code=o.get("code")))
             break
         kept = [x for x in run["pictures"] if x.get("kept")]
         flagged = len(run["pictures"]) - len(kept)
@@ -888,11 +915,12 @@ def work(d, run, job):
     except Exception as e:                           # Cancelled (taken off the queue) included
         run.pop("live", None)
         run.pop("lives", None)                       # HERESY 1354
-        if job.get("stop"):                          # HERESY 1270: Stop, waiting or drawing
+        off = bool(H.get("cancelled")) and isinstance(e, H["cancelled"])   # HERESY 3574: taken off the queue by hand is no failure (the page said so, in red)
+        if job.get("stop") or off:                   # HERESY 1270: Stop, waiting or drawing
             kept = [x for x in run["pictures"] if x.get("kept")]
-            run.update(status="stopped", ended=time.time())
+            run.update(status="stopped", ended=time.time(), **({"off": True} if off else {}))
             write(d, run)
-            H["say"](f"the Artist · {run['id']} · stopped: {len(kept)} of {run['of']} picture(s) kept")
+            H["say"](f"the Artist · {run['id']} · " + ("taken off the queue before it began" if off else f"stopped: {len(kept)} of {run['of']} picture(s) kept"))
             return
         run.update(status="failed", error=str(e), ended=time.time())
         if run.get("size") and re.search(r"out of memory|OutOfMemoryError|CUDA error: out of memory", str(e), re.I):   # HERESY 2278
@@ -1015,7 +1043,7 @@ def _part(d, run, job, gpu, only, lock, lives, out):
         with lock:
             job.setdefault("procs", []).append(p)    # HERESY 1270, 1354: for Stop, every card's painter
             job["proc"] = p
-        errs = collections.deque(maxlen=40)
+        errs = collections.deque(maxlen=200)
         # HERESY 1340: a painter is stopped when it is quiet, not when it is slow: no line, its progress on stderr included, for ten
         # minutes while it loads, five once it paints
         seen = {"t": time.time(), "painting": False, "over": False}
@@ -1124,7 +1152,7 @@ class Served:
         env.pop("ART_ONLY", None)
         env.pop("ART_STREAM", None)
         self.gpu, self.painter, self.idle, self.busy, self.ok = gpu, "", None, True, True
-        self.rows, self.errs, self.seen = queue.Queue(), collections.deque(maxlen=40), {"t": time.time(), "painting": False}
+        self.rows, self.errs, self.seen = queue.Queue(), collections.deque(maxlen=200), {"t": time.time(), "painting": False}
         self.p = subprocess.Popen([str(H["py"]), str(HERE / "artist_job.py")], env=env, text=True, bufsize=1,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
         threading.Thread(target=self._out, daemon=True).start()

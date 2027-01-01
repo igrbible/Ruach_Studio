@@ -210,22 +210,22 @@ PY
   BB=$(find "$S3/models" -name "YuE2-3B-RS-TW-2.0x0.75-BF16.gguf" -not -path "*/.cache/*" | head -1)
   check "2.0.6's layout moved into the rooms" "$([ $rc = 0 ] && [ -n "$BB" ] && [ "$BB" != "$S3/models/YuE2-3B-RS-TW-2.0x0.75-BF16.gguf" ]; echo $?)" "$out"
   export YUE2_HF_EXPECTED="$T/expected3" YUE2_HF_MANIFEST="$T/manifest3.tsv" FAKE_MIRROR="$M3"
-  out=$(FAKE_HF_SPOIL=x3_v1 bash "$S3/fetch-models.sh" --update --yes 2>&1); rc=$?
-  V1=$(find "$S3/models" -name "YuE2-VAE-RS-x3_v1-F32.gguf" -not -path "*/.incoming/*" | head -1)
+  out=$(FAKE_HF_SPOIL=x3_v2 bash "$S3/fetch-models.sh" --update --yes 2>&1); rc=$?
+  V2=$(find "$S3/models" -name "YuE2-VAE-RS-x3_v2-F32.gguf" -not -path "*/.incoming/*" | head -1)
   check "the update, the new decoder spoiled on the way: the backbone's new pin in its room, checked; the decoder refused and said; m-a-p's untouched" \
-    "$([ $rc != 0 ] && [ "$(sha "$BB")" = "$(sha "$M3/goldhub__YuE2-RS-Finetunes/YuE2-3B-RS-TW-2.0x0.75-BF16.gguf")" ] && [ -z "$V1" ] \
-       && grep -q "x3_v1.*SHA-256" <<< "$out" && [ "$(stat -c %i "$(find "$S3/models" -name YuE2-Vae-F32.gguf -not -path "*/.cache/*" | head -1)")" = "$VAE_BEFORE" ]; echo $?)" "$out"
+    "$([ $rc != 0 ] && [ "$(sha "$BB")" = "$(sha "$M3/goldhub__YuE2-RS-Finetunes/YuE2-3B-RS-TW-2.0x0.75-BF16.gguf")" ] && [ -z "$V2" ] \
+       && grep -q "x3_v2.*SHA-256" <<< "$out" && [ "$(stat -c %i "$(find "$S3/models" -name YuE2-Vae-F32.gguf -not -path "*/.cache/*" | head -1)")" = "$VAE_BEFORE" ]; echo $?)" "$out"
   out=$(bash "$S3/fetch-models.sh" --update --yes 2>&1); rc=$?
-  V1=$(find "$S3/models" -name "YuE2-VAE-RS-x3_v1-F32.gguf" -not -path "*/.incoming/*" | head -1)
+  V2=$(find "$S3/models" -name "YuE2-VAE-RS-x3_v2-F32.gguf" -not -path "*/.incoming/*" | head -1)
   check "the update again, the mirror whole: the new default decoder in its room, checked; nothing left half in .incoming" \
-    "$([ $rc = 0 ] && [ -n "$V1" ] && [ "$(sha "$V1")" = "$(sha "$M3/goldhub__YuE2-RS-Finetunes/VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf")" ] \
+    "$([ $rc = 0 ] && [ -n "$V2" ] && [ "$(sha "$V2")" = "$(sha "$M3/goldhub__YuE2-RS-Finetunes/VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf")" ] \
        && [ -z "$(find "$S3/models/.incoming" -type f -name "*.gguf" 2>/dev/null)" ] && [ -z "$(find "$S3" -name .ruach-part)" ]; echo $?)" "$out"
   out=$(bash "$S3/fetch-models.sh" --update --yes 2>&1); rc=$?
   check "and once more: nothing to download" "$([ $rc = 0 ] && grep -q "nothing to download" <<< "$out"; echo $?)" "$out"
-  # HERESY 3207 (the 2.1.0 Windows soak, round 7): the update brought v1 alone, as every install does: the check counts v1 and says v2 as optional
+  # HERESY 3207 (the 2.1.0 Windows soak, round 7): the update brought one decoder, as every install does, v2 since 3597: the check counts v2 and says v1 as optional
   out=$(bash "$S3/heresy/fetch-heresy.sh" --check --only extras 2>&1); rc=$?
-  check "our decoders checked as the install promises: v1 here, v2 said as optional, nothing counted missing" \
-    "$([ $rc = 0 ] && grep -q "^here .*x3_v1-F32.gguf (our first decoder)" <<< "$out" && grep -q "^optional .*x3_v2-F32.gguf (our default decoder).*not here, optional" <<< "$out" \
+  check "our decoders checked as the install promises: v2 here, v1 said as optional, nothing counted missing" \
+    "$([ $rc = 0 ] && grep -q "^here .*x3_v2-F32.gguf (our default decoder)" <<< "$out" && grep -q "^optional .*x3_v1-F32.gguf (our first decoder).*not here, optional" <<< "$out" \
        && grep -q "^here 1 · unknown 0 · differs 0 · fetched 0 · missing 0 · failed 0$" <<< "$out"; echo $?)" "$out"
 
   # HERESY 2388: the transcriber's Refined mode (fetch-heresy.sh --refined F16, Engine → Models): the transcriber at the repo's pin where it is not

@@ -66,29 +66,30 @@ check("fetch_heresy's uv takes setup_win.uv_env (the project packages' install)"
 runs = []
 
 
-def runner(codes):
+def runner(codes):                                    # HERESY 3592: a try after a stop is heard: (its exit code, its words)
     def run(cmd, env=None, **kw):
         runs.append(env)
         return subprocess.CompletedProcess(cmd, codes.pop(0))
-    return run
+    return {"run": run, "hear": lambda cmd, env: (run(cmd, env).returncode, "error: operation timed out")}
 
 
 out = io.StringIO()
 with redirect_stdout(out):
-    rc = sw.packages(["uv", "pip", "install"], {"X": "1"}, run=runner([2, 2, 0]), wait=0)
+    rc = sw.packages(["uv", "pip", "install"], {"X": "1"}, **runner([2, 2, 0]), wait=0)
 check("uv stopped twice, then went on: three tries, exit 0, each try said", rc == 0 and len(runs) == 3 and out.getvalue().count("one more try") == 2
       and "(3 of 3" in out.getvalue() and all(r == {"X": "1"} for r in runs), (rc, len(runs), out.getvalue()))
 runs.clear()
 with redirect_stdout(io.StringIO()):
-    rc = sw.packages(["uv"], {}, run=runner([2, 2, 2]), wait=0)
+    rc = sw.packages(["uv"], {}, **runner([2, 2, 2]), wait=0)
 check("  stopped every time: its exit code after three tries", rc == 2 and len(runs) == 3, (rc, len(runs)))
 runs.clear()
 with redirect_stdout(io.StringIO()):
-    rc = sw.packages(["uv"], {}, run=runner([0]), wait=0)
+    rc = sw.packages(["uv"], {}, **runner([0]), wait=0)
 check("  went at once: one try", rc == 0 and len(runs) == 1)
 out = io.StringIO()
 with mock.patch.dict(os.environ, clean, clear=True), mock.patch.object(sw, "uv", lambda: "uv"), mock.patch.object(sw, "requirements", lambda cpu: Path("r.txt")), \
         mock.patch.object(sw.subprocess, "run", lambda cmd, env=None, **kw: (runs.append(env), subprocess.CompletedProcess(cmd, 1))[1]), \
+        mock.patch.object(sw, "heard", lambda cmd, env: (runs.append(env), (1, "error: operation timed out"))[1]), \
         mock.patch.object(sw.time, "sleep", lambda s: None), mock.patch.object(sw, "utf8_out", lambda: None), redirect_stdout(out):
     runs.clear()
     rc = sw.main(["--cpu"])
@@ -135,7 +136,7 @@ check("install.sh (Linux): uv's and pip's patience before uv's Python and instal
       (i_exp, i_uvv, i_iv))
 iv = (HERE / "install-venv.sh").read_text(encoding="utf-8")
 check("lab/install-venv.sh: pip's 300 s and five retries before its first pip", 0 < iv.find('export PIP_DEFAULT_TIMEOUT="${PIP_DEFAULT_TIMEOUT:-300}" PIP_RETRIES="${PIP_RETRIES:-5}"')
-      < iv.find('/bin/pip" install'))
+      < iv.find('held "'))
 r = subprocess.run(["bash", "-n", str(L / "install.sh")], capture_output=True, text=True)
 r2 = subprocess.run(["bash", "-n", str(ROOTF / "RuachStudio.command")], capture_output=True, text=True)
 r3 = subprocess.run(["bash", "-n", str(HERE / "install-venv.sh")], capture_output=True, text=True)

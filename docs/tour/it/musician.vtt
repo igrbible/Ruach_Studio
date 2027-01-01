@@ -1,0 +1,287 @@
+WEBVTT
+Kind: captions
+Language: it
+Title: Il Musicista
+Voice: musician.opus
+
+NOTE title: Il Musicista
+
+room
+00:00:00.000 --> 00:00:06.261
+Questo è il Musicista, il cuore dello Studio. Qui nasce una canzone.
+
+room.2
+00:00:06.681 --> 00:00:18.208
+Tu porti due cose: qualche parola su come deve suonare, e il testo. Il Musicista porta la melodia, gli accordi, la band e la voce.
+
+room.3
+00:00:18.628 --> 00:00:25.304
+Prima viene la tua canzone, poi il modo in cui è fatta. E in fondo, ascolti.
+
+NOTE title: Che cosa entra, che cosa esce
+
+links
+00:00:26.054 --> 00:00:34.365
+Qui nessuna stanza vive da sola. I testi che conservi dallo Scrittore arrivano direttamente in questo modulo.
+
+links.2
+00:00:34.785 --> 00:00:44.333
+Una canzone fatta qui può andare dal Rifinitore per il suono, dall'Artista per la copertina e dal Videografo per il clip.
+
+links.3
+00:00:44.753 --> 00:00:48.687
+E ogni canzone che fai ti aspetta dal Bibliotecario.
+
+NOTE title: Un nome e una tonalità
+
+title
+00:00:49.437 --> 00:00:54.371
+Cominciamo da un nome. Uno qualsiasi, puoi cambiarlo più tardi.
+
+title.2
+00:00:54.791 --> 00:01:02.971
+Accanto c'è la tonalità. Se non ne hai in mente nessuna, lascia «come è scritta», e sceglierà il modello.
+
+NOTE title: Lo stile
+
+style
+00:01:03.721 --> 00:01:11.080
+Questo è lo stile, e conta più di ogni altra cosa in questa pagina. Di' che cosa vuoi sentire.
+
+style.2
+00:01:11.500 --> 00:01:28.692
+La lingua, il genere di musica, la voce, qualche strumento, il tempo. Per esempio: English folk ballad, warm male vocals, acoustic guitar, cello, 80 BPM.
+
+style.3
+00:01:29.112 --> 00:01:40.842
+Una o due righe semplici bastano. Scrivilo in inglese, perché il modello ha imparato con etichette inglesi. Il testo, invece, può essere nella tua lingua.
+
+NOTE title: Il testo
+
+lyrics
+00:01:41.592 --> 00:01:43.907
+Qui scrivi quello che si canta.
+
+lyrics.2
+00:01:44.327 --> 00:01:55.992
+Metti il nome di ogni parte su una riga a sé, tra parentesi quadre: Verse, Chorus, Bridge, Outro. E sotto, i suoi versi.
+
+lyrics.3
+00:01:56.412 --> 00:02:02.439
+Questi nomi dicono al modello dove la canzone deve salire e dove deve riposare.
+
+lyrics.4
+00:02:02.859 --> 00:02:13.613
+Tieni i versi di una strofa più o meno della stessa lunghezza, e si poseranno bene sulla musica. Le barre accanto al testo ti aiutano a vederlo.
+
+NOTE title: Ancora niente da dire?
+
+example
+00:02:14.363 --> 00:02:23.551
+Se oggi le parole non arrivano, premi questo pulsante e scegli un esempio. Riempie il modulo con uno stile e un testo.
+
+example.2
+00:02:23.971 --> 00:02:36.787
+Prende il posto di quello che c'è scritto, quindi provalo finché il modulo è vuoto. Fai la canzone una volta, poi cambia una cosa sola e ascolta che cosa è cambiato.
+
+NOTE title: Una voce in più, o uno strumento
+
+loras
+00:02:37.537 --> 00:02:51.625
+Subito sotto lo stile c'è un blocco che si chiama LoRA. Una LoRA è una piccola aggiunta al modello. Una porta una voce, un'altra uno strumento, una terza uno stile intero.
+
+loras.2
+00:02:52.045 --> 00:03:07.370
+Apri «Aggiungi una LoRA» e premine una. Riceve i suoi cursori, uno per la musica e uno per il suono. Resta dove il colore è verde. Nel rosso, la canzone si sfalda.
+
+loras.3
+00:03:07.790 --> 00:03:16.699
+Le tue prime canzoni non ne hanno bisogno. Quando senti che in loro manca qualcosa, torna qui e comincia con una.
+
+NOTE title: Il piano
+
+plan
+00:03:17.449 --> 00:03:20.480
+Ora, come viene pensata la canzone.
+
+plan.2
+00:03:20.900 --> 00:03:37.680
+Con «Piano completo» il modello scrive prima una partitura, con melodia e accordi, e poi la canta. Puoi leggere quella partitura, e perfino cambiarla. Per una canzone nuova, è questo da scegliere.
+
+plan.3
+00:03:38.100 --> 00:03:48.360
+«Solo melodia» va bene per la cover di un motivo che hai già. «Diretto» passa subito dalle parole al suono, senza partitura in mezzo.
+
+plan.4
+00:03:48.780 --> 00:04:00.855
+E con una spunta su «Strumentale», uno strumento suona il motivo al posto della voce. Il tuo testo può restare, perché dà comunque forma alla canzone.
+
+NOTE title: Gli accordi
+
+chords
+00:04:01.605 --> 00:04:09.111
+Una piccola cosa, proprio sotto. «Accordi» dice fin dove può vagare l'armonia.
+
+chords.2
+00:04:09.531 --> 00:04:19.795
+«Delicato» è un buon posto per le tue prime canzoni. Quando tutto comincia a suonare uguale, prova «Vario», o «Audace».
+
+chords.3
+00:04:20.215 --> 00:04:29.214
+I due passi accanto, «Partitura» e «Campionamento», possono aspettare. Sono già impostati con giudizio.
+
+NOTE title: Quante alla volta
+
+count
+00:04:29.964 --> 00:04:33.503
+Ogni pressione può portare più di una canzone.
+
+count.2
+00:04:33.923 --> 00:04:43.003
+Le prove sono canzoni diverse sulle stesse parole. Le variazioni sono la stessa canzone, con il suono rifatto da capo.
+
+count.3
+00:04:43.423 --> 00:04:54.307
+Una e una bastano per cominciare. Più avanti, fanne qualcuna e tieni la migliore. È così che si trovano quasi tutte le buone canzoni.
+
+NOTE title: Falla
+
+generate
+00:04:55.057 --> 00:05:00.491
+E questo è il pulsante. Premilo, e il Musicista comincia.
+
+generate.2
+00:05:00.911 --> 00:05:13.097
+Su una buona scheda grafica una canzone intera richiede qualche minuto. Mentre canta puoi continuare a scrivere, e chiedere la prossima. Aspetterà il suo turno.
+
+NOTE title: Mentre canta
+
+run
+00:05:13.847 --> 00:05:24.834
+Appena premi, questa pagina viene avanti da sola. Mostra ogni tappa: prima la partitura, poi la musica, poi il suono.
+
+run.2
+00:05:25.254 --> 00:05:28.368
+Se hai cambiato idea, qui puoi annullare.
+
+NOTE title: Il passaporto
+
+passport
+00:05:29.118 --> 00:05:33.926
+Quando la canzone è pronta, la trovi qui, nel suo passaporto.
+
+passport.2
+00:05:34.346 --> 00:05:47.966
+Il passaporto ricorda tutto quello da cui è nata la canzone: le parole, lo stile, e dei numeri che si chiamano semi. Con quei numeri, la stessa canzone si può rifare.
+
+passport.3
+00:05:48.386 --> 00:06:07.300
+«Passaporto completo» apre tutto. Ci sono anche «Scarica» e «Rigenera», per portare la canzone con te o per chiederla ancora una volta. Se non li vedi, premi i tre puntini accanto al titolo e scegli «I pulsanti della scheda».
+
+NOTE title: Ascoltare
+
+player
+00:06:08.050 --> 00:06:12.935
+Qui in basso c'è il lettore. Resta con te in ogni stanza.
+
+player.2
+00:06:13.355 --> 00:06:20.464
+Premi in un punto qualsiasi dell'onda per saltare lì. La barra spaziatrice avvia e ferma.
+
+player.3
+00:06:20.884 --> 00:06:32.868
+Di' allo Studio che cosa ne pensi. Un pollice in su, un fuoco, un diamante, o un pollice in giù. Tra un mese sarai contento di averlo fatto.
+
+NOTE title: Quando un verso è venuto male
+
+mend
+00:06:33.618 --> 00:06:40.905
+A volte tutta la canzone è bellissima, e un verso no. Non c'è bisogno di buttarla.
+
+mend.2
+00:06:41.325 --> 00:07:05.847
+Premi il tasto destro del mouse sull'onda, sul punto che fa male. «Sostituisci questa sezione» ricanta l'intera parte. «Ricanta questa riga» ricanta un solo verso. Puoi cambiare anche le parole. Tieni soltanto più o meno le stesse sillabe, o il modello le canterà di fretta, o le allungherà.
+
+mend.3
+00:07:06.267 --> 00:07:28.258
+Se tutt'e due sono grigie, il menu dice perché. Quasi sempre è che lo Studio non ha ancora ascoltato la canzone. Scegli «Trova le sezioni a orecchio» nello stesso menu, e aspetta un poco. L'onda mostra allora le parti che ha sentito: strofa, ritornello, ponte.
+
+mend.4
+00:07:28.678 --> 00:07:40.554
+Quello che viene ricantato arriva come un nuovo take, o come due tra cui scegliere. Il resto della canzone rimane com'era, e rimane anche il vecchio take.
+
+NOTE title: I tuoi take
+
+takes
+00:07:41.304 --> 00:07:49.959
+Ecco i tuoi take. Un take è una canzone finita, e il più recente sta in alto. Un clic lo suona.
+
+takes.2
+00:07:50.379 --> 00:07:56.117
+Un pollice in giù nasconde un take dagli elenchi, ma non cancella niente.
+
+NOTE title: Tutto il resto che un take può fare
+
+menu
+00:07:56.867 --> 00:08:05.903
+C'è una cosa da ricordare in ogni stanza. Premi il tasto destro del mouse su una canzone, e si apre tutto il suo menu.
+
+menu.2
+00:08:06.323 --> 00:08:17.975
+«Rigenera», per esempio, rifà la canzone. Puoi anche tagliarla, sistemare una sezione, disegnarne la copertina, o mandarla in un'altra stanza.
+
+menu.3
+00:08:18.395 --> 00:08:22.421
+Non serve imparare quel menu. Ricorda solo che c'è.
+
+NOTE title: Un motivo che hai già
+
+cover
+00:08:23.171 --> 00:08:29.797
+Il modello non deve per forza inventare il motivo. Qui dici da dove viene la partitura.
+
+cover.2
+00:08:30.217 --> 00:08:42.753
+«Da una registrazione» ascolta un file, qualche vecchia canzone che ami, e ne scrive le note. «Dal tuo take» fa lo stesso con una canzone che hai fatto qui.
+
+cover.3
+00:08:43.173 --> 00:08:56.570
+Poi le dai un altro stile, e altre parole se vuoi, e il modello canta quel motivo in un modo nuovo. Prende solo la melodia. La voce del cantante non viene copiata.
+
+NOTE title: Di' alla partitura che cosa fare
+
+words
+00:08:57.320 --> 00:09:06.685
+Quando nel campo qui sopra c'è una partitura, non serve conoscere le note per cambiarla. Premi «Cambia con le parole».
+
+words.2
+00:09:07.105 --> 00:09:19.857
+Scegli qualche battuta, e di' con parole tue che cosa deve succedere lì. Qui suonino solo gli strumenti. Rendi questo più piano. Dammi accordi più ricchi.
+
+words.3
+00:09:20.277 --> 00:09:38.808
+Il modello linguistico dello Scrittore scrive quelle battute, e lo Studio le controlla. Prima senti le versioni, poi ne scegli una. Tutto quello che sta fuori da quelle battute rimane com'era, e la vecchia partitura si può riavere.
+
+NOTE title: La stessa canzone in altri vestiti
+
+arrange
+00:09:39.558 --> 00:09:50.433
+E questa scheda è una piccola meraviglia. Prende una canzone che hai già, e la suona di nuovo in un altro stile, con gli stessi accordi.
+
+arrange.2
+00:09:50.853 --> 00:10:09.621
+È ancora segnata come «sperimentale», quindi fidati delle tue orecchie più che della scheda. Premila, e scegli la canzone. Nomina un genere e tre o quattro strumenti. Poi la voce di quella stessa canzone viene posata sulla musica nuova.
+
+arrange.3
+00:10:10.041 --> 00:10:25.271
+Ricevi due canzoni: una senza voce, e una con la voce. Il tempo può scivolare un poco, e lo Studio ti dice dove. Se non ti piace, suonala ancora, e verrà diversa.
+
+NOTE title: E adesso, dove andiamo?
+
+bye
+00:10:26.021 --> 00:10:33.332
+Questo è il Musicista. Qualche parola, uno stile, un pulsante, e una canzone.
+
+bye.2
+00:10:33.752 --> 00:10:50.762
+Questa stanza ha un secondo capitolo, su come una buona canzone diventa migliore. Possiamo andarci adesso. Oppure fai prima qualche canzone, e torna: ti aspetta nell'elenco delle stanze, e anche il Bibliotecario.

@@ -16,6 +16,7 @@ import threading
 import time
 from pathlib import Path
 
+import failwords
 import hero_rules                  # HERESY 3516: what is not filmed of a living person
 import h3_queue                    # HERESY 3514: a shot that keeps to one card
 import paths                       # HERESY 2330: where the weights live
@@ -186,15 +187,16 @@ def tongue(language, words):
 
 def words_between(rows, t0, t1):
     """The very words sung in t0..t1: word by word where they are timed, else the lines whose middle falls there."""
+    import timing
     out = []
     for r in sorted((r for r in rows or [] if r.get("start") is not None and r.get("end") is not None), key=lambda r: r["start"]):
         if r["end"] <= t0 or r["start"] >= t1:
             continue
-        ws, tt = str(r.get("text") or "").split(), r.get("tt") or []
-        if len(ws) == len(tt) and all(tt):
-            out += [w for w, (a, b) in zip(ws, tt) if t0 <= (a + b) / 2 < t1]
+        ws = timing.word_places(r)                       # HERESY 3574: one word unheard no longer hands the whole line to one shot
+        if ws:
+            out += [w for w, at in ws if t0 <= at < t1]
         elif t0 <= (r["start"] + r["end"]) / 2 < t1:
-            out += ws
+            out += str(r.get("text") or "").split()
     return " ".join(out)
 
 
@@ -208,7 +210,7 @@ def cut_voice(stem, t0, out, frames=LIPS_FRAMES):
     p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(stem), "-af", f"atrim=start_sample={a}:end_sample={a + round(frames / 24 * rate) + rate},asetpts=PTS-STARTPTS,aresample={VOICE_RATE},"
                         f"apad=whole_len={n},atrim=end_sample={n}", "-ac", "2", "-c:a", "pcm_s16le", str(out)], capture_output=True, text=True, timeout=300, encoding="utf-8", errors="replace")
     if p.returncode != 0 or not out.is_file():
-        raise RuntimeError("ffmpeg, the voice: " + (p.stderr.strip()[-300:] or "no output"))
+        raise RuntimeError("ffmpeg, the voice: " + failwords.cause(p.stderr, "no output", code=p.returncode))
     return out
 
 

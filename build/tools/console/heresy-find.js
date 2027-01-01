@@ -88,6 +88,7 @@
       '<button type="button" class="btn ghost small find-btn" data-find="one" aria-label="Replace (Enter)" data-tip="Replace the match in hand and go on to the next (Enter)">Replace</button>' +
       '<button type="button" class="btn ghost small find-btn" data-find="all" aria-label="Replace all (Ctrl+Enter)" data-tip="Replace every match at once (Ctrl+Enter); one Ctrl+Z in the box takes it all back">All</button></div>';
     document.body.appendChild(bar);
+    RuachEsc.on(bar, function () { close(document.activeElement !== box); });   // the cursor stays where he put it when the box has it
     input = bar.querySelector(".find-q");
     count = bar.querySelector(".find-n");
     rep = bar.querySelector(".find-r");
@@ -97,13 +98,11 @@
     input.addEventListener("input", function () { search(true); });
     input.addEventListener("keydown", function (e) {
       if (e.key === "Enter" || e.key === "F3") { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
-      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
     });
     rep.addEventListener("keydown", function (e) {               // HERESY 1276
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); replaceAll(); }
       else if (e.key === "Enter") { e.preventDefault(); replaceOne(); }
       else if (e.key === "F3") { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
-      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
     });
     bar.addEventListener("keydown", function (e) {               // Alt+C: the case, from either field
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === "KeyC" || (e.key || "").toLowerCase() === "c")) { e.preventDefault(); toggleCase(); }
@@ -356,7 +355,6 @@
       return;
     }
     if (bar && !bar.hidden && e.key === "F3") { e.preventDefault(); step(e.shiftKey ? -1 : 1); return; }
-    if (bar && !bar.hidden && e.key === "Escape" && document.activeElement === box) { e.preventDefault(); close(false); }   // the cursor stays where he put it
   }, true);
   window.addEventListener("scroll", later, true);
   window.addEventListener("resize", later);

@@ -1,0 +1,193 @@
+WEBVTT
+Kind: captions
+Language: it
+Title: Il Rifinitore
+Voice: refiner.opus
+
+NOTE title: Il Rifinitore
+
+room
+00:00:00.000 --> 00:00:06.162
+Questo è il Rifinitore, dove una canzone finita riceve la sua lucentezza.
+
+room.2
+00:00:06.582 --> 00:00:15.018
+Qui ascolti da vicino, sistemi quello che disturba l'orecchio, e porti la canzone al volume di un disco finito.
+
+room.3
+00:00:15.438 --> 00:00:27.741
+E in questa stanza puoi osare. La tua canzone in sé non cambia mai. Qualunque cosa tu faccia qui diventa un nuovo file accanto a lei.
+
+NOTE title: Che cosa entra, che cosa esce
+
+links
+00:00:28.491 --> 00:00:43.603
+Le canzoni arrivano qui dal Musicista. Lì, premi il tasto destro del mouse su una canzone dell'elenco e scegli «Rifinisci», verso l'inizio del suo menu. Questo porta la canzone in questa stanza.
+
+links.2
+00:00:44.023 --> 00:00:53.933
+Anche una canzone di fuori è la benvenuta. La casella «Importa una traccia» prende un normale file audio e ne fa una delle tue.
+
+links.3
+00:00:54.353 --> 00:01:00.243
+Quello che fai qui resta con la sua canzone, e puoi scaricarlo in ogni momento.
+
+NOTE title: Scegli una canzone
+
+pick
+00:01:00.993 --> 00:01:08.656
+Per prima cosa, scegli che cosa lucidare. L'elenco a destra serve a questo, e basta un clic.
+
+pick.2
+00:01:09.076 --> 00:01:20.259
+In questa stanza mostra solo le canzoni che hai già lucidato. Se sembra vuoto, premi in alto «Rifiniti», e compaiono anche le altre.
+
+NOTE title: Il tavolo
+
+canvas
+00:01:21.009 --> 00:01:34.720
+Questo è il tuo tavolo. Quasi ogni casella che c'è sopra è un passo: una toglie un tremolio metallico, un'altra divide la canzone, una terza ne regola il volume.
+
+canvas.2
+00:01:35.140 --> 00:01:41.027
+Fai clic su una casella, e si apre. Chiudila, e sei di nuovo al tavolo.
+
+canvas.3
+00:01:41.447 --> 00:02:03.856
+Le caselle sono tante, ma cinque fanno quasi tutto il bene, e quelle le visiteremo. Le altre possono aspettare una sera di pioggia: «Testo» controlla se le parole sono state cantate come le hai scritte, e «Passaggio digitale» dà a una canzone il colore del nastro o del vinile.
+
+NOTE title: Guarda prima di riparare
+
+look
+00:02:04.606 --> 00:02:17.655
+Un buon medico prima guarda. La casella «Artefatti» cerca i difetti nel suono: una nota che non smette mai, degli schiocchi, un crepitio dove è troppo forte.
+
+look.2
+00:02:18.075 --> 00:02:29.628
+Premi «Ispeziona», e ricevi un elenco di quello che ha trovato. Dove accanto a un difetto c'è un tempo, premilo, e senti proprio quel punto.
+
+look.3
+00:02:30.048 --> 00:02:36.894
+Se niente di tutto questo ti disturba, lascia stare. L'ultima parola è del tuo orecchio.
+
+NOTE title: Il tremolio metallico
+
+debuzz
+00:02:37.644 --> 00:02:45.899
+Le canzoni fatte qui hanno a volte un sottile tremolio metallico negli acuti, come carta stagnola che vibra.
+
+debuzz.2
+00:02:46.319 --> 00:02:54.247
+«Antironzio» lo toglie. L'intensità è già all'ottanta per cento, un buon posto dove lasciarla.
+
+debuzz.3
+00:02:54.667 --> 00:03:02.300
+Per una canzone fatta nello Studio, comincia da questo passo. Una traccia di fuori non ne ha bisogno.
+
+NOTE title: Dividere la canzone
+
+stems
+00:03:03.050 --> 00:03:08.520
+Qui una canzone si divide in stem. Uno stem è una parte da sola.
+
+stems.2
+00:03:08.940 --> 00:03:32.803
+Quattro bastano per cominciare: la voce, la batteria, il basso, e tutto il resto. Otto separano anche la voce principale dai cori, e la chitarra, il pianoforte e i fiati tra loro. Per questo lo Studio ha bisogno di modelli aggiuntivi, e se non sono ancora qui, ti dice dove prenderli.
+
+stems.3
+00:03:33.223 --> 00:03:38.676
+Se hai già tolto il tremolio, scegli prima quel file, sotto «Sorgente».
+
+stems.4
+00:03:39.096 --> 00:03:51.212
+Su una buona scheda grafica richiede diversi minuti. Poi puoi alzare la voce, calmare la batteria, o tenere solo la musica e cantarci sopra tu.
+
+NOTE title: Un po' più d'aria
+
+upscale
+00:03:51.962 --> 00:04:02.881
+A volte una canzone suona come se avesse sopra una coperta sottile. «Upscale» ridisegna la parte più alta del suono, e l'aria ritorna.
+
+upscale.2
+00:04:03.301 --> 00:04:14.432
+Quello che sta più in basso rimane com'era. Comincia con «Sottile», la scelta più delicata, e prendi la migliore delle due varianti che ricevi.
+
+upscale.3
+00:04:14.852 --> 00:04:21.013
+Si prende il suo tempo. Se la canzone è già abbastanza brillante, passa oltre.
+
+NOTE title: L'ultimo tocco
+
+remaster
+00:04:21.763 --> 00:04:32.476
+«Remaster» di solito viene verso la fine. Pulisce un poco la canzone e la porta più o meno al volume a cui suonano i servizi di streaming.
+
+remaster.2
+00:04:32.896 --> 00:04:39.870
+Se la sua sorgente è un gruppo di stem, strada facendo mette in equilibrio la voce e gli strumenti.
+
+remaster.3
+00:04:40.290 --> 00:04:58.727
+Qui c'è una spunta che merita uno sguardo: «432 Hz». È accesa fin dall'inizio, e rende tutta la canzone appena più grave e più lenta. Se qualcuno deve suonarci insieme con uno strumento accordato, toglila.
+
+NOTE title: Strade già pronte
+
+way
+00:04:59.477 --> 00:05:08.312
+Non serve premere i passi uno per uno. Una catena di passi si chiama strada, e qui ne scegli una già pronta.
+
+way.2
+00:05:08.732 --> 00:05:29.005
+«Lucidatura rapida» toglie il tremolio e regola il volume. Quella che si chiama «Canzone: stem e remaster» va a fondo: divide la canzone in otto stem, la sistema e la rimette insieme. Richiede più tempo, e le servono quei modelli aggiuntivi.
+
+way.3
+00:05:29.425 --> 00:05:33.960
+Per la tua primissima canzone, prendi «Lucidatura rapida».
+
+NOTE title: Percorri la strada
+
+run
+00:05:34.710 --> 00:05:43.488
+Poi premi questo pulsante, e i passi vanno da soli uno dopo l'altro. La casella a cui tocca si illumina.
+
+run.2
+00:05:43.908 --> 00:05:50.588
+Non serve aspettarle accanto. Vai in un'altra stanza, scrivi la prossima canzone.
+
+NOTE title: Che cosa ne è venuto fuori
+
+tree
+00:05:51.338 --> 00:06:09.294
+Tutto quello che nasce dalla canzone si raccoglie qui, come i rami di un albero. L'originale sta in cima, e ogni versione ha il suo lettore, e un pulsante che la scarica, con scritto sopra il tipo di file, per esempio FLAC.
+
+tree.2
+00:06:09.714 --> 00:06:21.666
+Premi «Confronta tutte», e suonano in un'unica finestra. Passa dall'una all'altra nel mezzo di una frase, e senti subito che cosa è cambiato.
+
+tree.3
+00:06:22.086 --> 00:06:29.956
+Un avviso. Più forte all'inizio sembra sempre meglio. Chiediti quale vorresti riascoltare domani.
+
+NOTE title: Una strada tua
+
+own
+00:06:30.706 --> 00:06:42.622
+Quando conosci i passi, puoi tracciare una strada tua. Tira un filo dal punto di una casella al punto della successiva, e il suono andrà in quell'ordine.
+
+own.2
+00:06:43.042 --> 00:06:48.224
+Un clic su un filo lo taglia. Control e Z lo riportano.
+
+own.3
+00:06:48.644 --> 00:06:53.904
+Qui non c'è nessuna fretta. Molte canzoni non ne hanno mai bisogno.
+
+NOTE title: E adesso, dove andiamo?
+
+bye
+00:06:54.654 --> 00:07:09.810
+Questo è il Rifinitore. Scegli una canzone, falle una lucidatura rapida, confronta, e tieni la versione che ti piace di più. A volte è l'originale, e anche questa è una buona risposta.
+
+bye.2
+00:07:10.230 --> 00:07:20.326
+C'è una casella che merita una visita tutta sua, la DAW. Lì mixi le parti della canzone con le tue mani. Guardiamo dentro?

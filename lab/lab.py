@@ -62,6 +62,9 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
                                    a year only with v its own key (build.sh writes it), else no-cache with its validator (a 304 when unchanged)
   GET  /sounds/NAME.mp3?v=KEY      HERESY 1586: the piano roll's instruments (lab/sounds/, CC BY 3.0), cached a year: 2139, as the fonts
   POST /jobs/cancel {key}          HERESY 1165: a job waiting for a card off the queue (a running one is refused)
+  POST /jobs/stop {key}            HERESY 3573: any job /activity names stopped, waiting or running (its processes ended; a training as the Trainer stops it)
+  …&by=press | look | self         HERESY 3573: on every GET that starts a long work and is asked again till it is done: press starts it (a hand's), look never does,
+                                   self starts it unless a hand stopped the last one (the Studio's own wish); none: as before, a failure told once, then a new try
   POST /regen {names, same_seeds}  HERESY 1160: made again, new seeds; same_seeds (1165): its own, at a probe's full length
   POST /section {name, a, b, lyrics, versions, section, parts}  HERESY 1414: a section sung anew (GET /section/live, /section/job?id=, /section/mark?name=)
   POST /section/window {name, a, b, lyrics, versions, pre, post, loras}  HERESY 1757: a window sung anew with adapters of its own, ramps round it
@@ -71,6 +74,8 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   GET /activity?since=SEQ          HERESY 1157: the lab's GPU work as it starts and ends, and what runs now
   POST /regen {names}              HERESY 1160: made again with new seeds; the new take takes the old one's places
   GET /remaster?name=TAKE&s=JSON   the Debunker v6 pipeline (remaster_job.py) on the take or its stems
+  POST /stems/bring?id=HEX16&n=N&file=NAME   HERESY 3576: a stem split elsewhere as the body: {file, seconds, rate, guess}; then ?op=make {id, parts:
+                                   [{n, name}], title} (a new take, its sound their sum) or {…, take} (a set beside a take): derived/stems-own; ?op=drop
   POST /import?file=NAME&title=T   a track from elsewhere (WAV, FLAC, OGG, MP3 or a phone's M4A, AAC, 3GP, AMR by its bytes, up to 200 MB: a SUNO track…) as the body:
                                    becomes an ordinary take in the library, 48 kHz 24-bit, marked imported
   POST /lyrics?name=TAKE           the body (text) becomes the take's lyrics, for the lyrics check
@@ -131,9 +136,12 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   GET /timing?name=&fmt=json|lrc|srt[&force=1]   karaoke timing: lyric lines on Whisper's word times
   GET /loop?name=&start=&seconds=                 HERESY 1325: a loop cut from the take's WAV, seamless (audio/wav)
   GET /stereo/guard?ws=&base=&again=1   HERESY 2340: a workspace's takes against the base model on the same cards, by their stereo (202 while it measures)
+  GET /engine/start               HERESY 3562: the engine's start, its steps with their seconds (engine_start.py), asked on this port too by a page on this computer
   GET /train/datasets · /train/scan?name= · /train/prepare?name= · /train/run?name= · /train/log?name=
   GET /train/trends?name=   HERESY 3113: a run's trends read off its logs (train_trends.py): the held-out's way, the slope now, the train loss's noise, the pace
   GET /train/doctor?name= · POST /train/doctor {name, again}   HERESY 2351: the dataset doctor (dataset_doctor.py), a raw folder against the guide
+  POST /train/intake/begin {name, files, bytes} · /file?id=&path= (the bytes) · /folder {path} · /finish {id} · /stop {id} · GET /train/intake?id=
+                                   HERESY 3564: a folder of songs into datasets/raw/ (train_intake.py)
   POST /train/prepare {from, name, style, tracks} · /train/run {dataset, name, steps…} · /train/stop {name} · /train/pack {name, undo} (HERESY 1626)
        /train/publish {name, file}: one epoch's checkpoint into loras/ (HERESY 1067)
        /train/archive {name, archived} · /train/delete {name, loras} (to trash/training/) · /train/restore {id}
@@ -174,7 +182,7 @@ on Forge, next to it (Viktor 30.09.2026: «Считай всё на Големе
   GET /restore, GET /restore/find    HERESY 3485: songs brought back from an old Studio's folder (restore.py): how far it is; the ones found nearby
   POST /restore/look {from}, /restore/start {id, also}, /restore/stop   the folder looked at; the yes to what was found; stop (what came stays whole)
   GET /virtualdj, POST /virtualdj {enabled, host, port, folder, seen_as}   HERESY 3483: Send to VirtualDJ's settings (virtualdj.py), off by default
-  POST /virtualdj/send {a[, b]}    the take a (deck A) and its original (deck B: b, else the take it was made from) copied into the export
+  POST /virtualdj/send {a[, b]}    the take a (deck A) and its original (deck B: b, else the recording an instrumental came from, else the take it was made from) copied into the export
                                    folder, then VirtualDJ asked over OSC to load them; it gives no answer, and playback is never started
   POST /daw/spectral {name, set, lane, version, box: {t0, t1, f0, f1}, op: attenuate | heal, gain_db, scope}   G1-4 (2.2.0, DAW: next features): a box
                                   on a lane's spectrogram attenuated or healed into a new version of the lane (spectral_edit.py)
@@ -220,11 +228,13 @@ import base64, collections, contextlib, hashlib, json, os, random, re, shutil, s
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+BORN = time.time()                 # HERESY 3562: when this program began, for the page's «the lab, N s»
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parent
 OUTPUTS = KIT / "outputs"
 CACHE = HERE / "cache"
 sys.path.insert(0, str(HERE))
+import failwords  # noqa: E402
 import paths  # noqa: E402   HERESY 2330: where the weights live
 WHISPER_DIR = paths.at(paths.WHISPER, KIT) / "whisper-large-v3-ct2-float16"
 # HERESY 2955 (a tester's Windows report of 23.11.2026, the class of what a model not here leaves unsaid): a Whisper job on a machine without Whisper
@@ -289,7 +299,7 @@ def need_stems(mode, eng=None):
 # HERESY 1021: everything inside the Kit (Viktor: «Ничего не привязываем к извне»). The lab's own
 # venv has torch, audio-separator, faster-whisper and numpy; cuDNN 9 and cuBLAS come with torch.
 import winx  # noqa: E402   HERESY 2934: the environment's Python as this system keeps it (read here, before the imports below)
-winx.utf8_console()   # HERESY 2935: its console (RuachStudio.cmd's window) and its output in UTF-8, before it says anything
+winx.utf8_console()   # HERESY 2935: its console (RuachStudio-console.cmd's window) and its output in UTF-8, before it says anything
 winx.runtime_path(HERE.parent)   # HERESY 2989: the Windows package's programs (runtime/ffmpeg, runtime/fluidsynth) first on PATH, for every job too
 LAB_PY = Path(os.environ.get("LAB_PY") or winx.venv_python(HERE.parent))   # HERESY 1080: the Studio's one environment; 2934: Scripts\python.exe on Windows
 WHISPER_PY = Path(os.environ.get("LAB_WHISPER_PY", LAB_PY))
@@ -301,10 +311,12 @@ sys.path.insert(0, str(HERE))
 import gloss_core  # noqa: E402
 import collection  # noqa: E402   HERESY 1041
 import name_rule  # noqa: E402   HERESY 2462: one rule for every name
+import take_audio  # noqa: E402   HERESY 3571: a take's own sound, whatever its format
 from proc_name import proc_name  # noqa: E402   HERESY 2733: GPU0, XPU0, CPU in what the user reads
 import writer  # noqa: E402   HERESY 1047
 import timing  # noqa: E402   HERESY 1056
 import training  # noqa: E402   HERESY 1063
+import train_intake  # noqa: E402   HERESY 3564: a folder of songs brought into the Trainer
 import train_trends  # noqa: E402   HERESY 3113: a run's trends in numbers, for the Trainer's «Trends»
 import default_model  # noqa: E402   HERESY 3140: the 4.6B the Studio's default; the start's notice to the page
 import dataset_doctor  # noqa: E402   HERESY 2351: a raw folder looked at before a LoRA is trained
@@ -376,6 +388,7 @@ import gpu_live  # noqa: E402   HERESY 1264: the cards second by second, for the
 import winx  # noqa: E402   HERESY 2924b: a process group ended on Windows too (taskkill /T there, os.killpg here)
 import sys_live  # noqa: E402   HERESY 2299: the machine's processor, memory and disks second by second, for the page's system bar
 import listen  # noqa: E402   HERESY 2936: where the engine listens, on which system (Engine → Security's words)
+import engine_start  # noqa: E402   HERESY 3562: the engine's start, step by step with seconds
 import song_room  # noqa: E402   HERESY 2942: how much music the window leaves the song at hand (its prompt counted by the backbone's own BPE)
 sys_live.watch(KIT, OUTPUTS)
 import topology  # noqa: E402   HERESY 2085: how the cards sit on the bus (Engine → Hardware → Topology)
@@ -388,6 +401,7 @@ import modartt  # noqa: E402   HERESY 2036: Pianoteq's way for Organteq and Airt
 import nam_amp  # noqa: E402   HERESY 2987: the Refiner's Amp (NAM), its engine and its captures
 import vst_host  # noqa: E402   DAW Ф4 · 06: plugins of others (VST3, LV2), audited and run in a sandbox, a step of 2.2.0
 import weights  # noqa: E402   HERESY 1289: the Engine's Models card over heresy/fetch-heresy.sh
+import tour_voice  # noqa: E402   HERESY 3589: the Guided Tour's voices fetched on the user's word
 import weights_sums  # noqa: E402   HERESY 3096: the installed weights against the registry of our SHA-256 sums
 import lineage  # noqa: E402   HERESY 1988: a take's family tree
 import virtualdj  # noqa: E402   HERESY 3483: a take and its original onto VirtualDJ's decks
@@ -436,6 +450,7 @@ jobs_lock = threading.Lock()
 # says so for a while (its Refiner's list asks every few seconds), {made on: [{"id", "take", "title", "at"}]}
 LANDED = {}
 OFF_QUEUE = "taken off the queue"
+STOPPED = jobtable.STOPPED                           # HERESY 3573: a running job's end by its Stop (job_stop); never a failure
 
 
 class Cancelled(Exception):
@@ -526,6 +541,8 @@ def _take(job):
                 short_cv.notify_all()
         return
     while True:
+        if job is not None and job.get("cancel"):           # HERESY 3573: taken off the queue: it leaves the line now, not when its turn comes
+            raise Cancelled(OFF_QUEUE)
         with short_cv:
             short_cv.wait_for(lambda: SHORT["n"] == 0 and SHORT["back"] == 0 and not heavy.locked(), timeout=0.5)
             if SHORT["n"] == 0 and SHORT["back"] == 0 and heavy.acquire(blocking=False):
@@ -631,10 +648,177 @@ def job_cancel(key):
             raise FileNotFoundError("no such job in the queue")
         if job.get("status") != "queued":
             raise ValueError("it is already running: only a waiting job comes off the queue")
-        job.update(status="failed", error=OFF_QUEUE, cancel=True)
-    kind, _, name = key.partition(":")
-    act_say(f"{ACT_SAY.get(kind, kind)} · {name.split(':')[0] or kind} · {OFF_QUEUE}")
+        jobtable.stop(job)
+        job.update(status="failed", error=OFF_QUEUE, ended=time.time())
+    _end_processes(job)                                # HERESY 3573: one that readies its sound (ffmpeg) before its turn has a process already
+    _kind, what, name = job_says(key, job)
+    act_say(" \u00b7 ".join(x for x in (what, name, OFF_QUEUE) if x))
     return {"cancelled": key}
+
+
+# HERESY 3573 (the audit of 28.12.2026, A-04 and A-43): every job of the lab can be stopped from where it is shown and from the queue. A job's thread knows
+# the job it works for and those that asked for it (_TL.jobs), and every process it starts is kept under them (_OwnedPopen); Stop marks the job, ends its
+# processes with what they started, and nothing more is started for it: a stopped one that waited for its turn leaves the line at once.
+JOB_PROCS = {}                                       # id(job) -> its live processes (OWN_LOCK)
+JOB_PARTS = {}                                       # id(job) -> what it writes until it is whole: a folder or files, gone with a job that ends without its result
+job_gone = jobtable.gone                             # a job stopped or taken off the queue: nothing more is started for it
+
+
+def _sweep(job):
+    """What the job left half made, gone. One taken off the queue before it began made nothing: what stands under a name that is not its own alone (stems-four,
+    a take's spectrum) is another's then; a name with its own stamp in it is always its own."""
+    with OWN_LOCK:
+        parts = JOB_PARTS.pop(id(job), ())
+        began = bool(JOB_PROCS.get(id(job))) or job.get("status") == "running" or bool(re.search(r"\d{8}-\d{6}", str(job.get("id") or "")))
+    for p in parts if began else ():
+        if Path(p).is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            Path(p).unlink(missing_ok=True)
+
+
+def job_failed(job, e, **more):
+    """A job's end by an exception, as its pollers read it: its own words; stopped by hand, that and no «failed: …» of the tool that was ended."""
+    _sweep(job)                                        # before its end is told: the press after it may write there at once
+    if job_gone(job):
+        job.update(status="cancelled" if job.get("kind") == "video" else "failed", stage="", ended=time.time(),
+                   error="stopped" if job.get("kind") == "video" else job.get("error") if job.get("error") == OFF_QUEUE else STOPPED)   # 3513: a film's page knows «cancelled»
+        return
+    job.update(status="failed", error=str(e) or e.__class__.__name__, ended=time.time(), **more)
+
+
+def _end_processes(job):
+    """The job's live processes ended, each with what it started; one that lingers five seconds is killed. How many there were."""
+    with OWN_LOCK:
+        ps = [p for p in JOB_PROCS.get(id(job), []) if p.poll() is None]
+    for p in ps:
+        try:
+            tree = winx.end_tree(p.pid)
+        except (OSError, RuntimeError, subprocess.SubprocessError):   # RuntimeError: asked from the stopped job's own thread, which starts no process (Windows' taskkill)
+            tree = []
+            try:
+                p.terminate()
+            except OSError:
+                pass
+
+        def late(p=p, tree=tree):
+            if p.poll() is None:
+                p.kill()
+            winx.kill_left(tree)
+        t = threading.Timer(5, late)
+        t.daemon = True
+        t.start()
+    return len(ps)
+
+
+ENDED_ALREADY = "it has ended already: nothing was left to stop"
+
+
+def job_stop(key):
+    """POST /jobs/stop {key}: any job of the lab, waiting or running, as /activity names it: off the queue, or ended where it works. {stopped, was}.
+    One whose result is on its way into its place (jobtable.lands) has ended: said so, never «Stopped» over a thing that is made."""
+    key = str(key or "")
+    kind, _, rest = key.partition(":")
+    if kind == "train":
+        return dict(training.stop(KIT, rest) or {}, stopped=key, was="running")
+    if kind == "listen":
+        return dict(training.listen_stop(rest), stopped=key, was="running")
+    with jobs_lock:
+        job = jobs.get(key)
+        was = (job or {}).get("status")
+    if was not in ("queued", "running") or job.get("landed"):
+        raise FileNotFoundError(ENDED_ALREADY)
+    if kind == "artist":                              # its own Stop: the pictures it finished stay (1270)
+        artist.stop(rest)
+        return {"stopped": key, "was": was}
+    if kind == "reader" and reader and was == "running":
+        if not reader.stop({"id": rest})["live"]:
+            raise FileNotFoundError(ENDED_ALREADY)
+        return {"stopped": key, "was": was}
+    if kind == "voice":
+        voiceguard.stop(rest)
+        return {"stopped": key, "was": was}
+    if kind == "daw":
+        daw_stop(*rest.split(":", 1))
+        return {"stopped": key, "was": was}
+    if was == "queued":
+        try:
+            job_cancel(key)
+            return {"stopped": key, "was": was}
+        except (ValueError, FileNotFoundError):       # it began, or ended, meanwhile
+            with jobs_lock:
+                was = job.get("status")
+            if was != "running":
+                raise FileNotFoundError(ENDED_ALREADY)
+    if not jobtable.stop(job, "cancel", "stopping", "said"):   # said: here, so the look of the activity does not say it twice
+        raise FileNotFoundError(ENDED_ALREADY)
+    with jobs_lock:
+        passes = [v for k, v in jobs.items() if kind == "midiexport" and k.startswith((f"midi:{rest}:", f"stems:{rest}:")) and v.get("status") in ("queued", "running")]
+    for v in passes:                                  # the passes a MIDI export asked for (2913) go with it, their programs too
+        if jobtable.stop(v, "cancel", "stopping"):
+            _end_processes(v)
+    own = job.get("engine_job") if kind == "backing" and ":read:" in key else None   # a score it asked of the engine for itself; a song sung for it has a Stop of its own
+    if own:
+        try:
+            _engine_ask(f"/job?id={urllib.parse.quote(str(own))}&cancel=1", b"")
+        except (OSError, ValueError):
+            pass
+    _end_processes(job)
+    _kind, what, name = job_says(key, job)
+    act_say(" \u00b7 ".join(x for x in (what, name, STOPPED) if x))
+    return {"stopped": key, "was": was}
+
+
+STOPPED_KEPT_S = 15                                  # a stopped job is told to whoever asks for this long, then forgotten: the next press starts anew
+
+
+def forget_stopped():
+    """The jobs stopped by hand that no poller read leave the table (a failed one stays until it is read: it has something to say)."""
+    now = time.time()
+    with jobs_lock:
+        for k in [k for k, v in jobs.items() if v.get("status") in ("failed", "cancelled") and job_gone(v) and (v.get("quiet") or now - (v.get("ended") or now) > STOPPED_KEPT_S)]:
+            jobs.pop(k, None)
+
+
+# HERESY 3573 (its reader's review, 29.12.2026: a second page's look, or the first one's after the job was forgotten, began a stopped split anew): a page
+# asks after a long work with the very address that starts it. The address says now by whom it is asked, &by=:
+#   press   a hand: how the one before ended is no answer; it starts, or it is the job already going
+#   look    whoever waits for it: never starts anything. The job, what it made, or how it ended (for a day, jobtable.ended); nothing known, that
+#   self    the Studio's own wish (the sections of a take that plays, the guards): starts, unless a hand stopped the last one
+#   (none)  an asker from before, or the API: a failed job is told once, the next ask starts anew, as it was
+GONE_JOB = "it runs no longer, and how it ended is not known: the lab was started again since, or a day went by"
+
+
+@contextlib.contextmanager
+def asked_by(who):
+    """This thread's asks are WHO's until the block ends."""
+    was = getattr(_TL, "by", "")
+    _TL.by = who if who in ("press", "look", "self") else ""
+    try:
+        yield
+    finally:
+        _TL.by = was
+
+
+def standing(key, force=False, stale=lambda job: False):
+    """(under jobs_lock) the job that answers this ask, or None: go on to what is made, then to a new job. stale(job): its failure is true no longer (3556)."""
+    by = getattr(_TL, "by", "")
+    job = jobs.get(key)
+    if job and job.get("status") in ("queued", "running"):
+        return dict(job)
+    if job:
+        jobs.pop(key)                                   # the table remembers how it ended, for the next who looks
+    if by == "look":
+        return jobs.ended(key)
+    if by == "self":
+        was = jobs.ended(key)
+        return was if was and job_gone(was) else None if not job or force or stale(job) else dict(job)
+    return None if not job or force or by == "press" or stale(job) else dict(job)
+
+
+def only_looked():
+    """(under jobs_lock, right before a new job is made) what a look hears where nothing runs, nothing is made and nothing is known; None: make it."""
+    return {"status": "failed", "error": GONE_JOB, "gone": True} if getattr(_TL, "by", "") == "look" else None
 
 
 ENGINE_URL = "http://127.0.0.1:" + os.environ.get("YUE2CPP_PORT", "7777")
@@ -739,6 +923,19 @@ def torch_sees_cards():
             return True
         _TORCH_CARDS.append(said == ["True"])
     return _TORCH_CARDS[0]
+
+
+def card_unused(state=None):
+    """HERESY 3599 (31.12.2026, a folder installed before its NVIDIA driver: stems and Whisper on the processor for good, beside an idle RTX 3090, and
+    nothing said so): whether a card answers that the card's packages would run on (PyTorch's CUDA 12.8 begins at compute 7.5, install.ps1's rule) while
+    the packages here are the processor's. On Windows alone: there RuachStudio.exe offers them at its start."""
+    if os.name != "nt" or torch_sees_cards():
+        return False
+    try:
+        cards = (gpus_state() if state is None else state).get("cards")
+        return any(float(str(c.get("compute") or 0)) >= 7.5 for c in cards)
+    except (AttributeError, TypeError, ValueError, OSError, RuntimeError):
+        return False
 
 
 def card_or_processor(need, why=""):
@@ -928,6 +1125,10 @@ def card_turn(job, need, kind, name, what, cpu=False, mode=""):
                     raise e.offer(kind, name, cpu, mode)
             job.pop("waiting", None)
             job["gpu"] = gpu
+            job.pop("packages", None)
+            job["where"] = "processor" if gpu is None else ""   # HERESY 3599: said while it runs, not after it
+            if gpu is None and card_unused():
+                job["packages"] = True
             yield gpu
             return
 
@@ -962,6 +1163,7 @@ def video_wait(name, what, need, cards_now, start):
                     raise Cancelled(OFF_QUEUE)
                 cards = cards_now()
                 if cards:
+                    jobtable.lands()
                     start(cards)
                     break
                 held = cards_busy.holders()
@@ -973,14 +1175,12 @@ def video_wait(name, what, need, cards_now, start):
                     act_say(f"{ACT_SAY['video']} · {name} · {what} · {job['waiting']}")
                     said = True
                 time.sleep(CARD_LOOK_S)
-        except Cancelled:
-            job.update(status="failed", error=OFF_QUEUE)
         except Exception as e:  # noqa: BLE001 - said in the activity (FAILED) and the job's record
-            job.update(status="failed", error=winx.said(e))
+            job.update(status="failed", error=OFF_QUEUE if job_gone(job) else winx.said(e), ended=time.time())
         with jobs_lock:
             if jobs.get(key) is job:
                 jobs.pop(key)
-    _spawn(work)
+    _spawn(work, job)
     return dict(job, name=name)
 
 
@@ -1218,7 +1418,7 @@ def machine_state():
             return {"cards": [], "error": str(e)}
         vk = next((c["index"] for c in others if c["engine"]), others[0]["index"])
         return {"cards": [{"index": c["index"], "name": c["name"], "total_mb": c["total_mb"], "compute": None, "limit_mb": None, "bf16_cores": None,
-                           "kind": c["source"]} for c in others], "studio": vk, "room_mb": 0, "cuda_error": str(e),
+                           "kind": c["source"]} for c in others], "studio": vk, "room_mb": 0, "cuda_error": str(e), "amd_new": gpu_roles.amd_new_now(),
                 "painter": {"suggest": "", "ready": {q: artist.qwen_ready(q) for q in ("qwen2512-q6", "qwen2512-q4")}, "fits": [], "need_mb": ART_NEED,
                             "why": "the painters run on an NVIDIA card (CUDA)"}}
     roles = gpu_roles.load(KIT, [{"index": c["index"], "total_mb": c["total_mb"]} for c in cards])
@@ -1238,7 +1438,7 @@ def machine_state():
     if "qwen2512-q4" not in fits and ART_STREAM_NEED["qwen2512-q4"] <= room:   # HERESY 1428: a smaller card streams Q4 from RAM
         fits.append("qwen2512-q4")
     best = next((q for q in ("qwen2512-q6", "qwen2512-q4") if q in fits), best)
-    return {"cards": cards, "studio": now if now is not None else roles.get("studio", 0), "room_mb": room,
+    return {"cards": cards, "studio": now if now is not None else roles.get("studio", 0), "room_mb": room, "amd_new": gpu_roles.amd_new_now(),   # HERESY 3563: the times said for a card are the ones of the paths in force
             "painter": {"suggest": best, "ready": ready, "fits": fits, "need_mb": ART_NEED}}
 
 
@@ -1250,7 +1450,7 @@ def studio_restart():
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/hardware", timeout=5) as _resp:   # HERESY 3469: the answer's socket closed on every path
             hw = json.load(_resp)
     except (OSError, ValueError) as e:
-        raise RuntimeError(f"the Studio does not answer: {e}")
+        raise RuntimeError(f"the Studio does not answer: {winx.said(e)}")
     if hw.get("busy"):
         raise ValueError("the Studio is rendering now: restart it when the run is done")
     # HERESY 1259: only a studio that runs as its systemd unit is restarted from here. From its icon (RuachStudio.exe, RuachStudio.command,
@@ -1292,34 +1492,92 @@ def source_of(name, source):
     """The take's audio, or a derived file inside its folder (never outside it)."""
     d = take_dir(name)
     if not source:
-        return next((d / f for f in ("audio.wav", "audio.flac", "audio.mp3") if (d / f).is_file()), None), ""
+        return take_audio.of(d), ""
     p = (d / source).resolve()
     if d.resolve() not in p.parents or not p.is_file():
         raise ValueError("bad source")
     return p, "." + source.replace("/", "_")
 
 
+ONE_STEM = {"vocals", "instrumental", "drums", "bass", "other", "guitar", "piano", "winds", "lead_vocal", "backing_vocals", "kick", "snare", "toms", "hihat", "ride", "crash"}
+
+
+def of_a_stem(d, source):
+    """HERESY 3584: whether a derived file (derived/ID/FILE of the take in d) is one stem or was made of one, by its manifests' own words."""
+    for _ in range(12):
+        m = re.fullmatch(r"derived/([^/]+)/([^/]+)\.\w+", str(source or ""))
+        if not m:                                        # the take itself, or a whole set mixed
+            return False
+        if m.group(1).startswith(("stems", "bounce")) or m.group(2) in ONE_STEM:
+            return True
+        try:
+            source = json.loads((d / "derived" / m.group(1) / "manifest.json").read_text(encoding="utf-8")).get("source")
+        except (OSError, ValueError, AttributeError):
+            return False
+    return False
+
+
+def own_remaster(name):
+    """HERESY 3584: the newest Remaster of the whole take whose file is still here (a WAV before a FLAC), else None. One made of a single stem is that
+    stem's, never the song's."""
+    d, best = OUTPUTS / name, None
+    for m in (d / "derived").glob("remaster-*/manifest.json"):
+        try:
+            j = json.loads(m.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(j, dict) or j.get("kind") != "remaster" or of_a_stem(d, j.get("source")):
+            continue
+        files = [m.parent / Path(str(f.get("file") or "")).name for f in j.get("files") or [] if isinstance(f, dict) and f.get("format") in ("wav", "flac")]
+        file = next((f for f in sorted(files, key=lambda f: f.suffix.lower() != ".wav") if f.is_file()), None)
+        if file and (best is None or m.parent.name > best[0]):
+            best = (m.parent.name, file)
+    return best and best[1]
+
+
+def recording_of(name, up):
+    """HERESY 3584: the recording a take of the Instrumental card was made from: the oldest of its line (up, oldest first), when that is a track brought in from
+    outside and no version of a take that is gone. None: not an instrumental, or its line begins with a song sung here."""
+    idx = lineage._index(KIT)
+    if not up or not idx["info"].get(name, {}).get("instrumental") or idx["parent"].get(up[0]):
+        return None
+    kept = {}
+    for f in ("meta.json", "request.json"):
+        try:
+            kept[f] = json.loads((OUTPUTS / up[0] / f).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            kept[f] = {}
+    return up[0] if collection.take_kind(up[0], kept["meta.json"], kept["request.json"]) == "imported" else None
+
+
 def virtualdj_send(data, scope=""):
-    """HERESY 3483: take a for deck A; for deck B the take b, else the one a was made from by its family tree (with its audio here), else none."""
+    """HERESY 3483: take a for deck A; for deck B the take b, else the one a was made from by its family tree (with its audio here), else none.
+    HERESY 3584 (fixou5576): an instrumental made from a recording has that recording on deck B, not the song sung between them; a take that is sent goes as its own
+    newest Remaster when it has one, and the answer says both («a_remaster», «b_remaster», «b_recording»)."""
     if not isinstance(data, dict):
         raise ValueError("send {a[, b]}: the takes' names")
 
-    def side(name):
+    def side(name, sent=True):
         audio = source_of(name, "")[0]
-        if not audio:
+        better = own_remaster(name) if sent else None
+        if not audio and not better:
             raise FileNotFoundError(f"This take has no audio file: {name}")
         info = lineage._index(KIT)["info"].get(name) or {}
-        return {"take": name, "title": info.get("title") or name, "audio": audio}
-    a, b = side(str(data.get("a") or "")), None
+        return {"take": name, "title": info.get("title") or name, "audio": better or audio, "remaster": bool(better)}
+    a, b, rec = side(str(data.get("a") or "")), None, None
     if data.get("b"):
         b = side(str(data["b"]))
     else:
         up = lineage.tree(KIT, a["take"], collection.load(config_dir()).get("regen_of") or {})["ancestors"]
-        try:
-            b = side(up[-1]) if up else None
-        except FileNotFoundError:
-            pass                                         # it kept no audio: deck A alone
-    return virtualdj.deliver(config_dir(), scope, a, b, (KIT, OUTPUTS))
+        rec = recording_of(a["take"], up)
+        for n in ([rec] if rec else []) + up[-1:]:
+            try:
+                b = side(n, sent=False)                  # the original as it is
+                break
+            except FileNotFoundError:
+                pass                                     # it kept no audio: the next, or deck A alone
+    d = virtualdj.deliver(config_dir(), scope, a, b, (KIT, OUTPUTS))
+    return dict(d, a_remaster=a["remaster"], b_remaster=bool(b and b["remaster"]), b_recording=bool(b and rec == b["take"]))
 
 
 class NotYet(FileNotFoundError):
@@ -1365,17 +1623,20 @@ def gloss(name, force=False, cached_only=False, source="", job=None):
     with whisper_turn(job) as wt:                        # HERESY 1165: off the queue while it waits; 1376: Whisper's own turn
         env, gpu, why = whisper_env(wt.gpu)              # HERESY 1141: a card, or the CPU when none can take it
         raw = CACHE / f"{name}{tag}.whisper.json"
+        part = Path(str(raw) + ".part")                  # HERESY 3573: the words heard before stand till these are whole
         t0 = time.time()
-        p = subprocess.run([str(WHISPER_PY), str(HERE / "whisper_job.py"), str(audio), str(raw), lang, str(WHISPER_DIR)],
+        p = subprocess.run([str(WHISPER_PY), str(HERE / "whisper_job.py"), str(audio), str(part), lang, str(WHISPER_DIR)],
                            env=env, capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
         if p.returncode != 0:
-            raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1])
-    w = json.loads(Path(raw).read_text(encoding="utf-8"))
+            raise RuntimeError("Whisper failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
+    w = json.loads(part.read_text(encoding="utf-8"))
     gpu, why = heard_on(w, name, gpu, why)               # HERESY 3532
     result = gloss_core.measure(w, req.get("lyrics", ""))
     result.update(name=name, source=source, language=lang, gpu=gpu, took=round(time.time() - t0, 1), device_note=why,
                   load_s=w.get("load_s"), listen_s=w.get("listen_s"), model="whisper-large-v3 (float16)",
                   at=time.strftime("%Y-%m-%d %H:%M"))
+    jobtable.lands()
+    os.replace(part, raw)
     _cache_put(cached, result)
     return result
 
@@ -1387,16 +1648,14 @@ def gloss_async(name, force=False, source=""):
     cached = CACHE / f"{name}{tag}.gloss.json"
     key = name + tag
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
+        job = standing(key, force, told_no_more)    # reported once, then a new try; HERESY 3556
+        if job:
             return dict(job, name=name)
-        if job and job["status"] == "failed" and not force:
-            jobs.pop(key)                           # report once, then allow a new try
-            if not told_no_more(job):               # HERESY 3556
-                return dict(job, name=name)
         if cached.is_file() and not force and (got := _cache_get(cached)) is not None:
             return got
-        job = {"status": "queued", "started": time.time()}
+        if lost := only_looked():
+            return dict(lost, name=name)
+        job = {"status": "queued", "started": time.time(), "kind": "gloss", "says": name}
         jobs[key] = job
 
     def work():
@@ -1406,8 +1665,8 @@ def gloss_async(name, force=False, source=""):
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:                      # kept for the next poll to report
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job, CACHE / f"{name}{tag}.whisper.json.part")   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -1427,13 +1686,9 @@ def timing_async(name, force=False, cached_only=False, auto=False):
     key = "timing:" + name
     newest = max(audio.stat().st_mtime, (d / "request.json").stat().st_mtime)
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
+        job = standing(key, force, told_no_more)         # HERESY 3556
+        if job:
             return dict(job, name=name)
-        if job and job["status"] == "failed" and not force:
-            jobs.pop(key)
-            if not told_no_more(job):                    # HERESY 3556
-                return dict(job, name=name)
         if out.is_file() and not force and out.stat().st_mtime >= newest and (res := _cache_get(out)) is not None:
             # HERESY 1646: a timing made before each word kept its time is aligned again from Whisper's words already heard (no new pass)
             # HERESY 3487: so is one of a song in Chinese or Japanese made before its signs were compared one by one (all its lines were guessed)
@@ -1452,6 +1707,8 @@ def timing_async(name, force=False, cached_only=False, auto=False):
             return res
         if cached_only:
             raise NotYet("not timed yet")
+        if lost := only_looked():
+            return dict(lost, name=name)
         job = {"status": "queued", "started": time.time(), "kind": "timing"}
         jobs[key] = job
 
@@ -1472,8 +1729,9 @@ def timing_async(name, force=False, cached_only=False, auto=False):
                     p = subprocess.run([str(WHISPER_PY), str(HERE / "whisper_job.py"), str(audio), str(part), lang or "",
                                         str(WHISPER_DIR), "words"], env=env, capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
                     if p.returncode != 0:
-                        raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                        raise RuntimeError("Whisper failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
                     job["gpu"] = heard_on(part, name, gpu, why)[0]   # HERESY 3532
+                    jobtable.still()
                     os.replace(part, words)
             job["status"] = "running"
             rows = timing.align(json.loads(Path(words).read_text(encoding="utf-8")), lyrics)
@@ -1495,22 +1753,26 @@ def timing_async(name, force=False, cached_only=False, auto=False):
                             p = subprocess.run([str(WHISPER_PY), str(HERE / "whisper_job.py"), str(src), str(part), lang or "",
                                                 str(WHISPER_DIR), "words"], env=env, capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
                             if p.returncode != 0:
-                                raise RuntimeError((p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                                raise RuntimeError(failwords.cause(p.stderr, "no output", code=p.returncode))
                             heard_on(part, name, gpu, why)   # HERESY 3532
+                            jobtable.still()
                             os.replace(part, words2)
                     rows = timing.merge(rows, timing.align(json.loads(Path(words2).read_text(encoding="utf-8")), lyrics))
                     hinted = sum(1 for r in rows if r.get("hinted"))
                     by = "the vocal stem, the lyrics as hints" if stem else "the lyrics as hints"
                 except Exception as e:                   # the second pass is a help, never a failure of the timing
+                    if job_gone(job):                     # HERESY 3573: stopped by hand: the timing too
+                        raise
                     act_say(f"lyrics timing · {name} · the second pass failed: {e}")
             res = {"name": name, "language": lang or "auto", "rows": rows, "hinted": hinted, "second_pass": by,
                    "heard": round(sum(not r["guessed"] for r in rows) / len(rows), 3), "signs": True, "at": time.strftime("%Y-%m-%d %H:%M")}
+            jobtable.lands()
             _cache_put(out, res)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job, str(words) + ".part", str(CACHE / f"{name}.words-hint.json") + ".part")   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -1542,7 +1804,7 @@ def timing_recording(data):
         if job and job["status"] in ("queued", "running"):
             return dict({k: v for k, v in job.items() if k != "lyrics"}, id=sid)
         job = {"status": "queued", "started": time.time(), "kind": "timing", "lyrics": lyrics}
-        REC_JOBS[sid] = job
+        REC_JOBS[sid] = jobs["timing:rec-" + sid] = job    # HERESY 3573: in the lab's table too: shown and stopped as a take's
 
     def work():
         try:
@@ -1558,17 +1820,21 @@ def timing_recording(data):
                         r = subprocess.run([str(WHISPER_PY), str(HERE / "whisper_job.py"), str(src), str(part), lang or "", str(WHISPER_DIR), "words"],
                                            env=env, capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
                         if r.returncode != 0:
-                            raise RuntimeError("Whisper failed: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                            raise RuntimeError("Whisper failed: " + failwords.cause(r.stderr, "no output", code=r.returncode))
                         job["gpu"] = heard_on(part, "a recording", gpu, why)[0]   # HERESY 3532
+                        jobtable.still()
                         os.replace(part, words)
             rows = timing.align(json.loads(Path(words).read_text(encoding="utf-8")), lyrics)
+            jobtable.lands()
             job.update(status="done", rows=rows, language=lang or "auto", heard=round(sum(not x["guessed"] for x in rows) / len(rows), 3))
         except Exception as e:
-            job.update(status="failed", error=str(e))
+            job_failed(job, e)
         finally:
             job.pop("lyrics", None)
+            with jobs_lock:
+                jobs.pop("timing:rec-" + sid, None)
             threading.Timer(600, lambda: REC_JOBS.pop(sid, None) if REC_JOBS.get(sid) is job else None).start()
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+    _spawn(work, job, str(words) + ".part")   # HERESY 1962: owned as its starter
     return {"status": job["status"], "id": sid}
 
 
@@ -1582,7 +1848,29 @@ def timing_recording_job(sid):
 # HERESY 1020: the spectrum, computed here instead of in the browser. CPU only, so it does not
 # wait for the GPU lock; one at a time of its own. Needs numpy: the Whisper venv's python.
 NUMPY_PY = Path(os.environ.get("LAB_NUMPY_PY", LAB_PY))
-cpu = threading.Lock()
+class CpuTurn:
+    """The processor's one turn. HERESY 3573: a job taken off the queue while it waits for it leaves the line at once (Cancelled), as from the heavy turn."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.acquire, self.release, self.locked = self.lock.acquire, self.lock.release, self.lock.locked
+
+    def __enter__(self):
+        mine = getattr(_TL, "jobs", ())
+        while not self.lock.acquire(timeout=0.5):
+            if any(job_gone(j) for j in mine):
+                raise Cancelled(OFF_QUEUE)
+        if any(job_gone(j) for j in mine):
+            self.lock.release()
+            raise Cancelled(OFF_QUEUE)
+        return self
+
+    def __exit__(self, *exc):
+        self.lock.release()
+        return False
+
+
+cpu = CpuTurn()
 
 
 SPEC_MODES = ("mono", "lr", "ms", "pan")         # HERESY 1740: mono as before; left/right, mid/side, the pan map
@@ -1633,7 +1921,8 @@ def spectrum_file(name, source="", mode="mono", shape=""):
         p = subprocess.run([str(NUMPY_PY), str(HERE / "spectrum_job.py"), str(audio), str(tmp), mode] + ([shape] if shape else []),
                            capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
         if p.returncode != 0:
-            raise RuntimeError("spectrum failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1])
+            raise RuntimeError("spectrum failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
+        jobtable.lands()
         tmp.replace(out)
     if shape:                                           # HERESY 3289: of a take's curves, the last three kept
         import glob
@@ -1670,15 +1959,14 @@ def spectrum_async(name, source="", mode="mono", shape=""):
     out = spec_out(name, tag, mode, shape)              # HERESY 1740; 3289
     key = "spectrum:" + name + tag + ("" if mode == "mono" else ":" + mode) + (":" + shape if shape else "")
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
-            return dict(job, name=name)
-        if job and job["status"] == "failed":
-            jobs.pop(key)
+        job = standing(key)                              # HERESY 3573: by a press, a look or the Studio itself
+        if job:
             return dict(job, name=name)
         if out.is_file() and audio and audio.is_file() and out.stat().st_mtime >= audio.stat().st_mtime:
             return out
-        job = {"status": "running", "started": time.time()}
+        if lost := only_looked():
+            return dict(lost, name=name)
+        job = {"status": "running", "started": time.time(), "kind": "spectrum"}
         jobs[key] = job
 
     def work():
@@ -1687,8 +1975,8 @@ def spectrum_async(name, source="", mode="mono", shape=""):
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job, out.with_name(out.name + ".part"))   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -1707,10 +1995,13 @@ def derived_list(name):
             pass
     with jobs_lock:
         running = [dict(v, key=k) for k, v in jobs.items()
-                   if any(k.startswith(kind + ":" + name) for kind in ("stems", "remaster", "upscale", "debuzz", "plugin", "daw", "gate", "midi",
-                                                                       "orchestra", "midilanes"))]   # 1460, 1470, 1547, 1834, 1884; 3118
+                   if k.split(":")[1:2] == [name] and k.split(":")[0] in ("stems", "remaster", "upscale", "debuzz", "plugin", "daw", "gate", "midi",   # HERESY 3573: this take's alone, never
+                                                                          "orchestra", "midilanes")]   # 1460, 1470, 1547, 1834, 1884; 3118    those of one whose name goes on from it
         landed = [x for x in LANDED.get(name, []) if time.time() - x["at"] < 900]   # HERESY 2298
-    return {"name": name, "derived": out, "running": running, "marks": derived_marks.read(take_dir(name)),   # HERESY 1504
+        # HERESY 3573: what a hand stopped this day, still in the table or let go of: a page that looks late says «Stopped», not that its work is lost
+        stopped = [v["id"] for k, v in [x for x in jobs.items() if x[0].split(":")[1:2] == [name]] + jobs.stopped(name)
+                   if v.get("id") and job_gone(v) and v.get("status") in ("failed", "cancelled")]
+    return {"name": name, "derived": out, "running": running, "stopped": stopped, "marks": derived_marks.read(take_dir(name)),   # HERESY 1504
             "eqb": autoeq.versions(take_dir(name)), "landed": landed,   # HERESY 3476
             "realm": collection.take_realms(OUTPUTS, [name])[name],   # HERESY 2312: the Refiner shows a realm's own steps by it
             "trash": derived_trash.listing(take_dir(name))}   # HERESY 1527
@@ -1726,7 +2017,6 @@ DAW_SEEN, DAW_PEAKS = {}, {}
 DAW_IR = {}   # HERESY 1531: the room's impulses, by preset and rate
 DAW_LOUD = {}   # HERESY 1755: the sources' loudness blocks, by file and its time
 GRID_LOCK = threading.Lock()   # HERESY 2313: a take's bar grid heard one at a time
-DAW_PROCS = {}   # HERESY 1539: a running mix's process, by its job's key, so Stop can end it
 FILE_PEAKS = collections.OrderedDict()               # HERESY 1487: (name, path, n) -> (stamp, peaks, seconds, channels: 2997)
 PEAKS_LOCK = threading.Lock()                        # HERESY 2997: one writer of a take's peaks.json at a time
 TAKE_WAVE = collections.OrderedDict()                # HERESY 2022: (name, n) -> (stamp, wave)
@@ -1861,13 +2151,31 @@ def _new_did(name, kind):
     """HERESY 3456 (the audit of 16.12.2026): a derived version's id, KIND-STAMP, and KIND-STAMP-2, -3… when one of that second is taken (in the take's
     derived/, as a .part, or claimed by a job not started yet): two remasters or bounces of one take in one second shared one job, one .part and
     one target, and the second failed on its rename and left its .part for good."""
-    der, stamp = OUTPUTS / name / "derived", time.strftime("%Y%m%d-%H%M%S")
     with jobs_lock:
-        did, k = kind + stamp, 2
-        while (name, did) in DIDS_TAKEN or (der / did).exists() or (der / (did + ".part")).exists():
-            did, k = f"{kind}{stamp}-{k}", k + 1
-        DIDS_TAKEN.add((name, did))
+        return _free_did(name, kind)
+
+
+def _free_did(name, kind):
+    """_new_did for one who holds jobs_lock."""
+    der, stamp = OUTPUTS / name / "derived", time.strftime("%Y%m%d-%H%M%S")
+    did, k = kind + stamp, 2
+    while (name, did) in DIDS_TAKEN or (der / did).exists() or (der / (did + ".part")).exists():
+        did, k = f"{kind}{stamp}-{k}", k + 1
+    DIDS_TAKEN.add((name, did))
     return did
+
+
+def one_job(name, kind, key, job, *ask):
+    """HERESY 3573 (A-44: a double press made two remasters; the page guards its request, not the work): one press, one job. The same thing asked of the same
+    take while it waits or runs is the job already there: that one is returned and the new one never made; None when the new one took its place in the table."""
+    word = hashlib.sha1(json.dumps([kind, ask], sort_keys=True, default=str).encode()).hexdigest()
+    with jobs_lock:
+        for k, v in jobs.items():
+            if v.get("ask") == word and v.get("status") in ("queued", "running") and not job_gone(v) and k.split(":")[1:2] == [name]:
+                return dict(v, name=name, again=True)
+        job["ask"] = word
+        jobs[key] = job
+    return None
 
 
 def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=""):
@@ -1883,6 +2191,8 @@ def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=
             daw_mix.parse(mix, [s["name"] for s in info["strips"]] + [daw_kit.REST], int(info["rate"]))
         except Exception as e:                       # a typo or a value out of range: said now, not in a failed job
             raise ValueError(str(e))
+    if not info["strips"] and not info.get("rest"):   # HERESY 3573 (A-99): a new project's mix was a silent take
+        raise ValueError("nothing to mix yet: lay a file, a layer or a note lane first")
     versions = {k: str(v) for k, v in (versions or {}).items() if isinstance(k, str)}
     for s in info["strips"]:
         if s["name"] in versions and versions[s["name"]] not in [v["path"] for v in s["versions"]]:
@@ -1893,8 +2203,9 @@ def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=
     as_take = bool(as_take) and not daw_project.of(d)   # HERESY 3161: heard, so the page knows this lab makes it (a project's always is)
     if as_take:
         job["as_take"] = True
-    with jobs_lock:
-        jobs[key] = job
+    held = one_job(name, "daw", key, job, info["set"], mix, versions, bool(printed), as_take)
+    if held:
+        return held
 
     tmp = d / "derived" / (did + ".part")
 
@@ -1908,23 +2219,19 @@ def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=
                 spec = tmp / ".spec.json"
                 Path(spec).write_text(json.dumps({"set": info["set"], "mix": mix, "versions": versions, "print": bool(printed)}, ensure_ascii=False), encoding="utf-8")
                 p = subprocess.Popen([str(LAB_PY), str(HERE / "daw_job.py"), str(d), str(spec), str(tmp)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
-                DAW_PROCS[key] = p
-                if job.get("stop"):
-                    p.terminate()
                 try:
                     out, err = p.communicate(timeout=3600)
                 except subprocess.TimeoutExpired:    # HERESY 3456: communicate leaves the child running past its hour; it is ended, not left
                     p.kill()
                     p.communicate()
                     raise RuntimeError("the DAW job took more than an hour: stopped")
-                finally:
-                    DAW_PROCS.pop(key, None)
                 if job.get("stop"):
                     raise RuntimeError("stopped")
                 if p.returncode != 0:
-                    raise RuntimeError("the DAW mix failed: " + (err.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("the DAW mix failed: " + failwords.cause(err, "no output", code=p.returncode))
                 r = json.loads(out.strip().splitlines()[-1])
                 spec.unlink()
+            jobtable.lands()                          # before its take is made: a Stop after it finds a mix that is whole
             manifest = {"id": did, "kind": "daw", "label": "DAW mix", "parent": name, "source": info["set"], "mix": mix, "versions": r["versions"], "printed": bool(printed),
                         "realm": collection.take_realms(OUTPUTS, [name])[name],   # HERESY 2298: the take's own strips: its realm, written when made
                         "report": r["report"], "loudness": r["loudness"], "lowered_db": r["lowered_db"],
@@ -1943,15 +2250,9 @@ def daw_async(name, rel, mix, versions, printed=False, as_take=False, title_fmt=
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            if job.get("stop"):                       # HERESY 1539: no branch, no half-written folder, off the list
-                shutil.rmtree(tmp, ignore_errors=True)
-                with jobs_lock:
-                    jobs.pop(key, None)
-                act_say(f"DAW mix · {name} · stopped")
-                return
-            shutil.rmtree(tmp, ignore_errors=True)   # HERESY 3456: a failed mix leaves no .part behind
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            shutil.rmtree(tmp, ignore_errors=True)   # HERESY 3456: a failed mix leaves no .part behind; 1539: nor a stopped one
+            job_failed(job, e)                        # HERESY 3573: a stopped one is told so in every page that watches it: it vanished, and theirs said a failure
+    _spawn(work, job, tmp)   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -2086,8 +2387,9 @@ def bounce_async(name, rel, mix, versions, members, title="", dry=False):
     key = f"daw:{name}:{did}"
     dry = bool(dry)                                   # HERESY 2366: without the room and the delay
     job = {"status": "queued", "started": time.time(), "kind": "bounce", "id": did, "label": "Bounce in place, dry" if dry else "Bounce in place", "dry": dry}
-    with jobs_lock:
-        jobs[key] = job
+    held = one_job(name, "bounce", key, job, info["set"], mix, versions, members, dry)
+    if held:
+        return dict(held, track=track, title=title)
     tmp = d / "derived" / (did + ".part")
 
     def work():
@@ -2100,21 +2402,16 @@ def bounce_async(name, rel, mix, versions, members, title="", dry=False):
                 spec = tmp / ".spec.json"
                 Path(spec).write_text(json.dumps({"set": info["set"], "mix": mix, "versions": versions, "bounce": {"members": members, "title": title, "track": track, "dry": dry}}, ensure_ascii=False), encoding="utf-8")
                 p = subprocess.Popen([str(LAB_PY), str(HERE / "daw_job.py"), str(d), str(spec), str(tmp)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
-                DAW_PROCS[key] = p
-                if job.get("stop"):
-                    p.terminate()
                 try:
                     out, err = p.communicate(timeout=3600)
                 except subprocess.TimeoutExpired:    # HERESY 3456: communicate leaves the child running past its hour; it is ended, not left
                     p.kill()
                     p.communicate()
                     raise RuntimeError("the DAW job took more than an hour: stopped")
-                finally:
-                    DAW_PROCS.pop(key, None)
                 if job.get("stop"):
                     raise RuntimeError("stopped")
                 if p.returncode != 0:
-                    raise RuntimeError("the bounce failed: " + (err.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("the bounce failed: " + failwords.cause(err, "no output", code=p.returncode))
                 r = json.loads(out.strip().splitlines()[-1])
                 spec.unlink()
             manifest = {"id": did, "kind": "bounce", "label": "Bounce in place, dry" if dry else "Bounce in place", "dry": dry, "parent": name, "source": info["set"], "members": members, "track": track,
@@ -2123,19 +2420,14 @@ def bounce_async(name, rel, mix, versions, members, title="", dry=False):
                         "files": [dict(f, path=f"derived/{did}/{f['file']}") for f in r["files"]], "took": r["took"],
                         "created": time.strftime("%Y-%m-%d %H:%M")}
             Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            jobtable.lands()
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            if job.get("stop"):
-                shutil.rmtree(tmp, ignore_errors=True)
-                with jobs_lock:
-                    jobs.pop(key, None)
-                act_say(f"Bounce · {name} · stopped")
-                return
-            shutil.rmtree(tmp, ignore_errors=True)   # HERESY 3456: a failed bounce leaves no .part of full WAVs behind
-            job.update(status="failed", error=str(e))
-    _spawn(work)
+            shutil.rmtree(tmp, ignore_errors=True)   # HERESY 3456: a failed bounce leaves no .part of full WAVs behind; a stopped one as the mix
+            job_failed(job, e)
+    _spawn(work, job, tmp)
     return dict(job, name=name, track=track, title=title)
 
 
@@ -2144,15 +2436,14 @@ def daw_stop(name, did):
     key = f"daw:{name}:{did}"
     with jobs_lock:
         job = jobs.get(key)
-        if not job or job.get("status") not in ("queued", "running"):
+        was = (job or {}).get("status")
+        if was not in ("queued", "running") or not jobtable.stop(job, "stop", "stopping", "said"):
             raise FileNotFoundError("no such mix waiting or running")
-        job["stop"] = True
-        was = job.get("status")
-        if was == "queued":                           # off the list at once; it leaves quietly when its turn comes
-            jobs.pop(key, None)
-        proc = DAW_PROCS.get(key)
-    if proc and proc.poll() is None:
-        proc.terminate()
+        if was == "queued":                           # HERESY 3573: told as taken off, to every page that watches it; its thread leaves the line quietly
+            job.update(status="failed", error=OFF_QUEUE, ended=time.time())
+    _end_processes(job)                               # HERESY 3573: as every job's, with what the mix started
+    _kind, what, _n = job_says(key, job)
+    act_say(f"{what} \u00b7 {name} \u00b7 " + (OFF_QUEUE if was == "queued" else STOPPED))
     return {"stopping": did, "was": was}
 
 
@@ -2164,7 +2455,7 @@ def stems_async(name, mode, source="", hw="", engines=""):
     eng = stem_engines.parse(engines, mode)
     tail = stem_engines.suffix(eng)
     d = take_dir(name)
-    audio, did, key = d / "audio.wav", f"stems-{mode}{tail}", f"stems:{name}:{mode}{tail}"
+    audio, did, key = take_audio.of(d) or d / "audio.wav", f"stems-{mode}{tail}", f"stems:{name}:{mode}{tail}"   # HERESY 3571
     # HERESY 1169 (Viktor 08.10.2026: «Апскейлер нужен в двух местах - перед разделением на стемы…»): stems from a file of
     # the tree (a debuzzed or an upscaled take) are a set of their own beside the take's, their source in the manifest;
     # the same file split again answers with the set it gave
@@ -2180,14 +2471,13 @@ def stems_async(name, mode, source="", hw="", engines=""):
         did, key = f"stems-{mode}{tail}-" + time.strftime("%Y%m%d-%H%M%S"), f"stems:{name}:{mode}{tail}:{source}"
     target = d / "derived" / did
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
-            return dict(job, name=name)
-        if job and job["status"] == "failed":
-            jobs.pop(key)
+        job = standing(key)                              # HERESY 3573: by a press, a look or the Studio itself
+        if job:
             return dict(job, name=name)
         if (target / "manifest.json").is_file():
             return json.loads(Path(target / "manifest.json").read_text(encoding="utf-8"))
+        if lost := only_looked():
+            return dict(lost, name=name)
         job = {"status": "queued", "started": time.time(), "kind": "stems", "mode": mode, "id": did, "hw": hw if hw in ("cpu", "wait") else ""}
         jobs[key] = job
 
@@ -2207,7 +2497,7 @@ def stems_async(name, mode, source="", hw="", engines=""):
                 if p.returncode != 0 and gpu is not None and cards_busy.ran_out(p.stderr):   # HERESY 3533
                     raise cards_busy.OutOfRoom(need, ACT_SAY["stems"]).offer("stems", name, True, mode)
                 if p.returncode != 0:
-                    raise RuntimeError("stems failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("stems failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
                 r = json.loads(p.stdout.strip().splitlines()[-1])
             manifest = {"id": did, "kind": "stems", "parent": name, "mode": mode, "source": source or "the take", "models": r["models"],
                         "model_rate": r.get("model_rate"),           # HERESY 3542: 44100, the models' own; absent in the sets split before
@@ -2215,12 +2505,13 @@ def stems_async(name, mode, source="", hw="", engines=""):
                         "files": [dict(s, path=f"derived/{did}/{s['file']}") for s in r["stems"]],
                         "took": r["took"], "gpu": "processor" if gpu is None else gpu, "created": time.strftime("%Y-%m-%d %H:%M")}
             Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            jobtable.lands()                          # HERESY 3573: a Stop up to here leaves nothing of it
             winx.replace_dir(tmp, target)   # HERESY 3462: the old aside first, deleted last (Windows held files)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e), **cards_busy.busy_of(e))   # HERESY 3020: the offer with it
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e, **cards_busy.busy_of(e))   # HERESY 3020: the offer with it
+    _spawn(work, job, d / "derived" / (did + ".part"))   # HERESY 1962: owned as its starter
     return _begun(key, job, name)
 
 
@@ -2293,12 +2584,17 @@ def _backing_split(name, source, job, what):
                            timeout=7200, preexec_fn=(lambda: os.nice(10)) if gpu is None and os.name == "posix" else None, encoding="utf-8", errors="replace")
         if p.returncode != 0:
             shutil.rmtree(tmp, ignore_errors=True)
-            raise RuntimeError("the split failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+            raise RuntimeError("the split failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         r = json.loads(p.stdout.strip().splitlines()[-1])
     manifest = {"id": did, "kind": "stems", "parent": name, "mode": "vocals", "source": want, "models": r["models"], "model_rate": r.get("model_rate"),
                 "files": [dict(s, path=f"derived/{did}/{s['file']}") for s in r["stems"]], "took": r["took"],
                 "gpu": "processor" if gpu is None else gpu, "created": time.strftime("%Y-%m-%d %H:%M"), "made_for": "a voice over a backing"}
     Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        jobtable.still()                              # HERESY 3573
+    except jobtable.Stopped:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
     winx.replace_dir(tmp, target)   # HERESY 3462: the old aside first, deleted last (Windows held files)
     where = "on the processor" if gpu is None else f"on {proc_name(gpu)}"
     return target / "vocals.flac", target / "instrumental.flac", f"split now {where}, {round(time.time() - t0)} s"
@@ -2309,7 +2605,7 @@ def _backing_run(args, timeout=1800, script="backing.py"):
     p = subprocess.run([str(LAB_PY), str(HERE / script)] + [str(a) for a in args], capture_output=True, text=True, timeout=timeout, cwd=str(HERE),
                        preexec_fn=(lambda: os.nice(10)) if os.name == "posix" else None, encoding="utf-8", errors="replace")
     if p.returncode != 0:
-        raise RuntimeError((p.stderr.strip().splitlines() or [script + " said nothing"])[-1][-300:])
+        raise RuntimeError(failwords.cause(p.stderr, script + " said nothing", code=p.returncode))
     return json.loads(p.stdout.strip().splitlines()[-1])
 
 
@@ -2360,7 +2656,7 @@ def _wav_whole(audio):
         p = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(audio), "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(out)],
                            capture_output=True, timeout=600)
         if p.returncode != 0:
-            return b"", (p.stderr.decode("utf-8", "replace").strip().splitlines() or ["?"])[-1]
+            return b"", failwords.cause(p.stderr.decode("utf-8", "replace"), "?", code=p.returncode)
         return out.read_bytes(), ""
 
 
@@ -2368,7 +2664,7 @@ def _backing_transcribe(name, path, audio, transcriber, job):
     """The backing's score by SheetSage2 (the engine's /transcribe, its queue like a song's): melody and chords. The take's own sound goes by
     its name; anything else as a mono WAV at 24 kHz, the rate the transcriber hears (a few MB for minutes)."""
     form = {"transcriber": transcriber}
-    if not path and audio.name == "audio.wav" and audio.parent == take_dir(name):
+    if not path and audio.name in ("audio.wav", "audio.mp3") and audio.parent == take_dir(name):   # HERESY 3571: the engine reads a take sung to MP3 too
         r = _engine_ask("/transcribe?take=" + urllib.parse.quote(name) + "&transcriber=" + urllib.parse.quote(transcriber), b"", "application/octet-stream")
     else:
         sound, why = _wav_whole(audio)
@@ -2422,12 +2718,11 @@ def backing_read_async(name, path="", transcriber="heretical", split=True):
         return got
     key = f"backing:{name}:read:{k}"
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
+        job = standing(key)                              # HERESY 3573: by a press, a look or the Studio itself
+        if job:
             return dict(job, name=name)
-        if job and job["status"] == "failed":
-            jobs.pop(key)
-            return dict(job, name=name)
+        if lost := only_looked():
+            return dict(lost, name=name)
         job = {"status": "queued", "started": time.time(), "kind": "backing", "label": "Read the backing", "stage": "queued"}
         jobs[key] = job
 
@@ -2474,6 +2769,7 @@ def backing_read_async(name, path="", transcriber="heretical", split=True):
             hb, wb = g.get("bpm"), b["bpm"]
             drift = round((hb / wb - 1) * 100, 1) if hb and wb else None
             read["tempo"] = {"score": wb, "heard": hb, "drift": drift, "agree": drift is not None and abs(drift) <= 4.0}
+            jobtable.lands()
             kept = _backing_kept(d)
             kept[k] = {"of": stamp, "read": read}
             tmpf = d / (BACKING_KEEP + ".part")
@@ -2482,8 +2778,8 @@ def backing_read_async(name, path="", transcriber="heretical", split=True):
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e) or e.__class__.__name__)
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job)   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -2562,7 +2858,7 @@ def backing_finish_async(name, path="", transcriber="heretical", split=True, eng
         job = jobs.get(key)
         if job and job["status"] in ("queued", "running"):
             return dict(job, name=name)
-        if job and job["status"] == "failed":
+        if job:
             jobs.pop(key)
         job = {"status": "queued", "started": time.time(), "kind": "backing", "label": "Voice over the backing", "stage": "the song sung",
                "engine_job": engine_job, "sung": sung}
@@ -2591,17 +2887,18 @@ def backing_finish_async(name, path="", transcriber="heretical", split=True, eng
                 rep = _backing_run(["voice", made / "spec.json", made], timeout=3600)
             rep["split"] = how
             job["stage"] = "kept as a new take"
+            jobtable.lands()
             out = _backing_take(take, read, rep, made, title, ws)
             out.update(sung=take, report=rep, status="done")
             BACKING_DONE[key] = out
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e) or e.__class__.__name__)
+            job_failed(job, e)
         finally:
             if made is not None:
                 shutil.rmtree(made, ignore_errors=True)
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+    _spawn(work, job)   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -2613,6 +2910,8 @@ def backing_finish_of(name, engine_job="", sung=""):
             return dict(job, name=name)
     if key in BACKING_DONE:
         return BACKING_DONE[key]
+    if was := jobs.ended(key):                       # HERESY 3573: stopped or failed, and let go of since
+        return dict(was, name=name)
     raise FileNotFoundError("no such voice over a backing here (the lab was restarted since?)")
 
 
@@ -2689,6 +2988,7 @@ def arrangement_voice_async(of, engine_job="", take="", ws="", title="", lane=Fa
                 words = json.loads(Path(take_dir(of) / "request.json").read_text(encoding="utf-8")).get("lyrics") or ""
             except (OSError, ValueError):
                 words = ""
+            jobtable.lands()
             out = _backing_take(new, None, rep, made, title, ws, {"what": "the song's voice over its new arrangement", "voice_of": of, "instrumental": False,
                                                                  "lyrics": words or req.get("lyrics") or ""})
             out.update(sung=new, report=rep, status="done")
@@ -2696,11 +2996,11 @@ def arrangement_voice_async(of, engine_job="", take="", ws="", title="", lane=Fa
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e) or e.__class__.__name__)
+            job_failed(job, e)
         finally:
             if made is not None:
                 shutil.rmtree(made, ignore_errors=True)
-    _spawn(work)
+    _spawn(work, job)
     return dict(job, name=of)
 
 
@@ -2712,6 +3012,8 @@ def arrangement_voice_of(of, engine_job="", take="", lane=False):
             return dict(job, name=of)
     if key in ARRANGED:
         return ARRANGED[key]
+    if was := jobs.ended(key):                       # HERESY 3573
+        return dict(was, name=of)
     raise FileNotFoundError("no such voice over an arrangement here (the lab was restarted since?)")
 
 
@@ -2733,6 +3035,12 @@ def midi_async(name, size="", source="", only="", fresh=False):   # HERESY 2913:
     if not audio:
         raise FileNotFoundError(f"no audio in {name}")
     said = source or "the take"
+    key = f"midi:{name}:{size}:{said}:{only}"
+    if getattr(_TL, "by", "") == "look":               # HERESY 3573: a pass made anew is waited for, not answered by the set of the one before
+        with jobs_lock:
+            job = jobs.get(key)
+            if job and job.get("status") in ("queued", "running"):
+                return dict(job, name=name)
     for man in ([] if fresh else sorted(d.glob(f"derived/midi-{size}-*/manifest.json"), reverse=True)):
         try:
             made = json.loads(Path(man).read_text(encoding="utf-8"))
@@ -2740,15 +3048,13 @@ def midi_async(name, size="", source="", only="", fresh=False):   # HERESY 2913:
             continue
         if made.get("source") == said and made.get("only", "") == only:
             return made
-    key = f"midi:{name}:{size}:{said}:{only}"
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
+        job = standing(key)                              # HERESY 3573: by a press, a look or the Studio itself
+        if job:
             return dict(job, name=name)
-        if job and job["status"] == "failed":
-            jobs.pop(key)
-            return dict(job, name=name)
-        did = f"midi-{size}-" + time.strftime("%Y%m%d-%H%M%S")
+        if lost := only_looked():
+            return dict(lost, name=name)
+        did = _free_did(name, f"midi-{size}-")
         job = {"status": "queued", "started": time.time(), "kind": "midi", "size": size, "id": did, "source": said, "progress": 0.0}
         jobs[key] = job
 
@@ -2764,12 +3070,13 @@ def midi_async(name, size="", source="", only="", fresh=False):   # HERESY 2913:
                                   {"file": "notes.json", "path": f"derived/{did}/notes.json", "kind": "text", "title": "the notes"}],
                         "created": time.strftime("%Y-%m-%d %H:%M")}
             Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            jobtable.lands()                          # HERESY 3573: a Stop up to here leaves nothing of it
             winx.replace_dir(tmp, target)   # HERESY 3462: the old aside first, deleted last (Windows held files)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job, d / "derived" / (did + ".part"))   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -2797,7 +3104,7 @@ def midi_export_plan(name):
     if not seconds:
         try:
             import soundfile as sf                      # as the lab's other readers take it, at the use
-            seconds = sf.info(str(d / "audio.wav")).duration
+            seconds = sf.info(str(take_audio.need(d))).duration
         except Exception:                               # an import's sound under another name: the estimate says nothing then
             seconds = 0.0
     n = len(stems["files"]) if stems else 6
@@ -2849,28 +3156,24 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
             return made
     key = f"midiexport:{name}"
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
+        job = standing(key, again, lambda j: j.get("way") != way or j.get("size") != size)
+        if job:
             return dict(job, name=name)
-        if job and job["status"] in ("failed", "cancelled"):
-            jobs.pop(key)
-            if job.get("way") == way and job.get("size") == size and not again:
-                return dict(job, name=name)
-        did = "midi-export-" + time.strftime("%Y%m%d-%H%M%S")
+        if lost := only_looked():
+            return dict(lost, name=name)
+        did = _free_did(name, "midi-export-")
         job = {"status": "queued", "started": time.time(), "kind": "midi", "way": way, "size": size, "quantize": quant, "id": did,
                "stage": "waits its turn", "progress": 0.0, "step": 0, "steps": 1, "hw": hw if hw in ("cpu", "wait") else ""}
         jobs[key] = job
 
     def follow(ask, share0, share1):
         """a pass asked of midi_async or stems_async again and again until it answers with its set; its progress into the export's"""
+        first = True
         while True:
-            if job.get("cancel"):
-                for k, v in list(jobs.items()):
-                    # muscriptor.run kills its program on it; HERESY 3020: the stems it waits for (a wait for a card) come off too
-                    if k.startswith((f"midi:{name}:", f"stems:{name}:")) and v.get("status") in ("queued", "running"):
-                        v["cancel"] = True
-                raise RuntimeError("stopped")
-            r = ask()
+            jobtable.still()                           # HERESY 3573: job_stop ended its passes with it
+            with asked_by("press" if first else "look"):   # a pass stopped by itself, from the strip, is not begun again by the next ask
+                r = ask(first)
+            first = False
             if r.get("status") == "failed":
                 if r.get("busy"):                      # HERESY 3020: the cards busy: the export ends with the stems' offer, the page asks
                     job["busy"] = dict(r["busy"], kind="midiexport")
@@ -2903,8 +3206,7 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
             parts, per, sources = {}, {}, []
             if way == "mix":
                 job.update(stage="MuScriptor on the mix", steps=1, step=1)
-                m = follow(lambda: midi_async(name, size, "", "", fresh=bool(again) and not job.get("asked")), 0.0, 1.0)
-                job["asked"] = True
+                m = follow(lambda first: midi_async(name, size, "", "", fresh=bool(again) and first), 0.0, 1.0)
                 notes = json.loads(Path(d / m["files"][1]["path"]).read_text(encoding="utf-8")).get("notes") or []
                 parts.update(midi_export.parts_of(notes))
                 sources.append(m["id"])
@@ -2912,7 +3214,7 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
                 stems = _export_stems(d)
                 if not stems:
                     job["stage"] = "the stems (a card)"
-                    s = follow(lambda: stems_async(name, "six", hw=job.get("hw") or ""), 0.0, 0.15)
+                    s = follow(lambda first: stems_async(name, "six", hw=job.get("hw") or ""), 0.0, 0.15)
                     stems = _export_stems(d) or {"id": s.get("id"), "files": [f for f in s.get("files") or [] if f.get("name") in orchestra.STEMS]}
                 files = [f for f in stems["files"] if f.get("name") in orchestra.STEMS]
                 job["steps"] = len(files)
@@ -2921,17 +3223,16 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
                     job.update(stage=f"MuScriptor on {stem}", step=i + 1)
                     only = ",".join(orchestra.STEMS[stem])
                     lo, hi = 0.15 + 0.85 * i / len(files), 0.15 + 0.85 * (i + 1) / len(files)
-                    m = follow(lambda: midi_async(name, size, f["path"], only, fresh=bool(again) and f"asked:{stem}" not in job), lo, hi)
-                    job[f"asked:{stem}"] = True
+                    m = follow(lambda first: midi_async(name, size, f["path"], only, fresh=bool(again) and first), lo, hi)
                     notes = json.loads(Path(d / m["files"][1]["path"]).read_text(encoding="utf-8")).get("notes") or []
                     job["stage"] = f"the velocities of {stem}"
+                    jobtable.still()
                     vel = orchestra.velocities(notes, d / f["path"]) if notes else []
                     mine = midi_export.parts_of(notes, vel, stem=f.get("title") or stem)
                     parts.update(mine)
                     per[stem] = mine
                     sources.append(m["id"])
-            if job.get("cancel"):
-                raise RuntimeError("stopped")
+            jobtable.still()
             job["stage"] = "the file"
             tmp, target = d / "derived" / (did + ".part"), d / "derived" / did
             shutil.rmtree(tmp, ignore_errors=True)
@@ -2951,22 +3252,24 @@ def midi_export_async(name, way="mix", size="", quant="off", again=False, title=
                         "instruments": [{"label": p["name"], "notes": len(p["notes"])} for p in parts.values()], "no_notes": silent,
                         "took": round(time.time() - job["started"], 1), "files": files, "created": time.strftime("%Y-%m-%d %H:%M")}
             Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            jobtable.lands()                          # HERESY 3573: a Stop up to here leaves nothing of it
             winx.replace_dir(tmp, target)   # HERESY 3462: the old aside first, deleted last (Windows held files)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="cancelled" if job.get("cancel") else "failed", error=str(e), stage="")
-    _spawn(work)                                        # owned as its starter
+            _sweep(job)
+            job.update(status="cancelled" if job.get("cancel") else "failed", error="stopped" if job.get("cancel") else str(e), stage="", ended=time.time())
+    _spawn(work, job, d / "derived" / (did + ".part"))   # owned as its starter
     return dict(job, name=name)
 
 
 def midi_export_cancel(name):
-    with jobs_lock:
-        job = jobs.get(f"midiexport:{name}")
-        if not job or job["status"] not in ("queued", "running"):
-            return {"cancelled": False}
-        job["cancel"] = True
+    try:
+        job_stop(f"midiexport:{name}")                 # HERESY 3573: the one Stop: its passes' programs ended too (a split went on by itself to its end)
+    except FileNotFoundError:
+        return {"cancelled": False}
     return {"cancelled": True}
+
 
 def animatic_async(name, labels):
     """HERESY 1837: the Videographer's animatic of a take as a job (videographer.animatic): drawn again on each ask, one at a time a take."""
@@ -2989,8 +3292,8 @@ def animatic_async(name, labels):
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job)   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -3027,11 +3330,9 @@ def clip_async(name, labels=None, lyrics=False, between="cut", shape="16:9", tit
                               words=bool(words), match=match, primary=primary, upscale=upscale, voice=voice)   # HERESY 2248–2250; 2356; 2963
             with jobs_lock:
                 jobs.pop(key, None)
-        except videographer.Stopped:                        # HERESY 3513: by hand: the clip before it stands
-            job.update(status="cancelled", error="stopped", stage="")
-        except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+        except Exception as e:                              # HERESY 3513: stopped by hand (videographer.Stopped): the clip before it stands
+            job_failed(job, e)
+    _spawn(work, job)   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -3042,11 +3343,10 @@ def film_stop(name, data):
     if not data.get("reel"):
         shape = str(data.get("shape") or "16:9")
         key = f"video:{name}:clip" + ("" if shape == "16:9" else f":{shape}") + (":draft" if data.get("draft") else "")
-    with jobs_lock:
-        job = jobs.get(key)
-        if not job or job.get("status") not in ("queued", "running"):
-            return {"stopping": False}
-        job["cancel"] = True
+    try:
+        job_stop(key)                                 # HERESY 3573: the one Stop: ffmpeg ends now, not at the shot in hand
+    except FileNotFoundError:
+        return {"stopping": False}
     return {"stopping": True}
 
 
@@ -3090,8 +3390,8 @@ def reel_song(name):
     return rows, lyrics, audio, float(plan.get("seconds") or plan["shots"][-1]["t1"]), [st.st_mtime_ns, st.st_size, hash(json.dumps(rows, sort_keys=True)), hash(lyrics)]
 
 
-def reel_hear(name):
-    """The song's parts for a reel, heard once and kept while its sound, its timing and its words are the same: {parts, why, bars_error}, the bars, the ear."""
+def reel_hear(name, last=False):
+    """last (HERESY 3573): the whole work of its job, so keeping it is that job's end. The song's parts for a reel, heard once and kept while its sound, its timing and its words are the same: {parts, why, bars_error}, the bars, the ear."""
     rows, lyrics, audio, seconds, of = reel_song(name)
     ear = next((e for k, e in REEL_EAR if k == of[:2]), None)
     if ear is None:
@@ -3106,6 +3406,7 @@ def reel_hear(name):
     except Exception as e:                               # the breath decides then, and it is said
         why = str(e) or e.__class__.__name__
     out = dict(video_reel.pick(rows, lyrics, seconds, bars, ear), bars_error=why[:300], bars=len(bars))
+    (jobtable.lands if last else jobtable.still)()
     REEL_HEARD[name] = (of, out, bars)
     return out, bars, ear
 
@@ -3123,22 +3424,19 @@ def reel_parts(name, start=None):
         return 200, dict(kept[1], **({"at": video_reel.at(rows, words, seconds, kept[2], ear, max(0.0, min(float(start), seconds)))} if start is not None else {}))
     key = f"video:{name}:reelparts"
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] == "failed":
-            jobs.pop(key)
-            return 500, dict(job)
+        job = standing(key) or only_looked()             # HERESY 3573: how it ended is told, never begun again by the next look
         if job:
-            return 202, dict(job)
+            return 202 if job["status"] == "running" else 500, dict(job)
         job = jobs[key] = {"status": "running", "started": time.time(), "kind": "video", "stage": "hear"}
 
     def work():
         try:
-            reel_hear(name)
+            reel_hear(name, True)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)
+            job_failed(job, e)
+    _spawn(work, job)
     return 202, dict(job)
 
 
@@ -3192,8 +3490,7 @@ def reel_ask(name, data, check=False):
                 else:
                     job["why"] = heard["why"]
                     raise ValueError(REEL_WHY.get(heard["why"], "no part of this song could be chosen"))
-            if job.get("cancel"):
-                raise videographer.Stopped("stopped")
+            jobtable.still()
             job["reel"] = {k: it.get(k) for k in ("t0", "t1", "how", "section", "n")}
             r = videographer.clip(KIT, name, audio, cover if cover.is_file() else None, job, rows=rows, lyrics=lyrics, words=True, titles=True, between=between,
                                   every=bool(data.get("every")), shape=shape, look=lid, look_strength=float(look.get("strength", 1) or 0), reframe="subject",
@@ -3202,11 +3499,9 @@ def reel_ask(name, data, check=False):
             act_say(f"{ACT_SAY['video']} · {name} · a reel of {r['seconds']:.0f} s ({r['reel']['shape']})")
             with jobs_lock:
                 jobs.pop(key, None)
-        except videographer.Stopped:
-            job.update(status="cancelled", error="stopped", stage="")
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)
+            job_failed(job, e)
+    _spawn(work, job)
     return dict(job, name=name)
 
 
@@ -3366,8 +3661,8 @@ def clip_view_async(name, shape="16:9"):
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)
+            job_failed(job, e)
+    _spawn(work, job)
     return dict(job, name=name)
 
 
@@ -3389,7 +3684,7 @@ def sung_end(name, run=False, auto=False):
         r = timing_async(name, auto=True)
     if "rows" not in r:
         if r.get("status") == "failed":
-            raise RuntimeError("the timing failed: " + str(r.get("error") or ""))
+            raise RuntimeError(r["error"] if r.get("error") in (STOPPED, OFF_QUEUE) else "the timing failed: " + str(r.get("error") or ""))   # 3573: a hand's Stop is no failure
         return {"name": name, "timed": False, "running": True}
     return sung_of(name, r)
 
@@ -3497,7 +3792,7 @@ def listen_opus(name, kbps=128):
                             "-application", "audio", "-metadata", f"title={title}", "-f", "ogg", str(part)], capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not part.is_file():
             part.unlink(missing_ok=True)
-            raise RuntimeError("ffmpeg: " + (p.stderr.strip()[-300:] or "no output"))
+            raise RuntimeError("ffmpeg: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         part.replace(out)
         return out
 
@@ -3523,13 +3818,12 @@ def orchestra_async(name, source, mode="instead", shift="12", instrument="", siz
             return made
     key = f"orchestra:{name}:{source}:{mode}:{shift}:{json.dumps(inst, sort_keys=True)}"
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
+        job = standing(key)                              # HERESY 3573: by a press, a look or the Studio itself
+        if job:
             return dict(job, name=name)
-        if job and job["status"] == "failed":
-            jobs.pop(key)
-            return dict(job, name=name)
-        oid = "orchestra-" + time.strftime("%Y%m%d-%H%M%S")    # the branch's id beforehand: the console's insert watches /derived for it
+        if lost := only_looked():
+            return dict(lost, name=name)
+        oid = _free_did(name, "orchestra-")                    # the branch's id beforehand: the console's insert watches /derived for it
         job = {"status": "queued", "started": time.time(), "kind": "orchestra", "id": oid, "source": source, "mode": mode, "progress": 0.0}
         jobs[key] = job
 
@@ -3539,8 +3833,8 @@ def orchestra_async(name, source, mode="instead", shift="12", instrument="", siz
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job)   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -3561,39 +3855,64 @@ def midi_lanes_async(name, filename, body):
                 return json.loads(Path(man).read_text(encoding="utf-8"))
         except OSError:
             continue
+    frames, grow = 0, None
     if daw_project.of(d):                                # HERESY 3123: a project grows to hold the whole file (and its last notes' tail), never cut
-        import soundfile as sf
         need = max(n[1] for p in parts for n in p["notes"]) + midi_lanes.TAIL
-        if need > sf.info(str(d / "audio.wav")).duration + 1e-3:
-            project_grow(name, need)
+        _p, _src, _rate, old, frames, _bars = daw_project.grows_to(d, need)
+        if frames > old:
+            if derived_busy(name):
+                raise ValueError(GROW_BUSY)              # said now, not after the file is rendered
+            grow = lambda: project_grow_last(name, need)   # noqa: E731   HERESY 3573: as the file lands, not before it is begun
     key = f"midilanes:{name}:{sha[:12]}"
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
+        job = standing(key)                              # HERESY 3573: by a press, a look or the Studio itself
+        if job:
             return dict(job, name=name)
-        if job and job["status"] == "failed":
-            jobs.pop(key)
-            return dict(job, name=name)
-        oid = "midilanes-" + time.strftime("%Y%m%d-%H%M%S")
+        if lost := only_looked():
+            return dict(lost, name=name)
+        oid = _free_did(name, "midilanes-")                    # HERESY 3573: pressed again in the second of a Stop, the stopped one swept the new one's lanes away
         job = {"status": "queued", "started": time.time(), "kind": "midilanes", "id": oid, "progress": 0.0}
         jobs[key] = job
 
     def work():
         try:
-            midi_lanes.into_take(KIT, d, body, filename, job, oid)
+            midi_lanes.into_take(KIT, d, body, filename, job, oid, frames, grow)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)
+            job_failed(job, e)
+    _spawn(work, job)
     return dict(job, name=name)
+
+
+def project_grow_last(name, seconds, wait_s=600):
+    """HERESY 3573: the project grown as the last thing a job of its own does (midi_lanes.into_take): whatever else runs on it is let end first, as project_grow
+    asks; a Stop up to then leaves the project as long as it was."""
+    t0, mine = time.time(), getattr(_TL, "jobs", ())
+    while True:
+        jobtable.still()
+        with jobs_lock:
+            if not any(k.split(":")[1:2] == [name] and v.get("status") in ("queued", "running") and not any(v is j for j in mine) for k, v in jobs.items()):
+                break
+        if time.time() - t0 > wait_s:
+            raise ValueError(GROW_BUSY)
+        time.sleep(0.5)
+    jobtable.lands()
+    return project_longer(name, seconds)
+
+
+GROW_BUSY = "the project grows only while nothing runs on it: let its job end, then lay the file again"
 
 
 def project_grow(name, seconds):
     """HERESY 3123: a DAW project grown to hold a file longer than it (daw_project.grow), only while nothing runs on it (a job's file of the old
     length would land after it); the DAW's readings of its sets and their waves forgotten, so the next one sees the new length."""
     if derived_busy(name):
-        raise ValueError("the project grows only while nothing runs on it: let its job end, then lay the file again")
+        raise ValueError(GROW_BUSY)
+    return project_longer(name, seconds)
+
+
+def project_longer(name, seconds):
     r = daw_project.grow(take_dir(name), seconds)
     for cache in (DAW_SEEN, DAW_PEAKS):
         for k in [k for k in list(cache) if k[0] == name]:
@@ -3657,7 +3976,7 @@ def daw_resing_hear(path, a, b, lyrics):
             p = subprocess.run([str(WHISPER_PY), str(HERE / "whisper_job.py"), str(wav), str(raw), timing.language(lyrics or "") or "", str(WHISPER_DIR)],
                                env=env, capture_output=True, text=True, timeout=900, encoding="utf-8", errors="replace")
         if p.returncode != 0:
-            raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-200:])
+            raise RuntimeError("Whisper failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         w = json.loads(Path(raw).read_text(encoding="utf-8"))
     return " ".join(str(s.get("text") or "") for s in w.get("segments") or [])
 
@@ -3716,6 +4035,36 @@ def import_midi_take(filename, title, body, scope=""):
     return out
 
 
+def stems_bring_make(data, scope=""):
+    """HERESY 3576: {id, parts: [{n, name}], title} → a take made of the stems, its sound their sum; or {…, take: NAME} → the set beside that take, each
+    stem of its length. Its set derived/stems-own is one as any other: the DAW opens on it, the voice's and the bass's steps see it."""
+    import io
+    import soundfile as sf
+    import stems_bring
+    bid, parts, take = data.get("id"), data.get("parts"), str(data.get("take") or "")
+    if take:
+        d = take_dir(take)
+        i = sf.info(str(take_audio.need(d)))             # HERESY 3571: a take sung to MP3 too
+        got, rate, rows = stems_bring.lay(CACHE, bid, parts, i.samplerate, i.frames)
+        lanes, made = stems_bring.lanes_of(got)
+        man, out = stems_bring.write(d, lanes, made, rate, rows), {"name": take}
+    else:
+        got, rate, rows = stems_bring.lay(CACHE, bid, parts)
+        mix, low = stems_bring.mix_of(got)
+        title = str(data.get("title") or "").strip() or Path(rows[0]["file"]).stem
+        buf = io.BytesIO()
+        with sf.SoundFile(buf, "w", samplerate=rate, channels=2, format="WAV", subtype="PCM_24") as f:
+            held = stems_bring.held_of(rows)           # HERESY 3216: one stem never for training, and so is their sum: said in its tag, which the import reads
+            if held:
+                f.comment = no_train.comment(*held)
+            f.write(mix * 10 ** (-low / 20))
+        out = import_track("stems.wav", title, buf.getvalue(), workspace=str(data.get("workspace") or ""), scope=scope)
+        lanes, made = stems_bring.lanes_of(got)
+        man = stems_bring.write(take_dir(out["name"]), lanes, made, rate, rows, low)
+    stems_bring.drop(CACHE, bid)
+    return dict(out, set="derived/" + man["id"], stems=man)
+
+
 def midi_score_of(name, did):
     """HERESY 1835: a MIDI set's file as the Creator's score (midi_score.py: the key guessed from the notes, the voice for Vocal, an instrument's
     line for Ins, a chordal one left to the instruments)."""
@@ -3748,12 +4097,41 @@ def midi_sets(name):
 # HERESY 1022: the Debunker v6 (lab/debunker.py) as a job. CPU and ffmpeg only, so it does not
 # wait for the GPU; one at a time of its own. Each run is its own derived folder: remasters with
 # different settings stand side by side in the tree, to be compared.
+REMASTER_NUMBERS = {"fade": ("the fade", 0, 60, " s"), "trim_start": ("Trim start", 0, None, " s"), "trim_end": ("Trim end", 0, None, " s"),
+                    "lufs": ("the loudness", -70, -5, " LUFS"), "tp": ("the true peak", -9, 0, " dB"), "colour_db": ("the layer under the song", -60, -20, " dB")}
+
+
+def remaster_numbers(cfg, secs=0.0):
+    """HERESY 3573 (A-92: Trim start 20 on a take of 12 s went in, and came back as «the Debunker stopped: see its log»): the remaster's numbers held against
+    what its steps can do and the take's length, before anything is queued; a ValueError says which one, and what it may be."""
+    import math
+    v = {}
+    for k, (what, lo, hi, unit) in REMASTER_NUMBERS.items():
+        if cfg.get(k) in (None, ""):
+            continue
+        try:
+            v[k] = x = float(cfg[k])
+        except (TypeError, ValueError):
+            raise ValueError(f"{what} is a number, not «{cfg[k]}»")
+        if not math.isfinite(x) or x < lo or (hi is not None and x > hi):
+            raise ValueError(f"{what} is {x:g}{unit}: it goes from {lo:g}" + (f" to {hi:g}{unit}" if hi is not None else f"{unit} up"))
+    a, b = v.get("trim_start", 0.0), v.get("trim_end", 0.0)
+    if secs and a >= secs:
+        raise ValueError(f"Trim start is at {a:g} s and the take ends at {secs:.1f} s: nothing would be left")
+    if b and b <= a:
+        raise ValueError(f"Trim end is at {b:g} s, before the start at {a:g} s: nothing would be left (0: to the end)")
+    for k, x in (cfg.get("levels") or {}).items():
+        if not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) or not -60 <= x <= 24:
+            raise ValueError(f"the level of {k} is {x}: it goes from -60 to 24 dB")
+
+
 def remaster_async(name, settings):
     d = take_dir(name)
     try:
         cfg = json.loads(settings or "{}")
     except ValueError:
         raise ValueError("settings are not JSON")
+    remaster_numbers(cfg, take_secs(name))
     src = autoeq.refuse(cfg.get("source") or "", "the remaster")   # HERESY 3476
     if src and not (d / src / "manifest.json").is_file():
         if not (src.startswith("derived/") and source_of(name, src)[0]):   # HERESY 1030: or one file of the tree
@@ -3761,8 +4139,9 @@ def remaster_async(name, settings):
     did = _new_did(name, "remaster-")
     key = f"remaster:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "remaster", "id": did}
-    with jobs_lock:
-        jobs[key] = job
+    held = one_job(name, "remaster", key, job, cfg)
+    if held:
+        return held
 
     def work():
         try:
@@ -3775,7 +4154,7 @@ def remaster_async(name, settings):
                 p = subprocess.run([str(LAB_PY), str(HERE / "remaster_job.py"), str(d), str(tmp), str(cfgfile)],
                                    capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
                 if p.returncode != 0:
-                    raise RuntimeError("remaster failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("remaster failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
                 r = json.loads(p.stdout.strip().splitlines()[-1])
             secs = seconds_of(next((tmp / f["file"] for f in r["files"] if f["format"] in ("wav", "flac")), None))   # HERESY 1059
             manifest = {"id": did, "kind": "remaster", "parent": name, "source": src or "the take",
@@ -3783,12 +4162,13 @@ def remaster_async(name, settings):
                         "files": [dict(f, path=f"derived/{did}/{f['file']}", seconds=secs) for f in r["files"] if f["format"] in ("wav", "flac")],
                         "took": r["took"], "created": time.strftime("%Y-%m-%d %H:%M")}
             Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            jobtable.lands()                          # HERESY 3573
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job, d / "derived" / (did + ".part"))   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -3888,7 +4268,7 @@ def import_track(filename, title, body, parent="", what="", realm="", workspace=
                        capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
     if p.returncode != 0:
         shutil.rmtree(d, ignore_errors=True)
-        raise ValueError("ffmpeg could not read it: " + (p.stderr.strip().splitlines() or ["?"])[-1])
+        raise ValueError("ffmpeg could not read it: " + failwords.cause(p.stderr, "?", code=p.returncode))
     import wave
     with wave.open(str(d / "audio.wav")) as w:         # HERESY 3469: closed at once (Windows kept the file held for the take's later moves)
         secs = w.getnframes() / w.getframerate()
@@ -4150,8 +4530,9 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None, hw
     did = _new_did(name, f"upscale-{mode}-")
     key = f"upscale:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "upscale", "mode": mode, "id": did, "hw": hw if hw in ("cpu", "wait") else ""}
-    with jobs_lock:
-        jobs[key] = job
+    held = one_job(name, "upscale", key, job, mode, source, int(variants), bool(keep), ceiling, hw)   # hw: the processor chosen while one waits for a card is another ask
+    if held:
+        return held
 
     def work():
         try:
@@ -4173,7 +4554,7 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None, hw
                 if p.returncode != 0 and gpu is not None and cards_busy.ran_out(p.stderr):   # HERESY 3533
                     raise cards_busy.OutOfRoom(need, ACT_SAY["upscale"]).offer("upscale", name, True, mode)
                 if p.returncode != 0:
-                    raise RuntimeError("upscale failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("upscale failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
                 r = json.loads(p.stdout.strip().splitlines()[-1])
             manifest = {"id": did, "kind": "upscale", "parent": name, "mode": mode, "source": source or "the take",
                         "models": ["UniverSR (universr-audio)"], "input_sr": r["input_sr"], "cutoff_hz": r["cutoff_hz"],
@@ -4181,12 +4562,13 @@ def upscale_async(name, mode, source="", variants=2, keep=True, ceiling=None, hw
                         "files": [dict(f, path=f"derived/{did}/{f['file']}") for f in r["files"]],
                         "took": r["took"], "created": time.strftime("%Y-%m-%d %H:%M")}
             Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            jobtable.lands()                          # HERESY 3573
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e), **cards_busy.busy_of(e))   # HERESY 3020: the offer with it
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e, **cards_busy.busy_of(e))   # HERESY 3020: the offer with it
+    _spawn(work, job, d / "derived" / (did + ".part"))   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -4204,13 +4586,13 @@ VAE256_NAME, VAE256_LABEL = "rs-256", "RS 256 · U1 165K · D256 60K"
 
 def vae256_status():
     """whether this Studio can decode with the 256 chain: its two files, their sizes, the version's name and label. HERESY 3537: ok asks for PyTorch too
-    (the AppImage carries none). cuda: a card here can really run it (3533: one large enough, and a PyTorch that reads on it), so it is the Studio's
-    decoder; why, when it is not: «none» no NVIDIA card, «torch» no PyTorch, «small» no card large enough (need and card, MB), «cpu» PyTorch for the
+    (the AppImage carries none). cuda: a card here can really run it (3533: one large enough, and a PyTorch that reads on it), so the page offers it
+    (HERESY 3597: x3 v2 is the Studio's decoder); why, when it is not: «none» no NVIDIA card, «torch» no PyTorch, «small» no card large enough (need and card, MB), «cpu» PyTorch for the
     processor beside the card (an old one)"""
     files = {k: VAE256_DIR / f for k, f in VAE256_FILES.items()}
     have = {k: f.is_file() for k, f in files.items()}
     try:
-        cards = gpus_state().get("cards")             # HERESY 3437: an NVIDIA card here: the chain is the Studio's decoder (x3 v2 on the processor)
+        cards = gpus_state().get("cards")             # HERESY 3437: an NVIDIA card here: the chain can run; 3597: only where it is chosen
         cards = isinstance(cards, list) and bool(cards)
     except Exception:
         cards = False
@@ -4242,19 +4624,19 @@ def decode256_async(name, hw="", force=False):
     out = OUTPUTS / vae256_version(name)
     key = "decode256:" + name
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
-            return dict(job, name=name)
-        if job and job["status"] == "failed" and not force:
-            jobs.pop(key)
+        job = standing(key, force)
+        if job:
             return dict(job, name=name)
         if (out / "audio.wav").is_file() and (out / "request.json").is_file() and not force:
             return {"status": "done", "take": out.name, "name": name}
+        if lost := only_looked():
+            return dict(lost, name=name)
         job = {"status": "queued", "started": time.time(), "kind": "decode256", "hw": hw if hw in ("cpu", "wait") else ""}
         jobs[key] = job
 
+    tmp = OUTPUTS / (out.name + ".part")
+
     def work():
-        tmp = OUTPUTS / (out.name + ".part")
         try:
             need, core = card_needs.decode256(job_ceiling()[0])   # HERESY 3533: smaller tiles where the card is small
             with card_turn(job, need, "decode256", name, f"{ACT_SAY['decode256']} · {name}", cpu=True) as gpu:
@@ -4269,7 +4651,7 @@ def decode256_async(name, hw="", force=False):
                 if p.returncode != 0 and gpu is not None and cards_busy.ran_out(p.stderr):   # HERESY 3533
                     raise cards_busy.OutOfRoom(need, ACT_SAY["decode256"]).offer("decode256", name, True)
                 if p.returncode != 0:
-                    raise RuntimeError("the 256 decode failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("the 256 decode failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
                 r = json.loads(p.stdout.strip().splitlines()[-1])
                 src = OUTPUTS / name
                 meta = json.loads(Path(src / "meta.json").read_text(encoding="utf-8")) if (src / "meta.json").is_file() else {}
@@ -4286,6 +4668,7 @@ def decode256_async(name, hw="", force=False):
                     os.link(lat, tmp / "latents.f32")
                 except OSError:
                     shutil.copy2(lat, tmp / "latents.f32")
+                jobtable.lands()                            # HERESY 3573: the version before it is never taken away by a stopped one
                 if out.exists():
                     shutil.rmtree(out)
                 tmp.replace(out)
@@ -4293,9 +4676,8 @@ def decode256_async(name, hw="", force=False):
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            shutil.rmtree(tmp, ignore_errors=True)
-            job.update(status="failed", error=str(e), **cards_busy.busy_of(e))
-    _spawn(work)
+            job_failed(job, e, **cards_busy.busy_of(e))
+    _spawn(work, job, tmp)
     return _begun(key, job, name)
 
 
@@ -4364,8 +4746,8 @@ def eqb_async(name, pid="", scope="", auto=False):
             if auto:
                 eqb_twin(name)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)
+            job_failed(job, e)
+    _spawn(work, job)
     return dict(job, name=name)
 
 
@@ -4409,17 +4791,7 @@ def eqb_many(names, pid="", scope="", workspace=""):
 
 def eqb_wav(flac):
     """a version B as the 24-bit WAV the lifted stream is made from, kept in the cache while it is fresh"""
-    import soundfile as sf
-    st = flac.stat()
-    out = CACHE / ("eqb-" + hashlib.sha256(f"{flac}|{st.st_mtime_ns}|{st.st_size}".encode("utf-8")).hexdigest()[:24] + ".wav")
-    if not out.is_file():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_name(f"{out.name}.{threading.get_ident()}.part")
-        with sf.SoundFile(str(flac)) as f, sf.SoundFile(str(tmp), "w", f.samplerate, f.channels, "PCM_24", format="WAV") as w:
-            for x in f.blocks(blocksize=1 << 18, dtype="int32", always_2d=True):
-                w.write(x)
-        winx.replace(tmp, out)
-    return out
+    return take_audio.wav_of(flac, CACHE)                # HERESY 3571: as a take's own MP3
 
 
 def eqb_move(name, bid, how):
@@ -4469,7 +4841,7 @@ def file_param(name, value, label):
         raise ValueError(f"{label}: choose a file")
     if v.startswith("take:"):
         other = v[5:]
-        a = next((take_dir(other) / f for f in ("audio.wav", "audio.flac") if (take_dir(other) / f).is_file()), None)
+        a = take_audio.of(take_dir(other))
         if not a:
             raise ValueError(f"{label}: {other} has no audio")
         return a, other
@@ -4591,8 +4963,9 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
     job = {"status": "queued", "started": time.time(), "kind": "plugin", "id": did, "plugin": pid, "step": sid, "label": step["label"],
            "rate": step.get("rate"), "builtin": plugin.get("builtin", False),   # HERESY 1549: a step's own pace (seconds of work a second of audio), for its progress
            "hw": "wait" if hw == "wait" else ""}       # HERESY 3020 (the review): a card step that waits for a card, as the user chose
-    with jobs_lock:
-        jobs[key] = job
+    held = one_job(name, "plugin", key, job, pid, sid, source, params, versions, one, insert, hw)
+    if held:
+        return held
 
     def run(env=None):
         job["status"] = "running"
@@ -4612,7 +4985,7 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
             plugin_kit.command(plugin, step, audio, tmp, pfile, LAB_PY), cwd=plugin["folder"], env=env,
             capture_output=True, text=True, timeout=4 * 3600, encoding="utf-8", errors="replace")
         if p.returncode != 0:
-            raise RuntimeError(step["label"] + " failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+            raise RuntimeError(step["label"] + " failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         r = plugin_kit.result(p.stdout)
         pfile.unlink()
         return tmp, r
@@ -4661,14 +5034,15 @@ def plugin_async(name, pid, sid, source="", given=None, versions=None, history=N
                         "took": r["took"], "created": time.strftime("%Y-%m-%d %H:%M")}
             if insert:                                  # HERESY 3122: which insert, which link, what it was made from
                 manifest["insert"] = dict(insert)
+            jobtable.lands()                          # HERESY 3573
             home = land_mixed(name, did, source, manifest, [str(params.get(k))[5:] for k in files_in if str(params.get(k) or "").startswith("take:")])
             Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.rename(home / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e), **cards_busy.busy_of(e))   # HERESY 3020 (the review): the offer with it
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e, **cards_busy.busy_of(e))   # HERESY 3020 (the review): the offer with it
+    _spawn(work, job, d / "derived" / (did + ".part"))   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -4684,8 +5058,9 @@ def debuzz_async(name, source="", strength=0.8, period=1920, rate=48000):
     did = _new_did(name, f"debuzz-{round(strength * 100)}-")
     key = f"debuzz:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "debuzz", "id": did}
-    with jobs_lock:
-        jobs[key] = job
+    held = one_job(name, "debuzz", key, job, source, strength, period, rate)
+    if held:
+        return held
 
     def work():
         try:
@@ -4697,7 +5072,7 @@ def debuzz_async(name, source="", strength=0.8, period=1920, rate=48000):
                                     "2000", "50", "3", str(period), str(rate)],
                                    capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
                 if p.returncode != 0:
-                    raise RuntimeError("debuzz failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("debuzz failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
                 r = json.loads(p.stdout.strip().splitlines()[-1])
             manifest = {"id": did, "kind": "debuzz", "parent": name, "source": source or "the take", "strength": strength,
                         "models": [f"frame fold ({period} samples)"], "measure": r,
@@ -4705,12 +5080,13 @@ def debuzz_async(name, source="", strength=0.8, period=1920, rate=48000):
                                    "path": f"derived/{did}/debuzz.flac", "seconds": r["seconds"]}],
                         "took": r["took"], "created": time.strftime("%Y-%m-%d %H:%M")}
             Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            jobtable.lands()                          # HERESY 3573
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job, d / "derived" / (did + ".part"))   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -4732,8 +5108,9 @@ def gate_async(name, source="", params=None, insert=None):
     key = f"gate:{name}:{did}"
     job = {"status": "queued", "started": time.time(), "kind": "gate", "id": did, "seconds": round(secs, 2),
            "expect": round(10 + 0.13 * secs * p["oversample"] / 4, 1)}   # what a 3090's host took: 45 s for 6:37 at 4×
-    with jobs_lock:
-        jobs[key] = job
+    held = one_job(name, "gate", key, job, source, p, insert)
+    if held:
+        return held
 
     def work():
         try:
@@ -4747,7 +5124,7 @@ def gate_async(name, source="", params=None, insert=None):
                 r = subprocess.run([str(LAB_PY), str(HERE / "digital_gate.py"), str(audio), str(tmp / "gate.flac"), str(pf)],
                                    capture_output=True, text=True, timeout=7200, encoding="utf-8", errors="replace")
                 if r.returncode != 0:
-                    raise RuntimeError("the gateway failed: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("the gateway failed: " + failwords.cause(r.stderr, "no output", code=r.returncode))
                 rep = json.loads(r.stdout.strip().splitlines()[-1])
                 pf.unlink()
             s = rep["settings"]
@@ -4760,12 +5137,13 @@ def gate_async(name, source="", params=None, insert=None):
                 manifest["files"][0]["source"] = str(insert.get("origin") or "")
                 manifest["insert"] = dict(insert)
             Path(tmp / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+            jobtable.lands()                          # HERESY 3573
             tmp.rename(d / "derived" / did)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job, d / "derived" / (did + ".part"))   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -4777,16 +5155,15 @@ def textend_async(name, force=False, cached_only=False):
     out = CACHE / f"{name}.textend.json"
     key = "textend:" + name
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
-            return dict(job, name=name)
-        if job and job["status"] == "failed" and not force:
-            jobs.pop(key)
+        job = standing(key, force)
+        if job:
             return dict(job, name=name)
         if out.is_file() and not force:
             return json.loads(Path(out).read_text(encoding="utf-8"))
         if cached_only:
             raise FileNotFoundError("not measured yet")
+        if lost := only_looked():
+            return dict(lost, name=name)
         job = {"status": "queued", "started": time.time(), "kind": "textend"}
         jobs[key] = job
 
@@ -4803,17 +5180,18 @@ def textend_async(name, force=False, cached_only=False):
                 p = subprocess.run([str(LAB_PY), str(HERE / "textend_job.py"), str(d), device],
                                    env=env, capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
                 if p.returncode != 0:
-                    raise RuntimeError("textend failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("textend failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
                 r = json.loads(p.stdout.strip().splitlines()[-1])
                 if r.get("device") == "cpu" and device == "cuda":   # HERESY 3532
                     job["gpu"] = heard_on(r, name, job.get("gpu"), "")[0]
                 r.setdefault("device", device)
+                jobtable.lands()
                 Path(out).write_text(json.dumps(r), encoding="utf-8")
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job)   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -4826,16 +5204,15 @@ def inspect_async(name, source="", force=False, cached_only=False):
     out = CACHE / f"{name}{tag}.inspect.json"
     key = "inspect:" + name + tag
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
-            return dict(job, name=name)
-        if job and job["status"] == "failed" and not force:
-            jobs.pop(key)
+        job = standing(key, force)
+        if job:
             return dict(job, name=name)
         if out.is_file() and not force and out.stat().st_mtime >= audio.stat().st_mtime:
             return json.loads(Path(out).read_text(encoding="utf-8"))
         if cached_only:
             raise NotYet("not inspected yet")
+        if lost := only_looked():
+            return dict(lost, name=name)
         job = {"status": "queued", "started": time.time(), "kind": "inspect"}
         jobs[key] = job
 
@@ -4846,13 +5223,14 @@ def inspect_async(name, source="", force=False, cached_only=False):
                 p = subprocess.run([str(LAB_PY), str(HERE / "inspect_job.py"), str(audio), str(out) + ".part"],
                                    capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
                 if p.returncode != 0:
-                    raise RuntimeError("inspect failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise RuntimeError("inspect failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
+                jobtable.lands()
                 Path(str(out) + ".part").replace(out)
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job, str(out) + ".part")   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -4867,22 +5245,29 @@ CHAINS = {}
 # остановки работающего процесса»): what a chain starts is the chain's own. A thread knows its owner ("chain:<take>"), the job threads a chain starts
 # inherit it (_spawn), and every process an owned thread starts is kept under it, in a group of its own; Stop ends those groups and the chain stops
 # where it stands. A step working inside the lab itself (no process of its own) finishes first.
-_TL = threading.local()
+_TL = jobtable.MINE                                     # .jobs, whom this thread works for: every module of the lab may ask it (3573)
 OWNED, STOPS, OWN_LOCK = {}, set(), threading.Lock()
+OWN_JOBS = {}                                           # HERESY 3573: the jobs a chain asked for, by its owner: Stop takes the one that waits off the queue
 _Popen = subprocess.Popen
 
 
 class _OwnedPopen(_Popen):
     def __init__(self, *a, **k):
-        owner = getattr(_TL, "owner", None)
+        owner, mine = getattr(_TL, "owner", None), getattr(_TL, "jobs", ())
+        if owner in STOPS or any(job_gone(j) for j in mine):   # HERESY 3573: nor for a job stopped
+            raise RuntimeError("stopped")
         if owner:
-            if owner in STOPS:
-                raise RuntimeError("stopped")
             k.setdefault("start_new_session", True)    # its own group: Stop ends the tool and what it started
         super().__init__(*a, **k)
-        if owner:
+        if owner or mine:
             with OWN_LOCK:
-                OWNED.setdefault(owner, []).append(self)
+                if owner:
+                    OWNED.setdefault(owner, []).append(self)
+                for j in mine:
+                    JOB_PROCS.setdefault(id(j), []).append(self)
+            for j in mine:                              # stopped in the moment it was being started
+                if job_gone(j):
+                    _end_processes(j)
 
 
 subprocess.Popen = _OwnedPopen                        # subprocess.run starts its process through this name
@@ -4897,13 +5282,31 @@ def _begun(key, job, name):
         return dict(job, name=name)
 
 
-def _spawn(fn):
-    """A job's thread, owned as the thread that started it is (a chain's steps are the chain's)."""
+def _spawn(fn, job=None, *parts):
+    """A job's thread, owned as the thread that started it is (a chain's steps are the chain's). HERESY 3573: job, the job it works for: its processes are
+    ended by the job's Stop, and by that of the job that asked for it; parts, its half-made folder or files: gone when the job ends without its result."""
     owner = getattr(_TL, "owner", None)
+    line = getattr(_TL, "jobs", ()) + ((job,) if job is not None else ())
+    late = False
+    if parts and job is not None:
+        with OWN_LOCK:
+            JOB_PARTS[id(job)] = parts
+    if owner and job is not None:
+        with OWN_LOCK:                                  # chain_stop reads them under the same lock: a step begun as the chain stops is stopped too
+            OWN_JOBS.setdefault(owner, []).append(job)
+            late = owner in STOPS
+    if late or any(job_gone(j) for j in line):
+        if job is not None:
+            job.update(status="failed", error=OFF_QUEUE, cancel=True, quiet=late, ended=time.time())
 
     def run():
-        _TL.owner = owner
-        fn()
+        _TL.owner, _TL.jobs = owner, line
+        try:
+            fn()
+        finally:
+            with OWN_LOCK:
+                JOB_PROCS.pop(id(job), None)
+                JOB_PARTS.pop(id(job), None)
     threading.Thread(target=run, daemon=True).start()
 
 
@@ -4918,6 +5321,15 @@ def chain_stop(name):
     job["stopping"] = True
     with OWN_LOCK:
         procs = [p for p in OWNED.get(owner, []) if p.poll() is None]
+        steps = list(OWN_JOBS.get(owner, []))
+    with jobs_lock:                                     # HERESY 3573 (A-04): the step that waits for its turn never starts
+        for j in steps:                                 # quiet: only the chain waits on them, and it says it itself: the next press starts anew
+            if j.get("status") == "queued":
+                j.update(status="failed", error=OFF_QUEUE, cancel=True, quiet=True, ended=time.time())
+            elif j.get("status") == "running":
+                jobtable.stop(j, "cancel", "quiet")
+        for k in [k for k, v in jobs.items() if any(v is j for j in steps) and v.get("status") == "failed"]:
+            jobs.pop(k, None)
     for p in procs:
         try:
             winx.kill_group(p.pid, 15)                  # HERESY 2924b: os.killpg on Linux as before; Windows has none (AttributeError)
@@ -5081,6 +5493,8 @@ def chain_async(name, spec, key=None):
         steps = chain_plan.pipeline(spec, plugin_kit.load_all(PLUGINS, BUILTIN_STEPS)[0]) if spec.get("pipeline") else chain_plan.steps(spec)   # HERESY 1508; 1553: a pipeline
         for st in steps:
             st["status"] = "waiting"
+            if st["step"] == "remaster":                 # HERESY 3573: its numbers now, not after the steps before it
+                remaster_numbers(st.get("settings") or {}, take_secs(name) or 0.0)
         job = {"status": "running", "started": time.time(), "kind": "chain", "steps": steps, "final": "", "until": spec.get("until") or ""}
         CHAINS[slot] = job
     access_log.trace(f"chain {name}: started, {len(steps)} steps ({' '.join(str(x.get('step') or '?') for x in steps)})")   # HERESY 2103
@@ -5092,6 +5506,7 @@ def chain_async(name, spec, key=None):
         versions, flow, history = {}, "file", {}         # HERESY 1553: a set's versions made on the way (and each stem's way); what the last step made
         lane, cur, ins, links, at = None, "", None, 0, 0  # HERESY 3122: the DAW's insert: the lane, its version in hand, the insert's mark, its links
         owner = _TL.owner = "chain:" + slot              # HERESY 1962: what its steps start is its own
+        _TL.by = "press"                                 # HERESY 3573: a step is asked for once, then waited on (_wait): an old failure of its kind is not its own
         STOPS.discard(owner)
         secs = take_secs(name) or 0.0
         try:
@@ -5262,7 +5677,7 @@ def chain_async(name, spec, key=None):
                 _pace_put(_pace_key(steps[-1]), (time.time() - steps[-1]["started"]) / secs)   # HERESY 1962
             job.update(status="done", ended=time.time(), current="")
         except Exception as e:                          # said on the step that failed; what was made stays
-            if owner in STOPS:                          # HERESY 1962: stopped by hand, not failed
+            if owner in STOPS or str(e) in (STOPPED, OFF_QUEUE):   # HERESY 1962: stopped by hand, not failed; 3573: or its step was, from the strip or the queue
                 if st is not None:
                     st.update(status="stopped")
                 job.update(status="stopped", ended=time.time(), current="")
@@ -5276,6 +5691,7 @@ def chain_async(name, spec, key=None):
             STOPS.discard(owner)
             with OWN_LOCK:
                 OWNED.pop(owner, None)
+                OWN_JOBS.pop(owner, None)
             job.pop("stopping", None)
             access_log.trace(f"chain {name}: {job.get('status')} after {time.time() - job['started']:.1f} s" +   # HERESY 2103
                              (f": {job.get('error')}" if job.get("status") == "failed" else ""))
@@ -5603,19 +6019,17 @@ def art_async(name, again=False, seed=None, painter=None):
     live = jobs.get(key)                             # HERESY 1297: refused at once, and only asked for a new job
     refuse = "" if live and live.get("status") in ("queued", "running") else art_refusal(painter.partition(":")[0])
     with jobs_lock:
-        job = jobs.get(key)
-        if job and job["status"] in ("queued", "running"):
+        job = standing(key, again)
+        if job:
             return dict(job, name=name)
-        if job and job["status"] == "failed":
-            jobs.pop(key)
-            if not again:
-                return dict(job, name=name)
         if not again and (d / "artwork.jpg").is_file():
             return art_info(name)
         if not again:                                # HERESY 1162: the pair's other letter has one: it is this one's too
             for sib in art_pair(name):
                 if art_copy(sib, d, "the other letter of its A/B pair"):
                     return art_info(name)
+        if lost := only_looked():
+            return dict(lost, name=name)
         if refuse:                                   # HERESY 1297: rather than three hours in the queue
             act_say(f"{ACT_SAY['art']} · {name} · {refuse}")
             raise ValueError(refuse)
@@ -5642,10 +6056,11 @@ def art_async(name, again=False, seed=None, painter=None):
                     p = subprocess.run([str(py), str(HERE / "art_job.py"), str(d), str(tmp), str(seed if seed is not None else "")],
                                        env=env, capture_output=True, text=True, timeout=1200, encoding="utf-8", errors="replace")
                     if p.returncode != 0:
-                        raise RuntimeError("no artwork: " + (p.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                        raise RuntimeError("no artwork: " + failwords.cause(p.stderr, "no output", code=p.returncode))
                     r = json.loads(p.stdout.strip().splitlines()[-1])
                 break
             r.update(gpu=gpu, created=time.strftime("%Y-%m-%d %H:%M"))
+            jobtable.lands()                            # HERESY 3573: before the picture there is put aside
             if (d / "artwork.jpg").is_file():           # HERESY 1169 · 1235 (Viktor 08.10.2026: «перепроверь, или мы не удаляем старые картинки с редженом новых»): the picture a redraw replaces is kept beside the take, as Remove keeps one
                 keep = d / "artwork-removed"
                 keep.mkdir(exist_ok=True)
@@ -5666,8 +6081,8 @@ def art_async(name, again=False, seed=None, painter=None):
             with jobs_lock:
                 jobs.pop(key, None)
         except Exception as e:
-            job.update(status="failed", error=str(e))
-    _spawn(work)                                        # HERESY 1962: owned as its starter
+            job_failed(job, e)
+    _spawn(work, job, d / "artwork.part.jpg")   # HERESY 1962: owned as its starter
     return dict(job, name=name)
 
 
@@ -5750,8 +6165,37 @@ ACT_SAY["eqb"] = "the equalized version B"   # HERESY 3476
 ACT_SAY["voice"] = "a voice looked for in an instrumental (BS-Roformer)"   # HERESY 3530
 ACT_SAY["decode256"] = "the 256 decode (U1 → D256-W)"   # HERESY 3421
 ACT_SAY["midiexport"] = "MIDI export (MuScriptor)"   # HERESY 2913: the stage it is at in its label
+# HERESY 3573 (A-126): the kinds that were shown by their key, «ab aa5ef0…», «plugin», a take's bare name for the lyrics check
+ACT_SAY.update(ab="First and second", gloss="lyrics check (Whisper)", plugin="a step of the Refiner", daw="DAW mix", bounce="Bounce in place",
+               orchestra="the MIDI orchestra", midilanes="MIDI lanes", arrangement="a voice over an arrangement")
 if reader:
     ACT_SAY.update(reader.ACT_SAY)                   # HERESY 2241: «the Reader» in the strip above the player
+
+
+def job_says(key, job=None):
+    """HERESY 3573: a job of the table as a person reads it, (its kind, what it does, whose it is): the one place the strip, the queue, the log and the
+    busy cards' words take it from (lab/test_job_names_3573.py walks every kind there is)."""
+    job = job or {}
+    kind, colon, rest = str(key).partition(":")
+    if str(key).startswith("ab "):                    # HERESY 2281: two to four sounds against the first: their names, never the pair's hash
+        return "ab", ACT_SAY["ab"], str(job.get("says") or "")
+    if not colon:                                     # the lyrics check's key is the take itself (its file after a dot)
+        kind, rest = "gloss", str(job.get("says") or key)
+    if kind not in ACT_SAY:
+        return kind, ACT_SAY.get(job.get("kind"), kind), rest.split(":")[0]
+    if kind == "artist":                              # a run is known by what it paints, not by its id
+        if not job.get("says"):
+            try:
+                job["says"] = " ".join(str((artist.read(artist.run_dir(rest)) or {}).get("prompt") or "").split())[:60]
+            except (OSError, ValueError, KeyError, AttributeError):
+                pass
+        return kind, ACT_SAY[kind], str(job.get("says") or "")
+    if kind == "reader" and job.get("label"):         # its label is its title already
+        return kind, ACT_SAY[kind], ""
+    if kind == "timing" and rest.startswith("rec-"):  # a recording's (Match sections), known by its hash alone
+        return kind, ACT_SAY[kind], ""
+    what = ACT_SAY.get(job.get("kind"), ACT_SAY[kind]) if kind == "daw" else ACT_SAY[kind]   # a bounce is a job of the DAW's too
+    return kind, what, rest.split(":")[0]
 
 
 ACT_FILE = KIT / "tmp" / "lab-activity.jsonl"   # HERESY 2652: the activity log lives on past a restart of the lab
@@ -5942,20 +6386,20 @@ def ab_report(sides, names, words):
     key = hashlib.sha1(json.dumps([[str(f), f.stat().st_mtime_ns] for f in files] + [names, words], sort_keys=True).encode()).hexdigest()[:20]
     out, jk = CACHE / "ab" / key, "ab " + key
     with jobs_lock:
-        job = jobs.get(jk)
-        if job and job["status"] in ("queued", "running"):
-            return dict(job, key=key)
-        if job and job["status"] == "failed":
-            jobs.pop(jk)                            # said once; asked again, it runs again
+        job = standing(jk)                          # said once; asked again, it runs again
+        if job:
             return dict(job, key=key)
         if (out / "many.json").is_file():
             return ab_done(key)
-        job = {"status": "queued", "started": time.time()}
+        if lost := only_looked():
+            return dict(lost, key=key)
+        job = {"status": "queued", "started": time.time(), "kind": "ab", "says": ", ".join(names)[:80]}
         jobs[jk] = job
 
     def work():
         try:
             with AB_LOCK:
+                jobtable.still()                    # HERESY 3573: taken off the queue meanwhile
                 job["status"] = "running"
                 tmp = out.with_name(key + ".part")
                 shutil.rmtree(tmp, ignore_errors=True)
@@ -5963,8 +6407,9 @@ def ab_report(sides, names, words):
                     r = subprocess.run(winx.nice(5) + [sys.executable, "-c", AB_RUN, json.dumps([[str(f) for f in files], names, str(tmp), words])],
                                        cwd=str(HERE), capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
                 if r.returncode != 0 or not (tmp / "pair1" / "compare.json").is_file():
-                    raise RuntimeError(((r.stderr or "").strip().splitlines() or ["ab_compare ended with " + str(r.returncode)])[-1])
+                    raise RuntimeError(failwords.cause(r.stderr, "ab_compare ended with " + str(r.returncode), code=r.returncode))
                 (tmp / "many.json").write_text(json.dumps({"n": len(files), "names": names}, ensure_ascii=False), encoding="utf-8")
+                jobtable.lands()
                 winx.replace_dir(tmp, out)   # HERESY 3462
                 old = sorted((p for p in out.parent.iterdir() if p.is_dir() and not p.name.endswith(".part")), key=lambda p: p.stat().st_mtime)
                 for p in old[:-AB_KEEP]:
@@ -5972,9 +6417,8 @@ def ab_report(sides, names, words):
             with jobs_lock:
                 jobs.pop(jk, None)
         except Exception as e:                      # kept for the next poll to say
-            shutil.rmtree(out.with_name(key + ".part"), ignore_errors=True)
-            job.update(status="failed", error=str(e))
-    _spawn(work)
+            job_failed(job, e)
+    _spawn(work, job, out.with_name(key + ".part"))
     return dict(job, key=key)
 
 
@@ -6021,14 +6465,22 @@ def act_now():
     now = time.time()
     with jobs_lock:
         for k, v in jobs.items():
-            kind, _, name = k.partition(":")
             if v.get("status") in ("queued", "running"):
-                take = name.split(":")[0]
+                kind, what, whose = job_says(k, v)
+                take = whose if kind in ("ab", "gloss") or k.startswith("timing:rec-") else k.partition(":")[2].split(":")[0]
                 if v.get("status") == "running" and not v.get("since"):
                     v["since"] = now                          # the watch looks every second: when it was first seen running
                 since = v.get("since") or v.get("started")
-                r = {"key": k, "what": ACT_SAY.get(kind, kind), "name": take, "status": v.get("status"), "gpu": v.get("gpu"),
+                r = {"key": k, "what": what, "name": take, "title": whose, "status": v.get("status"), "gpu": v.get("gpu"),
                      "since": v.get("started"), "kind": kind, "label": v.get("label")}
+                if str(r["label"] or "").startswith(what):   # HERESY 3573: «DAW mix · DAW mix»
+                    r.update(what=r["label"], label=None)
+                if v.get("status") == "queued" and kind in NO_CARD_KINDS and not v.get("waiting"):
+                    r["turn"] = True                          # HERESY 3573: it waits its turn, no card
+                if v.get("status") == "running" and v.get("where") == "processor":   # HERESY 3599
+                    r.update(where="processor", **({"packages": True} if v.get("packages") else {}))
+                if v.get("stopping"):                         # HERESY 3573: asked to stop, not gone yet
+                    r["stopping"] = True
                 if v.get("status") == "queued" and v.get("busy") and v.get("hw") != "wait":
                     r["busy"] = v["busy"]                     # HERESY 3020 (the review): it waits for a card the user did not choose to wait for: the page asks once
                 if v.get("status") == "running" and since:
@@ -6089,8 +6541,19 @@ def venv_look():
         print(f"[lab] venv check: {e}", file=sys.stderr, flush=True)
 
 
+def act_who(r):
+    """A row of act_now in the log: what it is and whose, nothing empty between the dots (3573)."""
+    return " · ".join(str(x) for x in (r.get("what"), r.get("name") if r.get("kind") not in ("artist", "reader") else r.get("title") or r.get("label") or r.get("name")) if x)
+
+
+def ended_by_hand(status, err):
+    """HERESY 3573: a stop is said when it is asked (job_cancel, job_stop): no second line for it, and never a FAILED."""
+    return status == "failed" and err in (OFF_QUEUE, STOPPED)
+
+
 def act_look():
     """One look of act_watch (the checks call it themselves)."""
+    forget_stopped()
     if True:
         try:
             now = {r["key"]: r for r in act_now()}
@@ -6099,11 +6562,11 @@ def act_look():
                 old = seen.get(k)
                 age = time.time() - (r.get("since") or time.time())
                 if r["status"] == "running" and (old is None or old.get("status") != "running") and (r.get("gpu") is not None or age > 3 or k.startswith(("train:", "listen:"))):
-                    act_say(f"{r['what']} · {r['name']} · started" + (f" on {proc_name(r['gpu'])}" if r.get("gpu") not in (None, "cpu") else " on the CPU" if r.get("gpu") == "cpu" else ""))
+                    act_say(act_who(r) + " · started" + (f" on {proc_name(r['gpu'])}" if r.get("gpu") not in (None, "cpu") else " on the CPU" if r.get("gpu") == "cpu" else ""))
                     seen[k] = r
                 elif old is None and r["status"] == "queued":
                     # HERESY 3019 (the review): MuScriptor runs on the processor alone (its own lock): it waits its turn, never a card
-                    act_say(f"{r['what']} · {r['name']} · " + ("waits its turn" if r.get("kind") in NO_CARD_KINDS else "waits for a card"))
+                    act_say(act_who(r) + " · " + ("waits its turn" if r.get("kind") in NO_CARD_KINDS else "waits for a card"))
                     seen[k] = r
                 if k.startswith("train:") and r["status"] == "running" and r.get("steps"):
                     # HERESY 1806 (Viktor 28.10.2026: «ВО вкладке Тренера ничего нет, тогда как в других есть инфа»): its way, not its start and end
@@ -6129,19 +6592,19 @@ def act_look():
                         if ended:
                             status, err = ended
                     failed = status == "failed"
-                    if failed and err == OFF_QUEUE:              # HERESY 1165: said when it was taken off
+                    if ended_by_hand(status, err) or (jobs.get(k) or jobs.ended(k) or {}).get("said"):   # HERESY 1165: said when it was taken off; 3573: or stopped
                         pass
                     elif failed:
-                        act_say(f"{seen[k]['what']} · {seen[k]['name']} · FAILED: {err}")
+                        act_say(f"{act_who(seen[k])} · FAILED: {err}")
                         ACT.setdefault("failed_said", {})[(k, seen[k].get("since"))] = time.time()   # HERESY 3019: said once
                     elif status == "cancelled":                  # HERESY 3019: stopped by hand, not done
-                        act_say(f"{seen[k]['what']} · {seen[k]['name']} · stopped")
+                        act_say(f"{act_who(seen[k])} · stopped")
                         ACT.setdefault("failed_said", {})[(k, seen[k].get("since"))] = time.time()   # said once
                     elif kind == "train":
                         run = training.RUNS.get(name, {})
                         act_say(f"{seen[k]['what']} · {name} · {run.get('status', 'ended')} at step {run.get('step')}/{run.get('steps')}")
                     elif kind not in ("art", "video"):         # the artwork says its own end, with what the critic saw; HERESY 3020: the Videographer's wait its start
-                        act_say(f"{seen[k]['what']} · {seen[k]['name']} · done")
+                        act_say(f"{act_who(seen[k])} · done")
                         if kind in ("stems", "remaster", "upscale", "debuzz", "gate"):   # 1547
                             refined_section(seen[k]["name"])
                     del seen[k]
@@ -6150,7 +6613,8 @@ def act_look():
             print(f"[lab] activity watch: {e}", file=sys.stderr, flush=True)
 
 
-NO_CARD_KINDS = ("midi", "midiexport")   # HERESY 3019 (the review): queued, they wait their turn (MuScriptor's lock), not a card
+NO_CARD_KINDS = ("midi", "midiexport",   # HERESY 3019 (the review): queued, they wait their turn (MuScriptor's lock), not a card
+                 "remaster", "debuzz", "gate", "daw", "bounce", "eqb", "inspect", "spectrum", "midilanes", "orchestra", "ab", "plugin")   # HERESY 3573: nor do the processor's own; a plugin says its card itself
 
 
 def _act_refused(seen):
@@ -6165,11 +6629,11 @@ def _act_refused(seen):
     fresh += jobs.ended_after(t0 - 1)                    # popped since the last look: failed, or stopped by hand
     ACT["looked"] = now
     for k, status, err, started in fresh:
-        if k in seen or (k, started) in said or err == OFF_QUEUE:
+        if k in seen or (k, started) in said or ended_by_hand(status, err) or (jobs.get(k) or jobs.ended(k) or {}).get("said"):
             continue
         said[(k, started)] = now
-        kind, _, name = k.partition(":")
-        act_say(f"{ACT_SAY.get(kind, kind)} · {name.split(':')[0] or kind} · " + (f"FAILED: {err}" if status == "failed" else "stopped"))
+        _kind, what, name = job_says(k)
+        act_say(" · ".join(x for x in (what, name) if x) + " · " + (f"FAILED: {err}" if status == "failed" else "stopped"))
     for m in [m for m, t in said.items() if now - t > jobtable.KEEP]:
         del said[m]
 
@@ -6416,6 +6880,7 @@ AUDIO_TYPES = {".flac": "audio/flac", ".wav": "audio/wav", ".mp3": "audio/mpeg"}
 # HERESY 1255: the Artist rooms runs reach the labs queue, cards, activity and takes through these
 artist.setup(kit=KIT, jobs=jobs, lock=jobs_lock, wait_card=wait_card, turn=turn, free_gpu=free_gpu, say=act_say, more_gpus=more_gpus, job_cards=job_cards,
              take_dir=take_dir, pair=art_pair, copy=art_copy, painter=art_painter, py=ART_PY, refusal=art_refusal,
+             cancelled=Cancelled,                         # HERESY 3574
              outputs=OUTPUTS, frozen=lambda: collection.frozen_takes(collection.load(config_dir())),   # HERESY 1337: the art's trash
              art_remove=art_remove)                       # HERESY 1372: a cover taken off with its picture
 
@@ -6427,7 +6892,8 @@ section.setup(kit=KIT, outputs=OUTPUTS, engine=api._engine, say=act_say, config_
               # Repeat and Remove, its ledgers in cache/section-chain/
               yield_arc=arc_yield, cpu=cpu, take_dir=take_dir, takeedit=takeedit, cache=CACHE)   # HERESY 3073 (the review): the Narrator's reading too
 # HERESY 3171 (DAW Ф2·02): the DAW's re-sing sings through the Section editor's chain, splits by stems_async, its branches go to the take's trash
-daw_resing.setup(outputs=OUTPUTS, section=section, stems=stems_async, say=act_say, cache=CACHE,
+daw_resing.setup(outputs=OUTPUTS, section=section, stems=stems_async, asked_by=asked_by, stop=job_stop,   # 3573: asked once, then looked at; its split ends with it
+                 say=act_say, cache=CACHE,
                  trash=lambda names: collection.trash_move(KIT, OUTPUTS, names, config_dir()),
                  derived_delete=lambda d, bid: derived_trash.delete(d, bid),
                  frozen=lambda: collection.frozen_takes(collection.load(config_dir())),
@@ -6435,7 +6901,7 @@ daw_resing.setup(outputs=OUTPUTS, section=section, stems=stems_async, say=act_sa
 
 # HERESY 2241: the Reader's runs reach the lab's queue, cards, activity and takes through these (nothing when lab/reader.py is not here)
 if reader:
-    reader.setup(kit=KIT, jobs=jobs, lock=jobs_lock, wait_card=wait_card, turn=turn, free_gpu=free_gpu, say=act_say, outputs=OUTPUTS,
+    reader.setup(kit=KIT, jobs=jobs, lock=jobs_lock, spawn=_spawn, end=_end_processes, wait_card=wait_card, turn=turn, free_gpu=free_gpu, say=act_say, outputs=OUTPUTS,
                  config_dir=config_dir, collection=collection, slug=slug, gpus_state=gpus_state, studio_now=gpu_roles.studio_now,
                  engine_url=ENGINE_URL, unload_engine=engine_unload_for_arc, cancelled=Cancelled,
                  whisper_turn=whisper_turn, whisper_env=whisper_env, whisper_py=WHISPER_PY, whisper_dir=WHISPER_DIR,   # HERESY 2269: its transcriptions
@@ -6455,7 +6921,7 @@ def turn_holder():
     return None
 
 
-cards_busy.setup(kit=KIT, outputs=OUTPUTS, jobs=jobs, lock=jobs_lock, act_names=ACT_SAY, take_secs=take_secs, expect=act_expect, training=training,
+cards_busy.setup(kit=KIT, outputs=OUTPUTS, jobs=jobs, lock=jobs_lock, act_names=ACT_SAY, says=job_says, take_secs=take_secs, expect=act_expect, training=training,
                  training_now=training_now)   # HERESY 3020
 voiceguard.setup(kit=KIT, outputs=OUTPUTS, cache=CACHE, py=LAB_PY, jobs=jobs, lock=jobs_lock, take_dir=take_dir, own_part=collection._own_part, ready=lambda: need_stems("vocals"),
                  need=lambda: card_needs.stems("vocals", {}), roles=lambda: gpu_roles.load(KIT, training.gpus()).get("jobs") or [], claimed=claimed, claims_lock=claims_lock,
@@ -6660,10 +7126,14 @@ class Handler(BaseHTTPRequestHandler):
         return bool(why)
 
     def do_GET(self):
+        own = engine_start.own_page(self.command, urllib.parse.urlparse(self.path).path, self.headers)   # HERESY 3562: the engine is not up to pass it on
+        if own:
+            return engine_start.answer(self, KIT, own)
         if self.refused():
             return
         url = urllib.parse.urlparse(self.path)
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+        _TL.by = q.get("by", "")                                # HERESY 3573: a press, a look, the Studio itself (standing); this thread serves the next request too
         if url.path.startswith("/api/"):
             return self.api("GET", url, q, None)
         try:
@@ -6689,7 +7159,7 @@ class Handler(BaseHTTPRequestHandler):
                     src = source_of(q.get("name", ""), q.get("path", ""))[0]   # HERESY 3476: &path=, a version B streamed lifted
                     if not src:
                         return self.send(404, {"error": "no audio in this take"})
-                    if q.get("path") and src.suffix == ".flac":   # HERESY 3476: the stream is made from a WAV
+                    if src.suffix.lower() != ".wav":    # HERESY 3476: the stream is made from a WAV; 3571: a take sung to MP3 as well
                         src = eqb_wav(src)
                     try:                                    # HERESY 3289: and the equalizer's curve (eq=PRE,G1,…,G30) made in it
                         return lift_stream.send(self, src, q.get("lift"), byte_ranges.span, q.get("codec", ""), q.get("eq", ""))
@@ -6800,7 +7270,10 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/video/night":                  # HERESY 2982: the night queue, its orders and the ones finished
                 return self.send(200, vg_night.listing(KIT))
             if url.path == "/video/frames":                 # HERESY 1913: a plan's shots on their way through the Artist
-                return self.send(200, frames_job.status(KIT, q.get("name", "")))
+                st = frames_job.status(KIT, q.get("name", ""))
+                if st["state"] != "running":             # HERESY 3574: whether there is a painter at all, said before the question is asked
+                    st["missing"] = {"words": frames_job.missing(False), "hero": frames_job.missing(True)}
+                return self.send(200, st)
             if url.path == "/video/shots":                  # HERESY 1868: a take's shots on their way to H3, and its workers
                 st = h3_shots.status(KIT, q.get("name", ""))
                 if h3_shots.LIPS_OPEN:                      # HERESY 3517: whether the voice is split from the song
@@ -6901,6 +7374,8 @@ class Handler(BaseHTTPRequestHandler):
                     active = {k: v["status"] for k, v in jobs.items()}
                 if weights.running():                       # HERESY 1289: a download under way is a job too (a restart cuts it)
                     active["weights"] = "running"
+                if tour_voice.running():                    # HERESY 3589
+                    active["tour voice"] = "running"
                 if restore.busy():                          # HERESY 3485: and songs coming back from a folder
                     active["restore"] = "running"
                 for x in section.live():                    # HERESY 1790: a section, a line or a window sung anew (its own thread) too
@@ -7191,9 +7666,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(f, "audio/wav", cache="private, max-age=600")
             if url.path == "/loop":                         # HERESY 1325: a loop cut from a take's own WAV, seamless
                 d = take_dir(q.get("name", ""))
-                src = d / "audio.wav"
-                if not src.is_file():
-                    raise FileNotFoundError("this take has no audio.wav")
+                src = take_audio.wav(d, CACHE)          # HERESY 3571: a take sung to MP3 too
                 start, secs = float(q.get("start", "")), float(q.get("seconds", ""))
                 box = CACHE / "loops"
                 box.mkdir(parents=True, exist_ok=True)
@@ -7229,6 +7702,8 @@ class Handler(BaseHTTPRequestHandler):
                 if part == "sets":
                     return self.send(200, dict(training.datasets(KIT, with_runs=False), part=part))
                 return self.send(200, training.datasets(KIT))
+            if url.path == "/train/intake":                 # HERESY 3564: how far a folder of songs has come in
+                return self.send(200, train_intake.state(q.get("id", "")))
             if url.path == "/train/scan":
                 return self.send(200, training.scan(KIT, q.get("name", "")))
             if url.path == "/daw":                        # HERESY 1102: which DAWs this machine has
@@ -7280,6 +7755,11 @@ class Handler(BaseHTTPRequestHandler):
                          ".vtt": "text/vtt; charset=utf-8", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".m4a": "audio/mp4"}   # HERESY 3488: docs/tour, the Guided Tour's words and voices
                 # HERESY 2139: with its validator (asked again each time: the guide is written between builds, a 304 when it was not)
                 return byte_ranges.send(self, f, kinds.get(f.suffix.lower(), "application/octet-stream"), keyed=q.get("v", ""))
+            if url.path == "/tour/voice":                   # HERESY 3589: which rooms of the tour have their voice here in a language that ships without one
+                return self.send(200, tour_voice.state(KIT, q.get("lang", "")))
+            if url.path.startswith("/tour/voice/"):
+                lang, _, name = urllib.parse.unquote(url.path[len("/tour/voice/"):]).partition("/")
+                return byte_ranges.send(self, tour_voice.file(KIT, lang, name), "audio/ogg", keyed=q.get("v", ""))
             if url.path == "/train/trash":                  # HERESY 1090: deleted runs, kept until emptied
                 return self.send(200, training.trashed_runs(KIT))
             if url.path == "/train/file":                   # HERESY 1090: a checkpoint, downloaded under its loras/ name
@@ -7301,6 +7781,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(training.log_file(KIT, q.get("name", "")), "text/plain; charset=utf-8")   # HERESY 2934: a run with no log said so
             if url.path == "/engine/where":                # HERESY 2936, 2936b: not /listen, the player's Opus stream (1851) above
                 return self.send(200, listen.state(KIT))
+            if url.path == "/engine/start":                # HERESY 3562
+                return self.send(200, engine_start.state(KIT))
             if url.path == "/chain/batch":                  # HERESY 1562
                 return self.send(200, dict(BATCH))
             if url.path == "/chain":                        # HERESY 1054: the chain's state for a take
@@ -7531,6 +8013,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_file(p, AUDIO_TYPES.get(p.suffix.lower(), "application/octet-stream"))
             if url.path == "/spectrum":
                 r = spectrum_async(q.get("name", ""), q.get("source", ""), q.get("mode", "mono"), spec_shape(q))   # HERESY 1740: &mode=; 3289: &lift=&eq=
+                if isinstance(r, Path) and _TL.by == "look":
+                    return self.send(202, {"status": "ready"})       # HERESY 3573: the block itself under the one address the page's browser keeps it by
                 if isinstance(r, Path):
                     # HERESY 3219 (Viktor 02.12.2026 on his mobile line): its validator (a spectrum asked again is a 304), and &z=1 gzipped
                     if q.get("z") == "1":
@@ -7580,6 +8064,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         url = urllib.parse.urlparse(self.path)
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+        _TL.by = q.get("by", "")                                # HERESY 3573
         if url.path.startswith("/api/"):
             size = int(self.headers.get("Content-Length") or 0)
             if re.match(r"^/api/v\d+/takes/[^/]+/version$", url.path):   # DAW Ф5 · 07: a stem is no small JSON
@@ -7680,6 +8165,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, modartt.live(d.get("product") or q.get("product")).keep(KIT, d.get("state") or {}, str(d.get("name") or "")))   # HERESY 2036
             if url.path == "/weights/fetch":                # HERESY 1289: on the user's word; a test page fetches nothing
                 return self.send(202, weights.fetch(KIT, json.loads(body.decode("utf-8")), q.get("scope", "")))
+            if url.path == "/tour/voice/fetch":             # HERESY 3589: on the user's word; a test page fetches nothing
+                return self.send(202, tour_voice.fetch(KIT, json.loads(body.decode("utf-8") or "{}"), q.get("scope", "")))
+            if url.path == "/tour/voice/stop":
+                return self.send(200, tour_voice.stop(q.get("scope", "")))
+            if url.path == "/weights/stop":                 # HERESY 3574: the fetch or the check under way ended by hand
+                return self.send(200, weights.stop(KIT, q.get("scope", "")))
             if url.path == "/weights/access":               # night 11→12.11.2026: a licence-bound or gated extra's repos asked at their pins; nothing fetched, no token kept
                 return self.send(200, weights.access(KIT, json.loads(body.decode("utf-8") or "{}")))
             if url.path in ("/places/move", "/places/relink"):   # HERESY 1261
@@ -7781,6 +8272,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(body.decode("utf-8") or "{}")
                 fn = {"/waitguard/hold": waitguard.hold, "/waitguard/ref": waitguard.ref}.get(url.path)
                 return self.send(200, fn(data) if fn else waitguard.release(data, job_cancel))
+            if url.path == "/jobs/stop":                     # HERESY 3573: {key}: any job of the lab stopped, waiting or running
+                return self.send(200, job_stop(json.loads(body.decode("utf-8")).get("key")))
             if url.path == "/jobs/cancel":                   # HERESY 1165: {key}: a waiting job off the queue
                 return self.send(200, job_cancel(str(json.loads(body.decode("utf-8")).get("key") or "")))
             if url.path == "/take/edit":                     # HERESY 1356: {name, op: crop | remove | speed, spans, factor, abc, title}: a new take
@@ -7950,7 +8443,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/video/plan":                   # HERESY 1824: cut from the take's timing (asked for first when it has none)
                 data = json.loads(body.decode("utf-8") or "{}")
                 name = str(data.get("name", ""))
-                r = timing_async(name)
+                with asked_by(str(data.get("by") or "")):   # HERESY 3573: the page asks for the plan till the timing is there: only its first ask begins one
+                    r = timing_async(name)
                 if "rows" not in r:
                     if r.get("error"):
                         raise ValueError(r["error"])
@@ -8223,6 +8717,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(409, {"error": str(e), "processor": True})
                 act_say(f"the Bank Builder · {data.get('bank')} · {data.get('step')}" + (f" on GPU{r['gpu']}" if r.get("gpu") is not None else ""))
                 return self.send(202, r)
+            if url.path == "/train/intake/file":            # HERESY 3564: one file of a folder of songs, its bytes the body
+                return self.send(200, train_intake.put(KIT, q.get("id", ""), q.get("path", ""), body))
+            if url.path in ("/train/intake/begin", "/train/intake/folder", "/train/intake/finish", "/train/intake/stop"):
+                data, do = json.loads(body.decode("utf-8")), url.path.rsplit("/", 1)[1]
+                if do in ("begin", "folder"):
+                    return self.send(200, getattr(train_intake, do)(KIT, data, q.get("scope", "")))
+                return self.send(200, getattr(train_intake, do)(KIT, data.get("id")))
             if url.path == "/train/doctor":                 # HERESY 2351: look at a raw folder before a run (a thread; the report kept)
                 return self.send(202, dataset_doctor.start(KIT, json.loads(body.decode("utf-8"))))
             if url.path == "/train/voice":                  # HERESY 1169: measure a raw folder's voice
@@ -8444,6 +8945,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, creator_versions.post(KIT, json.loads(body.decode("utf-8")), q.get("scope", "")))
             if url.path == "/import" and bytes(body[:4]) == b"MThd":   # HERESY 3118: a MIDI file alone, a take made of it
                 return self.send(200, import_midi_take(q.get("file", "song.mid"), q.get("title", ""), body, q.get("scope", "")))
+            if url.path == "/stems/bring":                   # HERESY 3576: ?id=&n=&file=, a stem of one's own as the body; ?op=make {id, parts, title | take}; ?op=drop
+                import stems_bring
+                if q.get("op") == "make":
+                    return self.send(200, stems_bring_make(json.loads(body.decode("utf-8") or "{}") or {}, q.get("scope", "")))
+                if q.get("op") == "drop":
+                    return self.send(200, stems_bring.drop(CACHE, q.get("id", "")))
+                return self.send(200, stems_bring.part(CACHE, q.get("id", ""), q.get("n", "0"), q.get("file", "stem.wav"), body,
+                                                        held=lambda path, b: _import_no_train(path, b, None)))
             if url.path == "/daw/project":                   # HERESY 3123: {title, bpm, meter, bars | seconds}: a DAW project of its own
                 data = json.loads(body.decode("utf-8") or "{}") or {}
                 return self.send(200, daw_project.new(OUTPUTS, data.get("title"), data, name_rule.check))
@@ -8517,6 +9026,8 @@ def prune_cache():
         # HERESY 3456 (the audit of 16.12.2026): the lab's own files beside the takes' caches are no take's: the adapters' hashes and Civitai's
         # answers (artist-loras.json, lora_cache) and a recording waiting for its Whisper turn (rec-<id>.*) were deleted every hour
         if f.name in CACHE_OWN or f.name.startswith(CACHE_OWN_PREFIX):
+            continue
+        if f.name.startswith("wav-") and f.is_file() and time.time() - f.stat().st_mtime < 6 * 3600:   # HERESY 3571: an MP3 take decoded: a Remaster may be reading it now (take_audio.py keeps their number)
             continue
         if f.is_file() and not any(f.name.startswith(t + ".") for t in takes):
             f.unlink()
@@ -8605,7 +9116,24 @@ def prune_loop():
         time.sleep(3600)
 
 
+def say_faults():
+    """HERESY 3593 (the rehearsal of the Windows package, 30.12.2026: the lab ended once by itself with an access violation, 45 s after its first start, and
+    nothing said where; in 14 starts after it never again): ended from inside, Python writes where each thread stood into the lab's own log. That is its
+    stderr, or logs/lab.log where that is a window which closes with it (RuachStudio-console.cmd)"""
+    import faulthandler
+    try:
+        f = sys.stderr
+        if os.name == "nt" and f is not None and f.isatty():
+            (KIT / "logs").mkdir(exist_ok=True)
+            f = say_faults.log = open(KIT / "logs" / "lab.log", "a", encoding="utf-8")   # kept open: the handler writes to its number
+        if f is not None:
+            faulthandler.enable(f)
+    except (OSError, ValueError, AttributeError, RuntimeError):
+        pass
+
+
 if __name__ == "__main__":
+    say_faults()
     try:                             # HERESY 2330: an install of 2.0.6 moved into models/<room>/ before anything reads a weight (the engine's start waits on the same lock)
         migrate_models.auto(KIT, say=lambda s: print("[lab] " + s, file=sys.stderr, flush=True))
     except Exception as e:  # noqa: BLE001 - the lab starts all the same; the log says what stopped it
@@ -8618,6 +9146,7 @@ if __name__ == "__main__":
     perf.start(KIT, OUTPUTS)         # HERESY 1821: the machine once a minute, the folders every six hours
     places.boot()                    # HERESY 1261: a folder linked back from the record, a missing one made, a dangling one said
     restore.sweep()                  # HERESY 3485: a bringing back cut short leaves no half song
+    train_intake.sweep(KIT)          # HERESY 3564: nor a folder of songs half brought into the Trainer
     backups.start(KIT, OUTPUTS)      # HERESY 2083: the user's files checked (a broken one put back), then a snapshot every hour and every day
     collection.SAY = lambda s: print("[lab] " + s, file=sys.stderr, flush=True)
     try:                             # HERESY 2919c: the workspaces' emoji into their own field, once, before the first catalog
@@ -8648,4 +9177,6 @@ if __name__ == "__main__":
     threading.Thread(target=upscale_shots.collector, args=(KIT,), daemon=True).start()   # HERESY 1876b: and the upscales
     vg_night.start(KIT, {"more_gpus": lambda need, most, exclude: more_gpus(need, exclude=exclude, most=most, role="jobs"),   # HERESY 2982: the night queue
                          "clip": clip_ask, "clip_job": clip_job, "reel": reel_ask, "reel_job": reel_job, "say": act_say})   # HERESY 3514: the reel
-    ThreadingHTTPServer((os.environ.get("LAB_HOST", "127.0.0.1"), PORT), Handler).serve_forever()
+    room = ThreadingHTTPServer((os.environ.get("LAB_HOST", "127.0.0.1"), PORT), Handler)   # listening from here on
+    engine_start.lab_up(BORN)            # HERESY 3562
+    room.serve_forever()

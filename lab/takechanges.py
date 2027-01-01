@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+import take_audio
+
 SR, HOP, KERNEL, GAP, EDGE, FAINT = 22050, 0.25, 8.0, 4.0, 1.0, 0.15
 
 
@@ -27,9 +29,7 @@ def _load(path, offset=0.0, duration=None):
 def changes(take_dir):
     """[{t, strength}] where the take's music changes, newest kept in changes.json beside it."""
     d = Path(take_dir)
-    wav = d / "audio.wav"
-    if not wav.is_file():
-        raise FileNotFoundError("this take has no audio.wav")
+    wav = take_audio.need(d)                             # HERESY 3571
     st = wav.stat()
     keep = d / "changes.json"
     try:
@@ -89,9 +89,7 @@ def _map(x):
 def spectrogram(take_dir, t0, t1, w=320, h=80, cache=None):
     """The mel spectrogram of the take from t0 to t1 as PNG bytes, w × h (kept in cache by the take's audio and the stretch)."""
     d = Path(take_dir)
-    wav = d / "audio.wav"
-    if not wav.is_file():
-        raise FileNotFoundError("this take has no audio.wav")
+    wav = take_audio.need(d)                             # HERESY 3571
     t0, t1, w, h = float(t0), float(t1), int(w), int(h)
     if not (0 <= t0 < t1 and t1 - t0 <= 600 and 64 <= w <= 1200 and 32 <= h <= 400):
         raise ValueError("a stretch of up to ten minutes, 64 to 1200 by 32 to 400 pixels")

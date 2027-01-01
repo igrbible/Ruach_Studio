@@ -10,6 +10,7 @@ is painted again with another seed, up to TRIES times; the first spelled exactly
 reads (never shown as if it were right)."""
 import difflib, gc, os, re, subprocess
 
+import failwords
 import art_job
 
 WHERE = {"top": "At the top, across the upper part of the picture,", "middle": "In the middle of the picture,",
@@ -120,7 +121,7 @@ def read(image, on_card=True):
                         "-ngl", "99" if on_card else "0", "-c", "8192", "-n", "80", "--temp", "0"],
                        capture_output=True, text=True, timeout=300 if on_card else 600, encoding="utf-8", errors="replace")
     if r.returncode != 0:
-        raise RuntimeError("the listener could not read the picture: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-200:])
+        raise RuntimeError("the listener could not read the picture: " + failwords.cause(r.stderr, "no output", code=r.returncode))
     text = "\n".join(l.strip() for l in r.stdout.splitlines() if l.strip())
     return "" if text.upper() == "NONE" else text
 

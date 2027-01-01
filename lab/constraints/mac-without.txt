@@ -1,0 +1,3 @@
+# What a Mac goes without (HERESY 3592): diffq has no wheel for Python 3.12 there, and a Mac without Apple's developer tools cannot build one.
+# audio-separator wants its names alone, for models packed small, and none of ours is: lab/stem_engines.py's without_diffq() gives it the names.
+diffq==0.2.4 ; sys_platform != "darwin"

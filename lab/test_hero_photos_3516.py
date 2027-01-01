@@ -97,7 +97,7 @@ try:
 
     print("the painter is given both, whole")
     asked = []
-    fake = type("A", (), {"PROMPT_MAX": 4000, "draw": staticmethod(lambda b: asked.append(b) or {"id": "r"}), "run_dir": staticmethod(lambda r: r), "read": staticmethod(lambda r: {"status": "done", "pictures": []})})
+    fake = type("A", (), {"PROMPT_MAX": 4000, "H": {}, "NEED": artist.NEED, "STREAM_NEED": artist.STREAM_NEED, "QWEN": artist.QWEN, "qwen_ready": staticmethod(lambda p: p in ("qwen2512-q6", "qwen21")), "draw": staticmethod(lambda b: asked.append(b) or {"id": "r"}), "run_dir": staticmethod(lambda r: r), "read": staticmethod(lambda r: {"status": "done", "pictures": []})})
     fj.artist, fj.time = fake, type("T", (), {"time": staticmethod(time.time), "sleep": staticmethod(lambda s: None)})
 
     def ask(name, prompts, heroes):

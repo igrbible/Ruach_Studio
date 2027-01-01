@@ -17,10 +17,12 @@ The weights it trains on are Comfy-Org's repack of YuE2 (the tokenizer embedded)
 models/engine/tokenizers/yue2-mothersuperior-realaudio-tokenizer-v4/ (its repository's name). A run takes a GPU of its own for hours, so
 it does not hold the lab's heavy lock (Whisper and the stems go on beside it).
 """
-import array, json, math, os, re, shutil, signal, sqlite3, subprocess, sys, threading, time
+import array, hashlib, json, math, os, re, shutil, signal, sqlite3, subprocess, sys, threading, time, unicodedata
 from pathlib import Path
 
+import failwords
 import winx                        # HERESY 2934: the environment's Python, nvidia-smi's absence in words
+import name_rule                    # HERESY 3574: a set's and a run's name, any alphabet
 import paths as studio_paths       # HERESY 2330: where the weights live (not «paths»: paths(kit) below is this file's own)
 from trainer import lr_curve       # G9-2: the LR curve by points, a tower each (the trainer's own module)
 from trainer import head_v9        # HERESY 3328: the Trainer's one dialect of codes (the v9 head), read without torch
@@ -31,7 +33,7 @@ import save_preview                # G9-4: a short song sung with each save, thr
 AUDIO = {".wav", ".flac", ".mp3", ".ogg", ".m4a"}
 RUNS = {}            # run name -> what its watcher knows: status, step, steps, loss, log tail, VRAM peak
 LOCK = threading.Lock()
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")   # a file's plain Latin name; a set's and a run's: name_rule.plain (HERESY 3574)
 
 
 def paths(kit):
@@ -172,12 +174,12 @@ def datasets(kit, with_runs=True):
     P = paths(kit)
     raw = []
     for d in sorted(P["raw"].iterdir()) if P["raw"].is_dir() else []:
-        if d.is_dir():
+        if d.is_dir() and not d.name.startswith(".incoming-"):   # HERESY 3564: a folder of songs still on its way in (train_intake.py)
             raw.append(dict({"name": d.name, "voice": _voice(d)}, **_raw_count(d)))
     prepared = []
     for d in sorted(P["prepared"].iterdir()) if P["prepared"].is_dir() else []:
         man = d / "dataset.json"
-        if man.is_file():
+        if man.is_file() and not d.name.startswith(".") and not d.name.endswith(".part"):   # HERESY 3574: the old ones that stepped aside (.NAME.DATE.old) are no sets to choose
             st = man.stat()                                # HERESY 2655: a set's row kept by its manifest's mtime and size
             hit = _MANIFEST_ROWS.get(str(man))
             if hit and hit[0] == (st.st_mtime_ns, st.st_size):
@@ -293,7 +295,7 @@ def _plugin_call(t, verb, payload, timeout=60):
     except ValueError:
         out = None
     if not isinstance(out, dict):
-        why = (r.stderr.strip().splitlines() or ["it printed nothing"])[-1]
+        why = failwords.cause(r.stderr, "it printed nothing", code=r.returncode)
         raise RuntimeError(f"the trainer {t['id']} failed to {verb} (exit {r.returncode}): {why[:400]}")
     if out.get("error"):
         raise ValueError(str(out["error"])[:600])
@@ -341,15 +343,10 @@ def gpus():
     """HERESY 1076: the cards, their memory and what is free now, for the trainer's VRAM gate. A failure of
     nvidia-smi is said, not shown as "no GPU"."""
     try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=index,name,memory.total,memory.free", "--format=csv,noheader,nounits"],
-                             capture_output=True, text=True, timeout=20, encoding="utf-8", errors="replace").stdout
-        if out.strip().lower().startswith("no devices were found"):   # HERESY 3534: the driver's tool here, the card not
-            return {"error": winx.NO_CARDS}
-        return [{"index": int(i), "name": n.strip(), "total_mb": int(t), "free_mb": int(f)}
-                for i, n, t, f in (l.split(",") for l in out.strip().splitlines())]
-    except FileNotFoundError:                             # HERESY 2934: no NVIDIA card or driver, said so (the Windows soak: «[WinError 2]»)
-        return {"error": winx.NO_NVSMI}
-    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        return [{"index": int(i), "name": n, "total_mb": int(t), "free_mb": int(f)} for i, n, t, f in winx.smi_rows("index,name,memory.total,memory.free")]
+    except RuntimeError as e:                             # HERESY 3574: no driver (2934), no card (3534), or the driver's own words
+        return {"error": str(e)}
+    except ValueError as e:
         return {"error": f"nvidia-smi did not answer: {winx.said(e)}"}
 
 
@@ -400,13 +397,15 @@ def clean_lyrics(text):
 
 
 def _lyrics_for(f, texts):
-    """The .txt beside a track, else the longest .txt whose name begins the track's: one text per version."""
+    """The .txt beside a track, else the longest .txt whose name begins the track's: one text per version. HERESY 3564: not the text of another folder
+    that has a song of its own beside it (two albums with an 01 each, only one with words: the other's 01 was given them)."""
     own = f.with_suffix(".txt")
     if own.is_file():
         return own
     best = None
     for t in texts:
-        if f.stem.casefold().startswith(t.stem.casefold()) and (best is None or len(t.stem) > len(best.stem)):
+        if f.stem.casefold().startswith(t.stem.casefold()) and (best is None or len(t.stem) > len(best.stem)) and (
+                t.parent == f.parent or not any(t.with_suffix(x).is_file() for x in AUDIO)):
             best = t
     return best
 
@@ -442,13 +441,38 @@ def caption(style, lyrics):
 PREP = {}            # dataset name -> its preparation job
 
 
+def _set_from(d):
+    """The raw folder a prepared set was made of ("" unknown), None when no set stands there."""
+    if not d.exists() and not d.is_symlink():
+        return None
+    try:
+        return str(json.loads((d / "dataset.json").read_text(encoding="utf-8")).get("from") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def _to_wav(src, out):
+    """A track as the trainer's 48 kHz WAV; "" when it is, else what ffmpeg says of it, without its command line and paths."""
+    p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s24le", str(out)], capture_output=True, text=True, timeout=600,
+                       encoding="utf-8", errors="replace")
+    if p.returncode == 0 and Path(out).is_file():
+        return ""
+    said = [x.replace(str(src), Path(src).name).strip() for x in (p.stderr or "").splitlines() if x.strip()]
+    say = next((x for x in reversed(said) if not x.startswith(("Error opening input files", "Conversion failed"))), said[-1] if said else "no sound in it")
+    return re.sub(r"^\[[^\]]*\]\s*", "", say).replace(Path(src).name + ": ", "")[:200]
+
+
 def prepare(kit, spec):
     """spec: {from, name, style, tracks: [{file, include, style, lyrics}]}. Writes datasets/prepared/NAME/."""
     P = paths(kit)
     src = _safe_dir(P["raw"], str(spec.get("from", "")))
-    name = str(spec.get("name") or src.name)
-    if not NAME_RE.match(name):
+    name = unicodedata.normalize("NFC", str(spec.get("name") or src.name))
+    if not name_rule.plain(name):
         raise ValueError("a dataset name of letters, digits, _ . - (no spaces), up to 64")
+    # HERESY 3574: a set of this name made of another folder is never moved aside in silence: the page asks, whoever else asks says «replace»
+    was = _set_from(P["prepared"] / name)
+    if was is not None and was != src.name and not spec.get("replace"):
+        raise ValueError(f"a set named {name} is there already, made from {was or 'another folder'}: give this one a name of its own")
     tracks = [t for t in spec.get("tracks") or [] if t.get("include", True)]
     if len(tracks) < 2:
         raise ValueError("at least two tracks")
@@ -470,7 +494,7 @@ def prepare(kit, spec):
             tmp = P["prepared"] / (name + ".part")
             shutil.rmtree(tmp, ignore_errors=True)
             tmp.mkdir(parents=True)
-            rows = []
+            rows, broken = [], []
             for i, t in enumerate(tracks):
                 stem = f"{i + 1:03d}"                     # short, ASCII names: the trainer's caches key by them
                 if _parquet_ref(t["file"]):               # HERESY 1626: a row of a parquet shard, its audio out for ffmpeg
@@ -481,22 +505,27 @@ def prepare(kit, spec):
                     f = (src / t["file"]).resolve()
                     if src.resolve() not in f.parents or not f.is_file():   # HERESY 1626: a raw folder linked to the Patriot resolves there
                         raise FileNotFoundError(t["file"])
-                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(f), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s24le",
-                                str(tmp / (stem + ".wav"))], check=True, timeout=600)
+                why = _to_wav(f, tmp / (stem + ".wav"))
                 if _parquet_ref(t["file"]):
                     f.unlink()
+                job["done"] = i + 1
+                if why:                                   # HERESY 3574: every track that cannot be read, by its name, in one answer; it was ffmpeg's command line, for the first
+                    broken.append(f"{t['file']} ({why})")
+                    continue
                 text = caption(t.get("style") or spec.get("style", ""), t.get("lyrics", ""))
                 (tmp / (stem + ".txt")).write_text(text, encoding="utf-8")
                 rows.append({"stem": stem, "file": t["file"], "seconds": _seconds(tmp / (stem + ".wav")),
                              "lyrics": bool(str(t.get("lyrics") or "").strip())})
-                job["done"] = i + 1
+            if broken:
+                raise ValueError(f"{len(broken)} of {len(tracks)} tracks cannot be read as sound, untick them or put whole files in their place: " + "; ".join(broken[:8]) + (" …" if len(broken) > 8 else ""))
             Path(tmp / "dataset.json").write_text(json.dumps({"from": src.name, "style": spec.get("style", ""), "tracks": rows, "made": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False, indent=1), encoding="utf-8")
             if out.exists():                              # a set made again: the old one steps aside, whole
                 shutil.move(str(out), str(P["prepared"] / f".{name}.{time.strftime('%Y%m%d-%H%M%S')}.old"))
             tmp.rename(out)
             job.update(status="done", ended=time.time())
         except Exception as e:
-            job.update(status="failed", error=str(e))
+            shutil.rmtree(P["prepared"] / (name + ".part"), ignore_errors=True)   # HERESY 3574: no half of a set left behind
+            job.update(status="failed", error=winx.said(e))
     threading.Thread(target=work, daemon=True).start()
     return dict(job, name=name)
 
@@ -1524,7 +1553,19 @@ DONE_RE = re.compile(r"done: (\d+) steps in ")          # HERESY 1649: the train
 # lab now only starts the unit and watches it: the log file, the step log, the GPU; when the lab starts
 # again it finds the runs still going and watches them again; whoever sees a run end collects its LoRA.
 def _unit(run):
-    return "ruach-train-" + run
+    """HERESY 3574: a name in another alphabet makes a unit of its Latin rest and its sum: systemd takes ASCII alone, and escaped it would outgrow a unit's 255 signs."""
+    if NAME_RE.match(run):
+        return "ruach-train-" + run
+    rest = re.sub(r"[^A-Za-z0-9_.-]+", "-", run).strip("-.")[:40]
+    return "ruach-train-" + (rest + "-" if rest else "") + "u" + hashlib.sha256(run.encode("utf-8")).hexdigest()[:12]
+
+
+def run_of_unit(kit, rest):
+    """The run whose unit is ruach-train-REST: REST itself, or the one of another alphabet whose name gives this unit."""
+    root = paths(kit)["runs"]
+    if (root / rest).is_dir() or not re.search(r"(?:^|-)u[0-9a-f]{12}$", rest) or not root.is_dir():
+        return rest
+    return next((d.name for d in root.iterdir() if d.is_dir() and not NAME_RE.match(d.name) and _unit(d.name) == "ruach-train-" + rest), rest)
 
 
 def _systemctl(*args):
@@ -1635,10 +1676,8 @@ def _watch(kit, run):
         if state != "active":
             break
         try:
-            out = subprocess.run(["nvidia-smi", "-i", str(gpu), "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
-                                 capture_output=True, text=True, timeout=10, encoding="utf-8", errors="replace").stdout.strip()
-            job["vram_peak_mb"] = max(job["vram_peak_mb"], int(out.split()[0]))
-        except (ValueError, IndexError, OSError, subprocess.SubprocessError):
+            job["vram_peak_mb"] = max(job["vram_peak_mb"], int(winx.smi_rows("memory.used", ("-i", str(gpu)), timeout=10)[0][0]))   # HERESY 3574
+        except (ValueError, RuntimeError):
             pass
         if (meta.get("options") or {}).get("preview_saves"):   # G9-4: a new save sings its preview, one at a time
             try:
@@ -1657,7 +1696,7 @@ def _watch(kit, run):
         job["status"] = "stopped"
     elif state == "failed" or any("Traceback" in l for l in tail):
         who = "The Studio's trainer" if (meta.get("options") or {}).get("engine") == "ruach" else "AI-Toolkit"
-        job.update(status="failed", error=who + " ended badly: " + (tail[-1] if tail else "no output"))
+        job.update(status="failed", error=who + " ended badly: " + failwords.cause("\n".join(tail), "no output"))
         _systemctl("reset-failed", _unit(run) + ".service")
     else:
         # HERESY 1649: the trainer's own word: «done: N steps» (an early stop and the sound half's phase end before the planned steps)
@@ -1717,7 +1756,7 @@ def adopt(kit, every=20.0):
         if not live:
             return
         P = paths(kit)
-        for run in sorted(live):
+        for run in sorted(run_of_unit(kit, u) for u in live):   # HERESY 3574
             if run in RUNS or not (P["runs"] / run / "run.json").is_file():
                 continue
             threading.Thread(target=_watch, args=(kit, run), daemon=True).start()
@@ -1772,7 +1811,7 @@ def train(kit, spec, gpu_picker, more_cards=None):
         raise ValueError("AI-Toolkit left the Studio (13.10.2026): its own trainer trains every mode now, Direct, with a score, separated")
     own = True
     run = str(spec.get("name") or f"{dataset}-{time.strftime('%Y%m%d-%H%M')}")
-    if not NAME_RE.match(run):
+    if not name_rule.plain(run):
         raise ValueError("a run name of letters, digits, _ . - (no spaces), up to 64")
     o = dict(DEFAULTS)
     for k, v in spec.items():
@@ -1941,7 +1980,7 @@ def train(kit, spec, gpu_picker, more_cards=None):
             f.write(note + "\n")
     _systemctl("reset-failed", _unit(run) + ".service")     # a failed unit of the same name would block the name
     env = {"CUDA_VISIBLE_DEVICES": ",".join(str(c) for c in cards), "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "MODELS_PATH": str(P["models"]),
-           "HF_HOME": str(kit / "hf_cache"), "PYTHONUNBUFFERED": "1", "HF_HUB_DISABLE_PROGRESS_BARS": "1",
+           "HF_HOME": str(kit / "hf_cache"), "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", "HF_HUB_DISABLE_PROGRESS_BARS": "1",
            "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}   # HERESY 1669: no fragments (r192/r384 fits a 3090 so, 21.1 GB)
     log = d / "train.log"
     cmd = ["systemd-run", "--user", "--unit=" + _unit(run), "--working-directory=" + str(kit),
@@ -1967,7 +2006,7 @@ def _train_plugin(kit, spec, t, gpu_picker, more_cards):
     P = paths(kit)
     dataset = str(spec.get("dataset", ""))
     run = str(spec.get("name") or f"{dataset}-{time.strftime('%Y%m%d-%H%M')}")
-    if not NAME_RE.match(run):
+    if not name_rule.plain(run):
         raise ValueError("a run name of letters, digits, _ . - (no spaces), up to 64")
     with LOCK:
         if _unit_state(run) == "active":
@@ -2013,7 +2052,7 @@ def _train_plugin(kit, spec, t, gpu_picker, more_cards):
         meta["went_on_from"] = meta["step"]
     _save_meta(d, meta)
     _systemctl("reset-failed", _unit(run) + ".service")
-    env = {"CUDA_VISIBLE_DEVICES": ",".join(str(c) for c in cards), "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "PYTHONUNBUFFERED": "1",
+    env = {"CUDA_VISIBLE_DEVICES": ",".join(str(c) for c in cards), "CUDA_DEVICE_ORDER": "PCI_BUS_ID", "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8",
            **{str(k): str(v) for k, v in (plan.get("env") or {}).items()}}
     log = d / "train.log"
     cmd = ["systemd-run", "--user", "--unit=" + _unit(run), "--working-directory=" + str(kit),
@@ -2086,10 +2125,8 @@ def _watch_plugin(kit, run):
             break
         for g in cards:
             try:
-                out = subprocess.run(["nvidia-smi", "-i", str(g), "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
-                                     capture_output=True, text=True, timeout=10, encoding="utf-8", errors="replace").stdout.strip()
-                job["vram_peak_mb"] = max(job["vram_peak_mb"], int(out.split()[0]))
-            except (ValueError, IndexError, OSError, subprocess.SubprocessError):
+                job["vram_peak_mb"] = max(job["vram_peak_mb"], int(winx.smi_rows("memory.used", ("-i", str(g)), timeout=10)[0][0]))   # HERESY 3574
+            except (ValueError, RuntimeError):
                 pass
         if int(time.time()) % 60 < 10:
             m = _meta(d)
@@ -2103,7 +2140,7 @@ def _watch_plugin(kit, run):
     elif meta.get("stopping"):
         job["status"] = "stopped"
     elif state == "failed" or (not said and any("Traceback" in l for l in job["tail"])):
-        job.update(status="failed", error=f"{meta.get('engine_label') or 'The trainer'} ended badly: " + (job["tail"][-1] if job["tail"] else "no output"))
+        job.update(status="failed", error=f"{meta.get('engine_label') or 'The trainer'} ended badly: " + failwords.cause("\n".join(job["tail"]), "no output"))
         _systemctl("reset-failed", _unit(run) + ".service")
     else:
         if said:
@@ -2187,7 +2224,7 @@ LISTENERS = [
     ("Omni Q8_0 + projector f16 (llama.cpp)", _G + "Qwen2.5-Omni-7B-Q8_0.gguf", _G + "mmproj-Qwen2.5-Omni-7B-f16.gguf", 11560, 12000),
     ("Omni Q4_K_M + projector f16 (llama.cpp)", _G + "Qwen2.5-Omni-7B-Q4_K_M.gguf", _G + "mmproj-Qwen2.5-Omni-7B-f16.gguf", 8564, 9000),
 ]
-LISTEN = {}
+LISTEN, PROC = {}, {}   # HERESY 3573: PROC, a running listener's process, for its Stop
 
 
 def listeners(kit, cards=None):
@@ -2229,6 +2266,7 @@ def listen(kit, spec, gpu_picker):
             cmd += ["--mmproj", str(studio_paths.at(studio_paths.LISTENER, kit) / pick["mmproj"])]
         try:
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, encoding="utf-8", errors="replace")
+            PROC[name] = p
             try:                                    # HERESY 3469: a throw while reading ends it and closes its pipe
                 for line in p.stdout:
                     line = line.rstrip()
@@ -2238,14 +2276,29 @@ def listen(kit, spec, gpu_picker):
                         job["tail"] = (job["tail"] + [line[-300:]])[-8:]
                 rc = p.wait()
             finally:
+                PROC.pop(name, None)
                 winx.end_proc(p)
             job.update(status="done" if rc == 0 else "failed", ended=time.time())
-            if rc != 0:
-                job["error"] = job["tail"][-1] if job["tail"] else f"listener.py ended with {rc}"
+            if job.get("stopped"):                  # HERESY 3573
+                job["error"] = "stopped by hand"
+            elif rc != 0:
+                job["error"] = failwords.cause("\n".join(job["tail"]), f"listener.py ended with {rc}")
         except Exception as e:
             job.update(status="failed", error=str(e))
     threading.Thread(target=work, daemon=True).start()
     return dict(job, name=name)
+
+
+def listen_stop(name):
+    """HERESY 3573: the listener of a set stopped by hand: the drafts it had written stay."""
+    with LOCK:
+        job = LISTEN.get(name)
+        if not job or job.get("status") != "running":
+            raise FileNotFoundError("it has ended already: nothing was left to stop")
+        job["stopped"], p = True, PROC.get(name)
+    if p is not None and p.poll() is None:
+        winx.end_tree(p.pid)
+    return {"name": name}
 
 
 VOICE = {}           # raw folder name -> its voice measure (HERESY 1169)

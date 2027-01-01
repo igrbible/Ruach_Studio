@@ -219,6 +219,7 @@
       '<div class="theme-hint">Hover a theme to preview it on the page · click to keep it · Esc goes back · ☆ adds it to Favorites</div>';
     document.body.appendChild(popup);
     S.popup = popup;
+    if (window.RuachEsc) window.RuachEsc.on(popup, function () { close(true); button.focus(); });
     document.documentElement.dataset.theme = S.kept;   // at load: no redraw, the page is not painted yet
     document.documentElement.dataset.tone = (find(S.kept) || {}).dark ? "dark" : "light";   // HERESY 1167
     S.shown = S.kept;
@@ -260,12 +261,7 @@
     document.addEventListener("keydown", function (event) {
       if (popup.hidden) return;
       var inSearch = event.target.classList && event.target.classList.contains("theme-search");
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        close(true);
-        button.focus();
-      } else if (/^Arrow(Up|Down|Left|Right)$/.test(event.key) && !(inSearch && /Left|Right/.test(event.key))) {
+      if (/^Arrow(Up|Down|Left|Right)$/.test(event.key) && !(inSearch && /Left|Right/.test(event.key))) {
         event.preventDefault();
         move(event.target.closest ? event.target.closest(".theme-choice") : null, event.key);
       }

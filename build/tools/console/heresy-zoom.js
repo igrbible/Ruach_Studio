@@ -30,6 +30,7 @@
       '</div>' +
       '<div class="hz-scroll"><div class="hz-stage"></div></div>';
     document.body.appendChild(view);
+    RuachEsc.on(view, close);
     view.querySelector('[data-hz="in"]').addEventListener("click", function () { zoomAt(cur.scale * 1.25); });
     view.querySelector('[data-hz="out"]').addEventListener("click", function () { zoomAt(cur.scale / 1.25); });
     view.querySelector('[data-hz="fit"]').addEventListener("click", function () { zoomAt(1); });
@@ -70,8 +71,7 @@
     });
     document.addEventListener("keydown", function (event) {
       if (view.hidden) return;
-      if (event.key === "Escape") { close(); event.preventDefault(); event.stopPropagation(); }
-      else if (event.key === "+" || event.key === "=") zoomAt(cur.scale * 1.25);
+      if (event.key === "+" || event.key === "=") zoomAt(cur.scale * 1.25);
       else if (event.key === "-") zoomAt(cur.scale / 1.25);
       else if (event.key === "0") zoomAt(1);
     });

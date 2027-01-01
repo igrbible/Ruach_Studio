@@ -160,9 +160,9 @@
       slot.querySelector(".ana-hbody").innerHTML = harmonicsHtml(r);
       draw(true);
     }
-    function measure(first) {
-      return fetch(q + (first ? "&cached=1" : ""), { priority: "low" }).then(function (r) {
-        if (first && r.status === 204) { slot.querySelector(".ana-hbody").innerHTML = '<p class="ana-none is-wait">' + esc(tt("Forge is listening for held tones…")) + "</p>"; return measure(false); }
+    function measure(first, begin) {                       // first: is it kept already; begin: measured for this window; then looked at (HERESY 3573)
+      return fetch(q + (first ? "&cached=1" : window.HeresyJobs.by(begin)), { priority: "low" }).then(function (r) {
+        if (first && r.status === 204) { slot.querySelector(".ana-hbody").innerHTML = '<p class="ana-none is-wait">' + esc(tt("Forge is listening for held tones…")) + "</p>"; return measure(false, true); }
         return r.json().then(function (b) {
           if (r.status === 202) return later();
           if (!r.ok) throw new Error(b.error || r.status);

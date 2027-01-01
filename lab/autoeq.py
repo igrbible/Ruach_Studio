@@ -32,6 +32,7 @@ from pathlib import Path
 import numpy as np
 
 import eqlib
+import jobtable
 
 KIND, HEAD, FILE = "eqb", "eqb-", "eq.flac"
 DEFAULT = "tame_sand"   # no word known: the lightest cut where our renders stand over real recordings (measured 06.12.2026: +2 to +5 dB at 4–16 kHz)
@@ -136,6 +137,7 @@ def _pass(audio, p, sink=None, gain=1.0):
         a = b = at = bt = 0.0
         ta = tb = np.zeros((0, ch))
         for x in f.blocks(blocksize=1 << 18, dtype="float64", always_2d=True):
+            jobtable.still()                             # HERESY 3573: made in the lab's own thread: a Stop is asked after at every block
             y = sh.run(x).reshape(-1, ch)
             frames += len(x)
             if sink is None:
@@ -211,6 +213,7 @@ def make(take, audio, p, auto=None):
                "files": [{"name": "EQ · " + p["name"], "file": FILE, "path": f"derived/{vid}/{FILE}", "seconds": m["seconds"]}],
                "took": round(time.time() - t0, 2), "made_at": time.time(), "created": time.strftime("%Y-%m-%d %H:%M")}
         (tmp / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
+        jobtable.lands()
         if out.exists():                                 # the user's own curve, changed since: the version of the old one to the branch's own trash
             import derived_trash
             derived_trash.delete(take, vid)

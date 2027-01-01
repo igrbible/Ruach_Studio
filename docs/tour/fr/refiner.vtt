@@ -1,0 +1,193 @@
+WEBVTT
+Kind: captions
+Language: fr
+Title: L'Affineur
+Voice: refiner.opus
+
+NOTE title: L'Affineur
+
+room
+00:00:00.000 --> 00:00:04.624
+Voici l'Affineur, où une chanson finie reçoit son éclat.
+
+room.2
+00:00:05.044 --> 00:00:13.312
+Ici, tu écoutes de près, tu répares ce qui gêne l'oreille, et tu amènes la chanson au volume d'un disque terminé.
+
+room.3
+00:00:13.732 --> 00:00:25.081
+Et dans cette salle, tu peux oser. Ta chanson elle-même n'est jamais modifiée. Tout ce que tu fais ici devient un nouveau fichier à côté d'elle.
+
+NOTE title: Ce qui entre, ce qui sort
+
+links
+00:00:25.831 --> 00:00:39.223
+Les chansons viennent ici de chez le Musicien. Là-bas, fais un clic droit sur une chanson de la liste et choisis « Affiner », vers le haut de son menu. Cela amène la chanson dans cette salle.
+
+links.2
+00:00:39.643 --> 00:00:49.897
+Une chanson venue d'ailleurs est la bienvenue aussi. La boîte « Importer une Piste » prend un fichier son ordinaire et en fait une des tiennes.
+
+links.3
+00:00:50.317 --> 00:00:55.987
+Ce que tu fais ici reste avec sa chanson, et tu peux le télécharger à tout moment.
+
+NOTE title: Choisis une chanson
+
+pick
+00:00:56.737 --> 00:01:03.171
+Choisis d'abord ce que tu vas polir. La liste de droite est là pour cela, et un clic suffit.
+
+pick.2
+00:01:03.591 --> 00:01:14.471
+Dans cette salle, elle ne montre que les chansons que tu as déjà polies. Si elle paraît vide, appuie en haut sur « Affinées », et les autres apparaissent aussi.
+
+NOTE title: La table
+
+canvas
+00:01:15.221 --> 00:01:27.746
+Voici ta table. Presque chaque boîte qui s'y trouve est une étape : l'une retire un frisson métallique, une autre sépare la chanson, une troisième règle son volume.
+
+canvas.2
+00:01:28.166 --> 00:01:34.833
+Clique sur une boîte, et elle s'ouvre. Ferme-la, et tu es de nouveau à la table.
+
+canvas.3
+00:01:35.253 --> 00:01:55.538
+Il y a beaucoup de boîtes, mais cinq font presque tout le bien, et celles-là, nous irons les voir. Les autres peuvent attendre un soir de pluie : « Paroles » vérifie que les mots ont été chantés comme tu les as écrits, et « Passerelle numérique » donne à une chanson la couleur de la bande ou du vinyle.
+
+NOTE title: Regarde avant de réparer
+
+look
+00:01:56.288 --> 00:02:09.675
+Un bon médecin regarde d'abord. La boîte « Défauts » cherche ce qui cloche dans le son : une note qui traîne sans fin, des clics, un grésillement là où c'est trop fort.
+
+look.2
+00:02:10.095 --> 00:02:21.264
+Appuie sur « Inspecter », et tu reçois la liste de ce qu'elle a trouvé. Là où un temps est noté à côté d'un défaut, appuie dessus, et tu entends cet endroit précis.
+
+look.3
+00:02:21.684 --> 00:02:28.197
+Si rien de tout cela ne te gêne, laisse les choses en paix. Ton oreille a le dernier mot.
+
+NOTE title: Le frisson métallique
+
+debuzz
+00:02:28.947 --> 00:02:37.963
+Les chansons faites ici ont parfois un fin frisson métallique dans les aigus, comme une feuille d'aluminium qui tremble.
+
+debuzz.2
+00:02:38.383 --> 00:02:46.500
+« Antibourdon » le retire. La force est déjà réglée à quatre-vingts pour cent, et c'est un bon endroit où la laisser.
+
+debuzz.3
+00:02:46.920 --> 00:02:53.952
+Pour une chanson faite au Studio, commence par cette étape. Une piste venue d'ailleurs n'en a pas besoin.
+
+NOTE title: Séparer la chanson
+
+stems
+00:02:54.702 --> 00:03:01.440
+Ici, une chanson se sépare en stems. Un stem, c'est une partie toute seule.
+
+stems.2
+00:03:01.860 --> 00:03:25.346
+Quatre suffisent pour commencer : la voix, la batterie, la basse, et tout le reste. Huit séparent aussi la voix principale des chœurs, et la guitare, le piano et les vents les uns des autres. Pour cela, le Studio a besoin de modèles supplémentaires, et s'ils ne sont pas encore là, il te dit où les prendre.
+
+stems.3
+00:03:25.766 --> 00:03:31.536
+Si tu as déjà retiré le frisson, choisis d'abord ce fichier-là, sous « Source ».
+
+stems.4
+00:03:31.956 --> 00:03:44.337
+Sur une bonne carte graphique, cela prend plusieurs minutes. Ensuite, tu peux relever la voix, calmer la batterie, ou garder la musique seule et chanter dessus toi-même.
+
+NOTE title: Un peu plus d'air
+
+upscale
+00:03:45.087 --> 00:03:56.639
+Parfois, une chanson sonne comme si une mince couverture était posée dessus. « Suréchantillonnage » redessine le tout haut du son, et l'air revient.
+
+upscale.2
+00:03:57.059 --> 00:04:06.585
+Ce qui est plus bas reste comme avant. Commence par « Léger », le choix le plus doux, et prends la meilleure des deux variantes que tu reçois.
+
+upscale.3
+00:04:07.005 --> 00:04:12.493
+Il prend son temps. Si la chanson est déjà assez brillante, passe ton chemin.
+
+NOTE title: La dernière touche
+
+remaster
+00:04:13.243 --> 00:04:23.122
+« Remastering » vient d'ordinaire vers la fin. Il nettoie un peu la chanson et l'amène à peu près au volume où jouent les services de streaming.
+
+remaster.2
+00:04:23.542 --> 00:04:29.437
+Si sa source est un jeu de stems, il équilibre au passage la voix et les instruments.
+
+remaster.3
+00:04:29.857 --> 00:04:47.546
+Une case ici mérite un coup d'œil : « 432 Hz ». Elle est cochée dès le départ, et elle rend toute la chanson un rien plus grave et plus lente. Si quelqu'un doit jouer avec, sur un instrument accordé, décoche-la.
+
+NOTE title: Des chemins tout prêts
+
+way
+00:04:48.296 --> 00:04:57.394
+Tu n'as pas besoin d'appuyer sur les étapes une par une. Une chaîne d'étapes s'appelle un chemin, et ici tu en choisis un tout prêt.
+
+way.2
+00:04:57.814 --> 00:05:18.975
+« Polissage rapide » retire le frisson et règle le volume. Celui qui s'appelle « Chanson : stems et remastering » va au fond des choses : il sépare la chanson en huit stems, la répare et la remonte. Il prend plus de temps, et il lui faut ces modèles supplémentaires.
+
+way.3
+00:05:19.395 --> 00:05:23.200
+Pour ta toute première chanson, prends « Polissage rapide ».
+
+NOTE title: Parcours le chemin
+
+run
+00:05:23.950 --> 00:05:31.278
+Puis appuie sur ce bouton, et les étapes s'enchaînent toutes seules. La boîte dont c'est le tour s'illumine.
+
+run.2
+00:05:31.698 --> 00:05:37.255
+Inutile d'attendre à côté. Va dans une autre salle, écris la chanson suivante.
+
+NOTE title: Ce qui en est sorti
+
+tree
+00:05:38.005 --> 00:05:56.377
+Tout ce qui a été fait à partir de la chanson se rassemble ici, comme les branches d'un arbre. L'original se tient en haut, et chaque version a son propre lecteur, et un bouton qui la télécharge, avec la sorte de fichier écrite dessus, FLAC par exemple.
+
+tree.2
+00:05:56.797 --> 00:06:06.805
+Appuie sur « Tout comparer », et elles jouent dans une seule fenêtre. Passe de l'une à l'autre au milieu d'une phrase, et tu entends aussitôt ce qui a changé.
+
+tree.3
+00:06:07.225 --> 00:06:15.338
+Un avertissement. Plus fort paraît toujours meilleur au début. Demande-toi laquelle tu aimerais réentendre demain.
+
+NOTE title: Un chemin à toi
+
+own
+00:06:16.088 --> 00:06:27.903
+Une fois que tu connais les étapes, tu peux tracer ton propre chemin. Tire un fil du point d'une boîte au point de la suivante, et le son passera dans cet ordre.
+
+own.2
+00:06:28.323 --> 00:06:34.421
+Un seul clic sur un fil, et il est coupé. Contrôle et Z le font revenir.
+
+own.3
+00:06:34.841 --> 00:06:39.859
+Rien ne presse avec cela. Beaucoup de chansons n'en ont jamais besoin.
+
+NOTE title: Et maintenant, où aller ?
+
+bye
+00:06:40.609 --> 00:06:53.419
+Voilà l'Affineur. Choisis une chanson, passe un polissage rapide, compare, et garde la version que tu préfères. Parfois, c'est l'original, et c'est une bonne réponse aussi.
+
+bye.2
+00:06:53.839 --> 00:07:04.201
+Une boîte mérite sa propre visite, la DAW. Là, tu mélanges les parties de la chanson de tes propres mains. On regarde à l'intérieur ?

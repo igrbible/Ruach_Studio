@@ -11,6 +11,7 @@
 // HeresyDialog.choose(text, items, {cancel, more, filter}) -> Promise<value|null> (HERESY 1167): a list to pick from, one
 // click picks; items [{value, label, depth, current, note}]; more [{label, value}]: buttons under the list; a filter
 // field above the list when it is long; an item's cls and opts.boxCls (HERESY 3131): classes of its own on its row and on the box
+// opts.hold(yes) (HERESY 3576): asked before confirm closes, by its button (true) or by Esc, Cancel and a click beside it (false); true keeps it open
 // The first paragraph of the text is the title, the rest the explanation. Enter answers yes (or
 // gives the field), Esc answers no; a click beside the box is no as well. One dialog at a time.
 (function () {
@@ -160,6 +161,7 @@
       // changed words go (a click beside it, Esc, Cancel); unchanged, it closes at once
       var initial = input ? input.value : null, guarded = kind === "prompt" && (!!opts.area ? opts.guard !== false : opts.guard === true);   // HERESY 2039: one line when told
       function dismiss() {
+        if (opts.hold && opts.hold(false)) return;       // HERESY 3576: a dialog that is still at work (files on their way) decides itself whether it may close
         if (!guarded || !input || input.value === initial) return done(false);
         var g = back.querySelector(".hd-guard");
         if (g) { g.querySelector(".hd-guard-back").focus(); return; }
@@ -185,8 +187,8 @@
         if (input) input.focus();
       }
       function done(yes) {
+        if (yes === true && opts.hold && opts.hold(true)) return;   // HERESY 3576: its button starts work the dialog shows, and closes when that is done
         if (yes === true && nameOpts && input && nameCheck()) { input.focus(); return; }   // HERESY 2462: never a refused name, never a quiet change
-        document.removeEventListener("keydown", key, true);
         back.classList.add("is-leaving");
         setTimeout(function () { back.remove(); }, 120);
         if (before && before.focus) { try { before.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
@@ -196,8 +198,7 @@
       // the buttons; Enter presses the one in focus (with arrows it may be another than Yes), else Yes as before
       function key(e) {
         var buttons = Array.prototype.slice.call(back.querySelectorAll(".hd-acts:not([hidden]) button")), at = buttons.indexOf(document.activeElement);   // HERESY 2001: the guard's when it asks
-        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (back.querySelector(".hd-guard")) unguard(); else if (!opts.must) dismiss(); }
-        else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && document.activeElement !== input && buttons.length > 1) {
+        if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && document.activeElement !== input && buttons.length > 1 && !(opts.hold && document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) {   // HERESY 3576: a dialog with fields of its own keeps their arrows
           e.preventDefault(); e.stopPropagation();
           var to = at < 0 ? buttons.length - 1 : (at + (e.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length;
           buttons[to].focus();
@@ -210,8 +211,8 @@
           if (at >= 0 && !buttons[at].classList.contains("hd-yes")) buttons[at].click(); else done(true);
         }
       }
-      document.addEventListener("keydown", key, true);
-      back.addEventListener("mousedown", function (e) { if (e.target === back && !opts.must) dismiss(); });   // HERESY 2001: through the guard
+      RuachEsc.on(back, function () { if (back.querySelector(".hd-guard")) unguard(); else if (!opts.must) dismiss(); },
+        { keys: key, beside: function () { if (!opts.must) dismiss(); } });   // HERESY 2001: through the guard; 3570: its keys and presses are no window's under it
       back.querySelector(".hd-yes").addEventListener("click", function () { done(true); });
       var no = back.querySelector(".hd-no"), alt = back.querySelector(".hd-alt");
       if (no) no.addEventListener("click", function () { dismiss(); });
@@ -337,7 +338,6 @@
       if (petals) wirePetals(back.querySelector(".hd-box"), 0);
       function levelOf(el) { var p = el && el.closest ? el.closest(".hd-petal") : null; return p ? +p.dataset.level + 1 : 0; }
       function done(v) {
-        document.removeEventListener("keydown", key, true);
         back.classList.add("is-leaving");
         setTimeout(function () { back.remove(); }, 120);
         if (before && before.focus) { try { before.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
@@ -345,8 +345,8 @@
       }
       function key(e) {
         var a = document.activeElement, inPetal = !!(a && a.closest && a.closest(".hd-petal"));
-        // HERESY 2956: in a petal Esc and ← close it, back to its row; → on a row with a petal opens it
-        if (open.length && (e.key === "Escape" || (e.key === "ArrowLeft" && inPetal))) {
+        // HERESY 2956: in a petal ← closes it (Esc too), back to its row; → on a row with a petal opens it
+        if (open.length && e.key === "ArrowLeft" && inPetal) {
           e.preventDefault(); e.stopPropagation();
           var L = inPetal ? levelOf(a) - 1 : open.length - 1, row = open[L] ? open[L].row : null;
           closePetals(L);
@@ -363,7 +363,6 @@
           if (pn) pn.focus();
           return;
         }
-        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); return; }
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
           var list = shown(), at = list.indexOf(document.activeElement);
@@ -375,8 +374,12 @@
           if (first) done(items[+first.dataset.i].value);
         }
       }
-      document.addEventListener("keydown", key, true);
-      back.addEventListener("mousedown", function (e) { if (e.target === back) done(null); });
+      RuachEsc.on(back, function () {                 // HERESY 2956: a petal first, back to its row
+        if (!open.length) return done(null);
+        var a = document.activeElement, L = a && a.closest && a.closest(".hd-petal") ? levelOf(a) - 1 : open.length - 1, row = open[L] ? open[L].row : null;
+        closePetals(L);
+        if (row) { var rb = row.querySelector(".hd-item"); if (rb) rb.focus(); }
+      }, { keys: key, beside: function () { done(null); } });
       rows.forEach(function (r) { r.addEventListener("click", function () { if (!items[+r.dataset.i].muted) done(items[+r.dataset.i].value); }); });   // HERESY 2956: a muted row says why in its tip
       Array.prototype.forEach.call(back.querySelectorAll(".hd-item-act"), function (b) { b.addEventListener("click", function () { done(items[+b.dataset.a].act.value); }); });   // HERESY 2872
       if (opts.wave && opts.wave.forItem) rows.forEach(function (r) {   // HERESY 1729: the row under the pointer (or in focus) marks its own
@@ -432,18 +435,15 @@
         if (opts.wave) waveDraw(back, opts, opts.wave.forValues ? opts.wave.forValues(values()) : null);   // HERESY 1729: the ticks marked
       }
       function done(v) {
-        document.removeEventListener("keydown", key, true);
         back.classList.add("is-leaving");
         setTimeout(function () { back.remove(); }, 120);
         if (before && before.focus) { try { before.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
         resolve(v);
       }
       function key(e) {
-        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); }
-        else if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); done({ values: values(), logic: logic }); }
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); done({ values: values(), logic: logic }); }
       }
-      document.addEventListener("keydown", key, true);
-      back.addEventListener("mousedown", function (e) { if (e.target === back) done(null); });
+      RuachEsc.on(back, function () { done(null); }, { keys: key, beside: function () { done(null); } });
       back.addEventListener("click", function (e) { var b = e.target.closest(".hd-logic-b"); if (b) { logic = b.dataset.logic; paint(); } });
       boxes.forEach(function (b) { b.addEventListener("change", paint); });
       back.querySelector(".hd-clear").addEventListener("click", function () { boxes.forEach(function (b) { b.checked = false; }); paint(); });

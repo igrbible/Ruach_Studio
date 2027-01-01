@@ -15,6 +15,7 @@ GUESSED of it while another part exists. All of them guessed: no choice is made 
     at(rows, lyrics, seconds, bars, ear, t)   the part that starts at the playhead"""
 import re
 import subprocess
+import failwords
 
 LEAST, MOST, TARGET = 15.0, 30.0, 22.0
 CHORUS = 0.6                                             # this much of a part in a chorus makes it a chorus's part
@@ -112,7 +113,7 @@ def listen(audio):
     import numpy as np
     p = subprocess.run(["ffmpeg", "-v", "error", "-i", str(audio), "-map", "0:a:0", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, timeout=600)
     if p.returncode != 0 or len(p.stdout) < 4 * SR:
-        raise RuntimeError("ffmpeg, the take's sound: " + (p.stderr.decode("utf-8", "replace").strip()[-300:] or "no sound"))
+        raise RuntimeError("ffmpeg, the take's sound: " + failwords.cause(p.stderr, "no sound", code=p.returncode))
     return Ear(np.frombuffer(p.stdout, dtype="<f4"))
 
 
@@ -320,7 +321,9 @@ def rows_in(rows, a, b):
     out = []
     for r in rows or []:
         s, e = r.get("start"), r.get("end")
-        if s is None or e is None or min(float(e), b) - max(float(s), a) < 0.5 * max(0.01, float(e) - float(s)):
+        if s is None or e is None:
+            continue
+        if not a <= float(s) < b if float(e) <= float(s) else min(float(e), b) - max(float(s), a) < 0.5 * max(0.01, float(e) - float(s)):   # HERESY 3574: a line of no length is in or out by its moment
             continue
         q = dict(r, start=round(max(0.0, float(s) - a), 3), end=round(min(b, float(e)) - a, 3))
         if r.get("tt"):

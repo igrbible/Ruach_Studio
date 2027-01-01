@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,7 +22,7 @@ import (
 	"github.com/igrbible/ruach-launcher/internal/app"
 )
 
-// Layout is the Studio's folder as the Windows zip lays it out: the exe at its top beside RuachStudio.cmd.
+// Layout is the Studio's folder as the Windows zip lays it out: the exe at its top, alone of its name (HERESY 3593).
 type Layout struct {
 	Root string
 	Win  bool   // the Python of a Windows .venv (Scripts\python.exe), else bin/python
@@ -50,9 +51,43 @@ func (l Layout) Logs() string    { return l.at("logs") }
 // InstallDone: the launcher's mark that install.ps1 ended whole, the models a song needs among it (HERESY 2928b): .venv alone is no install
 func (l Layout) InstallDone() string { return l.at(".venv", "ruach-install-done") }
 
-// InstallStopped: the exit code of the last install that stopped (HERESY 3302), so the next start's question says what is missing: 3 the
+// InstallStopped: the exit code of the last install that stopped (HERESY 3302), and the version it was for, so the next start's question says what is missing: 3 the
 // Python packages (setup_win.py), 5 the models declined (fetch_models.py), else either; gone once an install ends whole
 func (l Layout) InstallStopped() string { return l.at(".venv", "ruach-install-stopped") }
+
+// ModelSet: which of the two sets the first start was asked for, «song» or «all», as fetch-models.sh and fetch_models.py keep it (HERESY 3539)
+func (l Layout) ModelSet() string { return l.at("user", "model-set") }
+
+// KeptSet is the choice kept there, "" when there is none.
+func (l Layout) KeptSet() string {
+	b, err := os.ReadFile(l.ModelSet())
+	if err != nil {
+		return ""
+	}
+	if s := strings.TrimSpace(string(b)); s == "song" || s == "all" {
+		return s
+	}
+	return ""
+}
+
+// FirstSets: the two sets' bytes at a quant, from launcher\first-sets.tsv; 0, 0 when it does not say.
+func (l Layout) FirstSets(quant string) (song, all int64) {
+	b, err := os.ReadFile(l.at("launcher", "first-sets.tsv"))
+	if err != nil {
+		return 0, 0
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 5 && f[0] == quant {
+			s, e1 := strconv.ParseInt(f[2], 10, 64)
+			a, e2 := strconv.ParseInt(f[4], 10, 64)
+			if e1 == nil && e2 == nil {
+				return s, a
+			}
+		}
+	}
+	return 0, 0
+}
 
 // InstallLog: what the install's console showed, kept by install.ps1 (HERESY 3301)
 func (l Layout) InstallLog() string { return filepath.Join(l.Logs(), "install.log") }
@@ -75,7 +110,7 @@ func versionWord(v string) string {
 	return v
 }
 
-// Certifi: uv's Python on a fresh Windows trusts no root yet, so every Python of the Studio takes certifi's bundle (RuachStudio.cmd, 2649).
+// Certifi: uv's Python on a fresh Windows trusts no root yet, so every Python of the Studio takes certifi's bundle (launcher\RuachStudio-console.cmd, 2649).
 func (l Layout) Certifi() string {
 	if l.Win {
 		return l.at(".venv", "Lib", "site-packages", "certifi", "cacert.pem")
@@ -164,7 +199,7 @@ type Config struct {
 func (c Config) URL() string    { return fmt.Sprintf("http://127.0.0.1:%d/", c.Port) }
 func (c Config) LabURL() string { return fmt.Sprintf("http://127.0.0.1:%d/", c.LabPort) }
 
-// Defaults: the units' and RuachStudio.cmd's numbers.
+// Defaults: the units' and launcher\RuachStudio-console.cmd's numbers.
 func Defaults(l Layout, version string) Config {
 	return Config{Layout: l, Version: version, Port: 7777, LabPort: 41870, EngineWait: 8 * time.Minute, LabWait: 2 * time.Minute,
 		HealthEvery: 2 * time.Second, RestartDelay: 5 * time.Second, QuickExit: 30 * time.Second, QuickExits: 5, LogMax: 16 << 20}
@@ -202,6 +237,9 @@ func (s *Studio) services() (*Service, *Service) {
 		}
 		env = append(env, runtimeEnv(l, os.Getenv("PATH"))...) // HERESY 2989: the package's programs (ffmpeg, FluidSynth) first on PATH
 		labEnv, engEnv := append([]string{}, env...), append([]string{}, env...)
+		// HERESY 3593 (the rehearsal of 30.12.2026: the lab ended once by itself, exit 3221225477, an access violation, and nothing said where): Python
+		// writes every thread's stack to its stderr, logs\lab.log, when it is ended so
+		labEnv = append(labEnv, "PYTHONFAULTHANDLER=1")
 		if s.Cfg.LabPort != 41870 {
 			labEnv = append(labEnv, fmt.Sprintf("LAB_PORT=%d", s.Cfg.LabPort))
 		}
@@ -269,12 +307,28 @@ func (s *Studio) Ensure(ctx context.Context) error {
 	return err
 }
 
+// noFit: one of the packages has no version that fits (setup_win.py's exit 6, HERESY 3592: numpy 2.6.0 of 28.12.2026 left every new install without a
+// set of packages, and the box spoke of a slow line): one more try does not help, and the reader is not sent to his internet line
+const noFit = "The Studio's Python packages did not install: one of them has no version that fits this Studio. This is ours to mend, not your internet line. Please send us logs\\install.log, and look at the release page for a fix."
+
+// stoppedCode is the exit code the last install left behind; 6 speaks of one version's packages, so in a folder that holds another now it is nothing
+func (l Layout) stoppedCode() string {
+	b, _ := os.ReadFile(l.InstallStopped())
+	f := strings.Fields(string(b))
+	if len(f) == 0 || (f[0] == "6" && len(f) > 1 && f[1] != l.Version()) {
+		return ""
+	}
+	return f[0]
+}
+
 // stopWord is the start's question after an install that stopped: what is missing, by the stopped install's exit code (HERESY 3302: the
 // VM round 3's packages had failed and the question spoke of the models alone)
 func stopWord(code string) string {
 	switch code {
 	case "5":
 		return "The install stopped before its end: the models a song needs were not downloaded, and the Studio cannot sing without them.\n\nGo on with it now? A console window shows each step and asks about the models."
+	case "6":
+		return noFit + "\n\nThis folder still holds the same version, so the same will most likely happen again. Try it all the same? A console window shows each step."
 	case "3":
 		return "The install stopped before its end: the Studio's Python packages did not all come (on a slow or broken line most often), and the Studio cannot start without them.\n\nGo on with it now? A console window shows each step; what came already stays, and the models a song needs are asked about after the packages."
 	}
@@ -310,8 +364,159 @@ func installSaid(path string, since time.Time, n int) string {
 	return strings.Join(lines, "\n")
 }
 
+// cardQuant is the backbone's quant for the first NVIDIA card's memory, as launcher/fetch_models.py takes it; "" when none answers (an AMD or
+// Intel card's memory is asked later, by the Studio's own Python: HERESY 3535)
+func (s *Studio) cardQuant() string {
+	out, err := s.P.Output(10*time.Second, "nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits")
+	if err != nil {
+		return ""
+	}
+	mb, err := strconv.Atoi(strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), "\n", 2)[0]))
+	switch {
+	case err != nil || mb <= 0:
+		return ""
+	case mb >= 23000:
+		return "BF16"
+	case mb >= 7000:
+		return "Q8_0"
+	case mb >= 4500:
+		return "Q6_K"
+	}
+	return "Q5_K_M"
+}
+
+func gbytes(n int64) string { return fmt.Sprintf("%.1f GB", float64(n)/1e9) }
+
+// minutes: how long n bytes take at 100 Mbit/s
+func minutes(n int64) string {
+	m := int(float64(n)*8/100e6/60 + 0.5)
+	if m <= 1 {
+		return "about a minute"
+	}
+	return fmt.Sprintf("about %d minutes", m)
+}
+
+// firstQuestion: the first start's two buttons, «Sing now» and «Everything» (HERESY 3539), each with its gigabytes and minutes for this card;
+// where no NVIDIA card answers, what the smallest and the usual card take
+func (s *Studio) firstQuestion() app.Question {
+	l := s.Cfg.Layout
+	now, whole, t1, t2 := "", "", "", ""
+	// HERESY 3595: no model of ours at Q5_K_M: a small card gets m-a-p's; where no card has answered yet, it may be either
+	model, beside := "The Studio's own model and its decoders", ", and m-a-p's own YuE2-3B beside ours"
+	q := s.cardQuant()
+	switch q {
+	case "Q5_K_M":
+		model, beside = "m-a-p's YuE2-3B, small enough for this card, and the decoders", ""
+	case "":
+		model, beside = "The Studio's own model and its decoders (without a graphics card m-a-p's YuE2-3B, which is smaller)", ", and with a card m-a-p's own YuE2-3B beside ours"
+	}
+	if q != "" {
+		if a, b := l.FirstSets(q); a > 0 {
+			now, whole, t1, t2 = " · "+gbytes(a), " · "+gbytes(b), minutes(a), minutes(b)
+		}
+	} else if a, b := l.FirstSets("Q5_K_M"); a > 0 {
+		if c, d := l.FirstSets("Q8_0"); c > 0 {
+			now, whole = fmt.Sprintf(" · %.0f to %s", float64(a)/1e9, gbytes(c)), fmt.Sprintf(" · %.0f to %s", float64(b)/1e9, gbytes(d))
+			t1, t2 = minutes(c)+" at most", minutes(d)+" at most"
+		}
+	}
+	at := func(t, tail string) string {
+		if t == "" {
+			return ""
+		}
+		return " " + strings.ToUpper(t[:1]) + t[1:] + tail + "."
+	}
+	return app.Question{Title: "Ruach Studio's first start", Head: "What shall come now?",
+		Text: "The first start brings the Studio's own Python and packages into this folder (a few GB, 5 to 15 minutes), then the models. Nothing is installed for the whole computer. A console window shows each step.",
+		Buttons: []app.Button{
+			{Label: "Sing now" + now, Note: model + ": every song from words, its score, your LoRAs." + at(t1, " at 100 Mbit/s")},
+			{Label: "Everything" + whole, Note: "That, and covers and scores from a recording" + beside + "." + at(t2, "")},
+		},
+		Foot: "What you leave out says so in its room, with a button that fetches it."}
+}
+
+// tidyOldCmd: until 2.2.3 the package had RuachStudio.cmd beside the exe, and Explorer, which hides endings, showed two files of one name (HERESY 3593).
+// It lies in launcher\ now; the old one an update left behind goes, only where the new one is here and the old is ours by its own words
+func (s *Studio) tidyOldCmd() {
+	l := s.Cfg.Layout
+	old := l.at("RuachStudio.cmd")
+	b, err := os.ReadFile(old)
+	if err != nil || !isFile(l.at("launcher", "RuachStudio-console.cmd")) || !strings.Contains(string(b), "HERESY 2649 (the native Windows port): Ruach Studio on Windows") {
+		return
+	}
+	s.say("RuachStudio.cmd of an older version removed (%v): launcher\\RuachStudio-console.cmd is the one now", os.Remove(old))
+}
+
+// CardNo: the mark that the packages for the card are not wanted here, so the question is not asked again (HERESY 3599)
+func (l Layout) CardNo() string { return l.at("user", "card-packages-no") }
+
+// cpuTorch: the Studio's PyTorch is the processor's («torch-2.11.0+cpu.dist-info»)
+func (l Layout) cpuTorch() bool {
+	all, _ := filepath.Glob(l.at(".venv", "Lib", "site-packages", "torch-*.dist-info"))
+	for _, f := range all {
+		if !strings.Contains(filepath.Base(f), "+cpu") {
+			return false
+		}
+	}
+	return len(all) > 0
+}
+
+// cardCame (HERESY 3599): the card's driver came after the install, so the packages stayed the processor's and the stems, the upscale and Whisper ran
+// there beside an idle card. When a card answers that PyTorch's CUDA 12.8 takes (compute 7.5 and up, as install.ps1 asks), its packages are offered.
+// Nothing here can keep anybody out: a no, a doubt, an install that stopped, and the Studio starts as it would have
+func (s *Studio) cardCame(ctx context.Context) {
+	l := s.Cfg.Layout
+	if !l.Win || l.Py != "" || isFile(l.CardNo()) || !l.cpuTorch() || s.answers(ctx, s.Cfg.URL()) || s.answers(ctx, s.Cfg.LabURL()) {
+		return
+	}
+	out, err := s.P.Output(10*time.Second, "nvidia-smi", "--query-gpu=compute_cap,name", "--format=csv,noheader")
+	if err != nil {
+		return
+	}
+	card := ""
+	for _, line := range strings.Split(out, "\n") {
+		if cap, name, ok := strings.Cut(line, ","); ok {
+			if v, e := strconv.ParseFloat(strings.TrimSpace(cap), 64); e == nil && v >= 7.5 {
+				card = strings.TrimSpace(name)
+				break
+			}
+		}
+	}
+	if card == "" {
+		return
+	}
+	n := s.UI.Choose(app.Question{Title: "A graphics card for the Studio", Head: "Your " + card + " answers now. Shall the Studio's steps use it?",
+		Text: "The songs are sung on it already. But the Studio's Python packages were installed for the processor, when no card answered yet, so the stems, the upscale and Whisper do not use it.",
+		Buttons: []app.Button{
+			{Label: "Bring the packages for the card · about 3 GB", Note: "A console window shows how far. " + strings.ToUpper(minutes(3e9)[:1]) + minutes(3e9)[1:] + " at 100 Mbit/s; the models stay as they are. Then the Studio starts."},
+			{Label: "Leave it so, and do not ask again", Note: "Later by hand: launcher\\install.ps1 in the Studio's folder."},
+		},
+		Foot: "Close this window, and the Studio starts as before; the question comes again next time."})
+	switch {
+	case n == 1:
+		if err := os.MkdirAll(filepath.Dir(l.CardNo()), 0o755); err == nil {
+			_ = os.WriteFile(l.CardNo(), []byte(card+"\n"), 0o644)
+		}
+		return
+	case n != 0:
+		return
+	}
+	s.UI.Status("bringing the packages for the card (a console window shows how far)")
+	began := time.Now()
+	code, err := s.P.RunInstall(l, append(append([]string{}, PyEnv...), "RUACH_NO_MODELS=1"))
+	s.say("the packages for the card: exit %d %v", code, err)
+	if err != nil || code != 0 {
+		msg := fmt.Sprintf("The packages for the card did not all come (exit %d%s). The Studio starts now as it can, and asks again at its next start.", code, errText(err))
+		if said := installSaid(l.InstallLog(), began, 6); said != "" {
+			msg += "\n\nThe last lines (logs\\install.log):\n\n" + said
+		}
+		s.UI.Info("A graphics card for the Studio", msg)
+	}
+}
+
 func (s *Studio) ensure(ctx context.Context) error {
 	l := s.Cfg.Layout
+	s.tidyOldCmd()
 	first := !isFile(l.Python())
 	done, had := isFile(l.InstallDone()), l.InstalledFor()
 	// HERESY 2928b: an install that stopped before its models goes on; 2933: a folder that holds a new version brings its packages first
@@ -321,13 +526,18 @@ func (s *Studio) ensure(ctx context.Context) error {
 				return app.ErrDeclined
 			}
 		}
+		set := l.KeptSet()
 		if first {
-			if !s.UI.Ask("Ruach Studio's first start", "The first start brings the Studio's own Python and packages into this folder (5 to 15 minutes), then the models a song needs. Nothing is installed for the whole computer.\n\nA console window shows each step and asks about the models. Go on?") {
+			n := s.UI.Choose(s.firstQuestion())
+			if n < 0 {
 				return app.ErrDeclined
 			}
+			set = [...]string{"song", "all"}[min(n, 1)]
+			if err := os.MkdirAll(filepath.Dir(l.ModelSet()), 0o755); err == nil {
+				_ = os.WriteFile(l.ModelSet(), []byte(set+"\n"), 0o644) // kept at once: an install that stops goes on with the same choice
+			}
 		} else if !done {
-			stopped, _ := os.ReadFile(l.InstallStopped())
-			if !s.UI.Ask("Ruach Studio's install", stopWord(strings.TrimSpace(string(stopped)))) {
+			if !s.UI.Ask("Ruach Studio's install", stopWord(l.stoppedCode())) {
 				return app.ErrDeclined
 			}
 		} else if !s.UI.Ask("Ruach Studio "+l.Version(), "This folder now holds Ruach Studio "+l.Version()+" (the last install was for "+versionWord(had)+"). Its packages and the models it needs are brought up to date first, in a console window: a minute or two, longer when something new comes down.\n\nGo on?") {
@@ -336,26 +546,32 @@ func (s *Studio) ensure(ctx context.Context) error {
 		s.UI.Status("installing (a console window shows how far)")
 		s.say("install: %s", l.Install())
 		began := time.Now()
-		code, err := s.P.RunInstall(l, append([]string{}, PyEnv...))
+		env := append([]string{}, PyEnv...)
+		if set != "" && !done { // HERESY 3539: the button's choice, so the console asks nothing more; an update asks as before
+			env = append(env, "RUACH_SET="+set)
+		}
+		code, err := s.P.RunInstall(l, env)
 		s.say("install: exit %d %v", code, err)
 		if err != nil || code != 0 {
 			// HERESY 3302: what stopped it kept for the next start's question; HERESY 3301: its last lines (logs\install.log) in the box,
 			// and so in launcher.log
 			if st, e := os.Stat(filepath.Dir(l.InstallStopped())); e == nil && st.IsDir() {
-				_ = os.WriteFile(l.InstallStopped(), []byte(fmt.Sprintf("%d\n", code)), 0o644)
+				_ = os.WriteFile(l.InstallStopped(), []byte(fmt.Sprintf("%d\n%s\n", code, l.Version())), 0o644)
 			}
 			again := "Start Ruach Studio again, or Open Ruach Studio from its icon by the clock, and it goes on where it stopped"
 			var msg string
 			switch {
 			case err == nil && code == 5: // fetch_models.py: the models not downloaded, as asked
 				msg = "the models a song needs were not downloaded, and the Studio cannot sing without them. Start Ruach Studio again, or Open Ruach Studio from its icon by the clock, when you want them: it goes on from there"
+			case err == nil && code == 6: // setup_win.py: no version of a package fits
+				msg = noFit
 			case err == nil && code == 3: // setup_win.py: the packages
 				msg = fmt.Sprintf("the install stopped (exit 3): the Studio's Python packages did not all come, on a slow or broken line most often. %s: what came already stays", again)
 			default:
 				msg = fmt.Sprintf("the install stopped (exit %d%s): its window said why. %s", code, errText(err), again)
 			}
 			if said := installSaid(l.InstallLog(), began, 8); said != "" && code != 5 {
-				msg += ".\n\nIts last lines (logs\\install.log):\n\n" + said
+				msg = strings.TrimSuffix(msg, ".") + ".\n\nIts last lines (logs\\install.log):\n\n" + said
 			}
 			return errInstall{msg}
 		}
@@ -366,6 +582,8 @@ func (s *Studio) ensure(ctx context.Context) error {
 			_ = os.WriteFile(l.InstallDone(), []byte(l.Version()+"\n"+time.Now().Format(time.RFC3339)+"\n"), 0o644) // HERESY 2928b: ended whole; 2933: for this version
 			_ = os.Remove(l.InstallStopped())
 		}
+	} else {
+		s.cardCame(ctx)
 	}
 	return s.Start(ctx)
 }
@@ -401,7 +619,7 @@ func (s *Studio) Start(ctx context.Context) error {
 		}
 		if s.answers(ctx, v.Health) {
 			v.markExternal(true)
-			s.say("%s already answers at %s: it runs outside this launcher (RuachStudio.cmd?), left as it is", v.Spec.Name, v.Health)
+			s.say("%s already answers at %s: it runs outside this launcher (RuachStudio-console.cmd?), left as it is", v.Spec.Name, v.Health)
 			continue
 		}
 		v.markExternal(false)

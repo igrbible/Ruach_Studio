@@ -1,0 +1,193 @@
+WEBVTT
+Kind: captions
+Language: pt
+Title: O Treinador
+Voice: trainer.opus
+
+NOTE title: O Treinador
+
+room
+00:00:00.000 --> 00:00:12.238
+Este é o Treinador. Aqui o modelo aprende com as suas próprias gravações. Dê a ele as suas canções, ou a sua voz, e ele começa a soar como você.
+
+room.2
+00:00:12.658 --> 00:00:26.693
+O caminho todo está aqui em fila, e você vai da esquerda para a direita: o material, o conjunto, o treino. Os dois últimos passos são para olhar e escutar.
+
+room.3
+00:00:27.113 --> 00:00:33.283
+Você não precisa vir aqui na primeira semana. Basta saber que esta porta existe.
+
+NOTE title: O que entra, o que sai
+
+links
+00:00:34.033 --> 00:00:40.367
+Entram as suas gravações. O que sai é um pequeno acréscimo chamado LoRA.
+
+links.2
+00:00:40.787 --> 00:00:48.076
+Pense num par de óculos. O modelo continua como era, e você põe os óculos nele quando quiser.
+
+links.3
+00:00:48.496 --> 00:00:51.819
+Eles ficam no Músico, na lista de LoRAs.
+
+NOTE title: As suas canções
+
+material
+00:00:52.569 --> 00:01:03.951
+Começa com uma pasta. Ponha nela as suas canções, e ponha essa pasta dentro da pasta do Estúdio, em datasets, depois raw.
+
+material.2
+00:01:04.371 --> 00:01:11.872
+Clique na seta redonda no alto à direita, e a sua pasta aparece aqui. Clique nela para escolhê-la.
+
+material.3
+00:01:12.292 --> 00:01:26.991
+Para ensinar um estilo, junte vinte canções ou mais com o mesmo som. Para uma voz, junte trinta gravações, ou algumas horas de uma pessoa só cantando ou lendo em voz alta.
+
+material.4
+00:01:27.411 --> 00:01:35.660
+Use só o que é seu, ou o que deram licença a você para usar. Uma voz pertence a quem fala com ela.
+
+NOTE title: Canção por canção
+
+tracks
+00:01:36.410 --> 00:01:50.904
+Escolhida a pasta, cada canção dela ganha aqui uma linha própria. Desmarque o que deve ficar de fora. Tudo o que é mais curto que meio minuto já vem desmarcado, então marque se quiser.
+
+tracks.2
+00:01:51.324 --> 00:02:05.756
+Uma canção quer a sua letra, exatamente como é cantada. Um arquivo de texto com o mesmo nome, posto ao lado, é encontrado sozinho. Você também pode digitar as palavras aqui.
+
+tracks.3
+00:02:06.176 --> 00:02:22.311
+O «Doutor do conjunto» também examina a pasta e diz do que não gosta: uma canção curta demais, uma cópia ruim, a mesma coisa duas vezes. Ele só aconselha. Quem decide é você.
+
+NOTE title: O conjunto
+
+set
+00:02:23.061 --> 00:02:28.799
+Agora as canções viram um conjunto, o livro em que o modelo vai estudar.
+
+set.2
+00:02:29.219 --> 00:02:41.627
+Dê a ele uma palavra-gatilho, uma esquisita, que você nunca cantaria. Mais tarde você escreve essa palavra no estilo, e ela chama o seu som pelo nome.
+
+set.3
+00:02:42.047 --> 00:02:56.306
+Ao lado, diga em uma linha o que se ouve: o gênero de música, os instrumentos, a voz. Depois clique em «Criar o conjunto», e o Estúdio prepara o resto.
+
+NOTE title: O que ele deve aprender
+
+kind
+00:02:57.056 --> 00:03:04.905
+O conjunto que você acabou de fazer já está escolhido em cima. Aqui você diz do que trata a lição.
+
+kind.2
+00:03:05.325 --> 00:03:25.099
+Para o som de uma banda ou de um gênero existe «Estilo», e para uma voz só, «Voz». Com «Idioma», o modelo aprende a cantar uma língua com clareza. E «Artista» reúne tudo isso, por isso pede muitas canções diferentes.
+
+NOTE title: Os botões
+
+knobs
+00:03:25.849 --> 00:03:37.936
+Os botões se ajustaram sozinhos à sua escolha, e você pode deixar quase todos quietos. Só dê um nome ao treino, no campo «Nome da execução».
+
+knobs.2
+00:03:38.356 --> 00:03:52.477
+E olhe as épocas. Uma época é um passeio por todas as suas canções. Depois de cada uma o Estúdio separa uma cópia, para uma boa não se perder quando a última sai pior.
+
+NOTE title: A partida
+
+run
+00:03:53.227 --> 00:04:05.278
+Este é o botão. Primeiro ele pergunta qual modelo ensinar. Escolha aquele com que você canta, porque óculos feitos para um rosto assentam mal em outro.
+
+run.2
+00:04:05.698 --> 00:04:17.271
+Se o arquivo grande de que as lições precisam ainda não está aqui, a mesma janela mostra onde buscá-lo. É um download longo, mas se faz uma vez só.
+
+run.3
+00:04:17.691 --> 00:04:26.157
+Depois ele diz o que vai acontecer, e se a sua canção mais longa cabe inteira na placa, e espera o seu sim.
+
+run.4
+00:04:26.577 --> 00:04:44.254
+Leva horas, e pede uma placa NVIDIA forte. Com vinte e quatro gigabytes fica confortável. Se for a sua única placa, as canções novas esperam até o treino acabar. E por enquanto, o treino só roda no Linux.
+
+NOTE title: Como vai indo
+
+progress
+00:04:45.004 --> 00:05:05.798
+Enquanto aprende, ele desenha. Há muitos gráficos aqui, e o primeiro basta. A linha fina pula para cima e para baixo, e é assim que deve ser. Olhe para a grossa. Descendo, é bom. Reta, quer dizer que o modelo já levou o que podia.
+
+progress.2
+00:05:06.218 --> 00:05:19.420
+Depois espie o primeiro que se chama «Metade música». Se a linha dele chega perto de zero, o modelo sabe as suas canções de cor, e uma cópia anterior vai cantar melhor.
+
+NOTE title: Qual cópia ouvir
+
+saves
+00:05:20.170 --> 00:05:29.343
+Embaixo dos gráficos ficam as cópias guardadas, uma para cada época. As verdes merecem ser ouvidas primeiro.
+
+saves.2
+00:05:29.763 --> 00:05:34.712
+Clique em uma e escolha IN. Ela vai na hora para o Músico.
+
+saves.3
+00:05:35.132 --> 00:05:46.806
+Depois cante a mesma canção com duas ou três delas, e não mude mais nada. Os gráficos só podem adivinhar. Os seus ouvidos decidem.
+
+NOTE title: Todos os treinos
+
+runs
+00:05:47.556 --> 00:06:00.236
+À direita fica cada treino que você já começou, cada um no seu cartão. A página os chama de execuções. Clique em um, e os gráficos dele voltam.
+
+runs.2
+00:06:00.656 --> 00:06:09.737
+Os três primeiros passos então mostram como aquele foi feito. Para começar outro, clique ali em «Nova execução».
+
+runs.3
+00:06:10.157 --> 00:06:20.392
+Um treino pode ser pausado, e mais tarde continua de onde parou. Um antigo vai para o arquivo ou para a lixeira, e pode voltar.
+
+NOTE title: A largura
+
+stereo
+00:06:21.142 --> 00:06:32.774
+O quinto passo cuida do estéreo. Ele põe canções feitas com o seu LoRA ao lado de canções do modelo puro, e diz se o som ficou mais estreito.
+
+stereo.2
+00:06:33.194 --> 00:06:52.743
+Ele precisa das duas numa mesma prateleira: as mesmas palavras e o mesmo estilo, cantados com o seu LoRA e sem ele. Escolha essa prateleira e clique em «Medir». Se perguntar qual é o modelo puro, aponte para ele.
+
+stereo.3
+00:06:53.163 --> 00:07:00.490
+Lembre-se deste passo no dia em que uma canção soar achatada, e você não souber dizer por quê.
+
+NOTE title: Uma oficina ao lado
+
+banks
+00:07:01.240 --> 00:07:22.129
+Atrás do segundo nome, «Bancos SFZ», há uma oficina à parte. Ela pega gravações de um só instrumento de sopro, encontra nelas as notas limpas, e constrói com elas um instrumento. Você pode tocá-lo no Lapidador, na mesa de som que se chama DAW.
+
+banks.2
+00:07:22.549 --> 00:07:28.377
+Se existe uma flauta velha na sua casa, agora você sabe para onde trazê-la.
+
+NOTE title: E agora, para onde?
+
+bye
+00:07:29.127 --> 00:07:37.152
+Este é o Treinador. Uma pasta, um conjunto, uma longa noite, e um som só seu.
+
+bye.2
+00:07:37.572 --> 00:07:43.749
+Comece por pouco: um estilo, vinte canções, e os botões como estão.
+
+bye.3
+00:07:44.169 --> 00:07:48.903
+E quando o seu LoRA ficar pronto, o Músico está esperando por ele.

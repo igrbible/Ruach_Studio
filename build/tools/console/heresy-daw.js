@@ -85,7 +85,7 @@
         state.hooks.reaper().then(function () { close(); }, function () { b.disabled = false; b.textContent = "Export the take"; });
       }
     });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && state.el && !state.el.hidden) close(); });
+    RuachEsc.on(el, close);
     state.el = el;
   }
   function open() {

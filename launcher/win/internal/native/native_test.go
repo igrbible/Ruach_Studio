@@ -62,6 +62,8 @@ type fakePlat struct {
 	up      map[string]bool // health by service name while it lives
 	install func(l Layout) (int, error)
 	instEnv []string // HERESY 2998: what the install was started with
+	caps    string   // HERESY 3599: nvidia-smi's answer for compute_cap,name; "" is no card
+	smi     *string  // HERESY 3539: nvidia-smi's answer for the memory alone; "" is no card
 	opened  []string
 	outside map[string]bool // answering before anything is started
 }
@@ -120,6 +122,18 @@ func (f *fakePlat) OpenFolder(string, string) error {
 	return nil
 }
 func (f *fakePlat) Output(_ time.Duration, exe string, args ...string) (string, error) {
+	if exe == "nvidia-smi" && len(args) > 0 && args[0] == "--query-gpu=compute_cap,name" {
+		if f.caps == "" {
+			return "", errors.New("no NVIDIA card")
+		}
+		return f.caps, nil
+	}
+	if exe == "nvidia-smi" && f.smi != nil && len(args) > 0 && args[0] == "--query-gpu=memory.total" {
+		if *f.smi == "" {
+			return "", errors.New("not found")
+		}
+		return *f.smi, nil
+	}
 	switch {
 	case exe == "nvidia-smi" && len(args) > 0:
 		return "0, NVIDIA GeForce RTX 3090, 591.44, 24576 MiB, 1200 MiB, 8.6\n", nil
@@ -162,17 +176,19 @@ func (f *fakePlat) count(name string) int { f.mu.Lock(); defer f.mu.Unlock(); re
 
 // fakeUI answers each question from its list (yes when the list is used up) and keeps what was said.
 type fakeUI struct {
+	infos   []string
 	mu      sync.Mutex
 	answers []bool
 	asked   []string
 	askedIn []string // the questions' own words (HERESY 3302)
+	pick    int      // the button a yes presses in a Choose (HERESY 3539)
 	errs    []string
 	status  []string
 }
 
-func (u *fakeUI) Status(m string)     { u.mu.Lock(); u.status = append(u.status, m); u.mu.Unlock() }
-func (u *fakeUI) Info(string, string) {}
-func (u *fakeUI) Error(t, m string)   { u.mu.Lock(); u.errs = append(u.errs, m); u.mu.Unlock() }
+func (u *fakeUI) Status(m string)   { u.mu.Lock(); u.status = append(u.status, m); u.mu.Unlock() }
+func (u *fakeUI) Info(_, m string)  { u.mu.Lock(); u.infos = append(u.infos, m); u.mu.Unlock() }
+func (u *fakeUI) Error(t, m string) { u.mu.Lock(); u.errs = append(u.errs, m); u.mu.Unlock() }
 func (u *fakeUI) Ask(t, m string) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -184,6 +200,18 @@ func (u *fakeUI) Ask(t, m string) bool {
 	a := u.answers[0]
 	u.answers = u.answers[1:]
 	return a
+}
+
+// Choose (HERESY 3539): a yes is the first button, a no none of them; pick names another
+func (u *fakeUI) Choose(q app.Question) int {
+	words := q.Head + "\n" + q.Text
+	for _, b := range q.Buttons {
+		words += "\n[" + b.Label + "] " + b.Note
+	}
+	if !u.Ask(q.Title, words+"\n"+q.Foot) {
+		return -1
+	}
+	return u.pick
 }
 
 // studio: a native folder in a temp dir (its Python there unless noPython), fast clocks.
@@ -296,7 +324,7 @@ func TestAnsweringServiceIsLeftAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if f.count("lab")+f.count("engine") != 0 {
-		t.Fatal("a Studio started by RuachStudio.cmd got a second one")
+		t.Fatal("a Studio started by RuachStudio-console.cmd got a second one")
 	}
 	if st := s.Services()[1].State(); !strings.Contains(st, "outside this launcher") {
 		t.Fatalf("state %q", st)

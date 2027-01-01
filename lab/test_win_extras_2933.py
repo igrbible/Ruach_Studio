@@ -14,7 +14,7 @@ def check(cond, what):
     ok += 1; print("PASS", what)
 
 sh = (LAB / "install-venv.sh").read_text(encoding="utf-8")
-line = next(l for l in sh.splitlines() if "downloader-requirements.txt" in l and "pip\" install" in l)
+line = next(l for l in sh.splitlines() if "downloader-requirements.txt" in l and '"gguf==' in l)
 linux = set(re.findall(r'"([A-Za-z0-9_.\-]+==[^"]+)"', line))
 tree = ast.parse((ROOT / "launcher" / "setup_win.py").read_text(encoding="utf-8"))
 win = next(set(ast.literal_eval(n.value)) for n in tree.body if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "EXTRA" for t in n.targets))

@@ -18,7 +18,9 @@ import shutil
 import time
 from pathlib import Path
 
+import jobtable
 import orchestra
+import take_audio
 import winx
 
 FAMILIES = ((0, "piano"), (8, "keys"), (16, "organ"), (24, "guitar"), (32, "bass"), (40, "strings"), (48, "ensemble"), (56, "brass"),
@@ -182,16 +184,16 @@ def _cut(parts, seconds):
     return [p for p in parts if p["notes"]], gone
 
 
-def into_take(kit, d, data, filename, job=None, oid=None):
+def into_take(kit, d, data, filename, job=None, oid=None, frames=0, grow=None):
     """The MIDI file's parts as lanes beside the take's stems (derived/<oid>/): a part a file of the take's length and rate that says its
-    "track", the file itself as song.mid; each lane's MIDI set beside it. Returns the branch's manifest."""
+    "track", the file itself as song.mid; each lane's MIDI set beside it. Returns the branch's manifest. HERESY 3573: a project that has to grow for the file grows at
+    the very end (frames: the length it will have; grow(): it grown), so a file stopped on its way leaves neither a lane nor a longer project."""
     import soundfile as sf
     d = Path(d)
-    src = next((d / f for f in ("audio.wav", "audio.flac") if (d / f).is_file()), None)
-    if src is None:
-        raise FileNotFoundError("the take has no audio.wav to lay the lanes against")
+    src = take_audio.need(d)                             # HERESY 3571
     info = sf.info(str(src))
-    rate, frames, seconds = info.samplerate, info.frames, info.frames / info.samplerate
+    rate, frames = info.samplerate, max(info.frames, int(frames))
+    seconds = frames / rate
     parts, gone = _cut(parse(data), seconds)
     if not parts:
         raise ValueError("every note of the MIDI file starts after the take's end")
@@ -200,10 +202,21 @@ def into_take(kit, d, data, filename, job=None, oid=None):
     tmp = d / "derived" / (oid + ".part")
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
+    try:
+        return _lay(kit, d, data, filename, job, oid, stamp, tmp, parts, gone, rate, frames, grow)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)           # HERESY 3573: a stopped or a failed one left its half-made lanes
+        raise
+
+
+def _lay(kit, d, data, filename, job, oid, stamp, tmp, parts, gone, rate, frames, grow):
+    """into_take's work: each part rendered into tmp, the branch put in its place, each lane's MIDI set beside it."""
+    import soundfile as sf
     (tmp / "song.mid").write_bytes(bytes(data))
     files = [{"file": "song.mid", "path": f"derived/{oid}/song.mid", "kind": "midi", "title": "MIDI", "name": "MIDI · " + Path(filename).name}]
     sets = []
     for i, p in enumerate(parts):
+        jobtable.still()
         if job is not None:
             job.update(status="running", stage=f"{p['name']} ({i + 1}/{len(parts)})", progress=round(i / len(parts), 3))
         a, inst = render_part(kit, d, p, rate, frames, tmp)
@@ -219,6 +232,11 @@ def into_take(kit, d, data, filename, job=None, oid=None):
         f.unlink()
     man = {"id": oid, "kind": "midi-lanes", "parent": d.name, "source": "import:" + Path(filename).name, "label": "MIDI · " + Path(filename).name,
            "parts": len(parts), "cut_notes": gone, "files": files, "created": time.strftime("%Y-%m-%d %H:%M")}
+    if grow is not None:
+        grow()
+    else:
+        jobtable.lands()
+    # HERESY 3573: written after the growing, which may wait for other jobs: whoever lists derived/*/manifest.json meanwhile read of lanes not in their place yet
     Path(tmp / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.rename(d / "derived" / oid)
     man["midi_sets"] = [_midi_set(d, path, p, inst, stamp) for path, p, inst in sets]

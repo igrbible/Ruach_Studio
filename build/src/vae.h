@@ -17,6 +17,7 @@
 #pragma once
 #include "engine-fail.h"
 #include "backend.h"
+#include "vae-tiles.h"   // HERESY 3579
 #include "ggml-backend.h"
 #include "ggml.h"
 #include "gguf-weights.h"
@@ -573,32 +574,68 @@ static bool vae_graph_fits(VAEGGML * m, struct ggml_cgraph * graph, int T_latent
     return fits;
 }
 
+// The operations of a tile's graph the device refuses (HERESY 3579: counted here for a tile about to be computed and for the choice of the first one alike)
+struct VAERefused {
+    size_t ops     = 0;
+    size_t by_size = 0;   // refused for a tensor past the largest buffer, as far as can be told
+    size_t largest = 0;
+};
+
+static VAERefused vae_ops_refused(VAEGGML * m, struct ggml_cgraph * graph) {
+    constexpr size_t large = (size_t) 1024 * 1024 * 1024;   // no tensor of a tile of VAE_MIN_CORE frames with its halo comes near it
+    VAERefused       r;
+#ifdef YUE2_VAE_TEST
+    const char * forced_mb = getenv("YUE2_VAE_TEST_LARGEST_MB");   // the kitchen's build only: any device refuses a tensor past n MiB, as Vulkan does
+    const size_t forced    = forced_mb && *forced_mb ? (size_t) atoll(forced_mb) * 1048576 : 0;
+#endif
+    for (int i = 0; i < ggml_graph_n_nodes(graph); i++) {
+        struct ggml_tensor * node   = ggml_graph_node(graph, i);
+        size_t               widest = 0;
+        for (const struct ggml_tensor * t : { (const struct ggml_tensor *) node, (const struct ggml_tensor *) node->src[0], (const struct ggml_tensor *) node->src[1] }) {
+            widest = t && ggml_nbytes(t) > widest ? ggml_nbytes(t) : widest;
+        }
+#ifdef YUE2_VAE_TEST
+        if (forced && node->op != GGML_OP_NONE && widest > forced) {
+            r.ops++;
+            r.by_size++;
+            r.largest = widest > r.largest ? widest : r.largest;
+            continue;
+        }
+#endif
+        if (node->op == GGML_OP_NONE || ggml_backend_supports_op(m->backend, node)) {
+            continue;
+        }
+        r.ops++;
+        r.by_size += widest > large;
+        r.largest = widest > r.largest ? widest : r.largest;
+    }
+    return r;
+}
+
+// Whether a tensor past the driver's largest buffer is refused here: ggml's Vulkan alone. CUDA, SYCL and the processor have no such limit, and their
+// decode is not asked anything new (HERESY 3579)
+static bool vae_has_largest_buffer(VAEGGML * m) {
+#ifdef YUE2_VAE_TEST
+    if (getenv("YUE2_VAE_TEST_LARGEST_MB")) {
+        return true;
+    }
+#endif
+    return vae_is_card(m->backend) && strncmp(ggml_backend_name(m->backend), "Vulkan", 6) == 0;
+}
+
 // Operations the device refuses go to the processor without a word, and their inputs, the unfolded sound (up to 2 GB) and the weights, are
 // copied off the card and back at every one of them. ggml Vulkan refuses an operation on a tensor past the driver's largest buffer (2 GB on
 // some AMD drivers; an unfold of 632 frames is 2.2 GB): then the tile is halved, as one without room is. What no smaller tile would mend is said once
 static bool vae_ops_fit_device(VAEGGML * m, struct ggml_cgraph * graph, int T_latent) {
-    if (!vae_is_card(m->backend)) {
+    if (!vae_is_card(m->backend) && !vae_has_largest_buffer(m)) {
         return true;
     }
-    constexpr size_t large   = (size_t) 1024 * 1024 * 1024;   // no tensor of a tile of VAE_MIN_CORE frames with its halo comes near it
-    size_t           refused = 0, largest = 0, by_size = 0;
-    for (int i = 0; i < ggml_graph_n_nodes(graph); i++) {
-        struct ggml_tensor * node = ggml_graph_node(graph, i);
-        if (node->op == GGML_OP_NONE || ggml_backend_supports_op(m->backend, node)) {
-            continue;
-        }
-        refused++;
-        size_t widest = 0;
-        for (const struct ggml_tensor * t : { (const struct ggml_tensor *) node, (const struct ggml_tensor *) node->src[0], (const struct ggml_tensor *) node->src[1] }) {
-            widest = t && ggml_nbytes(t) > widest ? ggml_nbytes(t) : widest;
-        }
-        by_size += widest > large;
-        largest = widest > largest ? widest : largest;
-    }
+    const VAERefused found   = vae_ops_refused(m, graph);
+    const size_t     refused = found.ops, largest = found.largest, by_size = found.by_size;
     if (!refused) {
         return true;
     }
-    if (by_size == refused && strncmp(ggml_backend_name(m->backend), "Vulkan", 6) == 0) {
+    if (by_size == refused && vae_has_largest_buffer(m)) {
         size_t free_b = 0, total_b = 0;
         vae_device_memory(m, m->backend, &free_b, &total_b);
         char why[200];
@@ -847,6 +884,38 @@ static int vae_ggml_decode_tiles(VAEGGML *     m,
     return total;
 }
 
+// HERESY 3579: the largest tile the Vulkan driver takes, asked of ggml before the first one is computed: the graph of a window is built with no memory
+// behind it and each of its operations put to the device (a few milliseconds). ggml_backend_buft_get_max_size is not asked: on Vulkan it says how much ggml
+// puts in one allocation (1 GB), not the driver's maxBufferSize, which only the operations' answers have in them. How much memory is free is judged later,
+// tile by tile, as before (vae_graph_fits)
+static int vae_first_core(VAEGGML * m, int T_latent, int core_frames, int halo_frames) {
+    if (!vae_has_largest_buffer(m)) {
+        return core_frames;
+    }
+    size_t     largest = 0;   // of the tile as asked, for the log
+    const auto fits    = [&](int window) {
+        struct ggml_init_params p   = { ggml_tensor_overhead() * 4096 + ggml_graph_overhead_custom(8192, false), NULL, true };
+        struct ggml_context *   ctx = ggml_init(p);
+        if (!ctx) {
+            return true;      // not known: the decode finds out, as before
+        }
+        struct ggml_tensor * input = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, window, 64);
+        ggml_set_input(input);
+        struct ggml_cgraph * graph = ggml_new_graph_custom(ctx, 8192, false);
+        ggml_build_forward_expand(graph, vae_ggml_build_graph(ctx, m, input));
+        const VAERefused found = vae_ops_refused(m, graph);
+        ggml_free(ctx);
+        largest = largest ? largest : found.largest;
+        return !(found.ops && found.by_size == found.ops);
+    };
+    const int core = vae_core_that_fits(T_latent, core_frames, halo_frames < m->halo ? m->halo : halo_frames, fits, VAE_MIN_CORE);
+    if (core != core_frames) {
+        fprintf(stderr, "[VAE] Tiles of %d frames, the largest %s takes: one of %d would need %.2f GB in one buffer\n", core,
+                ggml_backend_name(m->backend), T_latent < core_frames ? T_latent : core_frames, (double) largest / 1073741824.0);
+    }
+    return core;
+}
+
 // After timoncool/yue2.cpp PR #29 (MIT): decodes in tiles of core_frames, and when a tile's graph has no room on the device, decodes the
 // whole of it again in tiles half the size, down to VAE_MIN_CORE frames: nothing of a pass that did not fit is kept. An error or a cancel
 // is not retried. The halo stays what the decoder needs (HERESY 2304), so a smaller tile is the same sound: byte for byte on the CPU,
@@ -861,6 +930,7 @@ static int vae_ggml_decode_tiled(VAEGGML *     m,
                                  int           halo_frames = 16,
                                  bool (*cancel)(void *)    = nullptr,
                                  void * cancel_data        = nullptr) {
+    core_frames = vae_first_core(m, T_latent, core_frames, halo_frames);   // HERESY 3579: Vulkan's alone, elsewhere as asked
     for (;;) {
         const int result = vae_ggml_decode_tiles(m, latent, T_latent, audio_out, max_T_audio, core_frames, halo_frames, cancel,
                                                  cancel_data);

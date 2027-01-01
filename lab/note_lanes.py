@@ -40,6 +40,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+import failwords
 import daw
 import daw_play
 import orchestra
@@ -282,7 +283,7 @@ def _pianoteq(kit, preset, mid, wav, rate):
     finally:
         shutil.rmtree(dd, ignore_errors=True)
     if not Path(wav).is_file():
-        raise RuntimeError("Pianoteq made no sound: " + ((r.stderr or "").strip() or (r.stdout or "").strip())[-300:])
+        raise RuntimeError("Pianoteq made no sound: " + failwords.cause(r.stderr or r.stdout, code=r.returncode))
     return Path(wav)
 
 
@@ -294,7 +295,7 @@ def _play(kit, inst, mid, wav, rate):
         p = subprocess.run([str(orchestra.sfizz(kit)), "--sfz", str(f), "--midi", str(mid), "--wav", str(wav), "--samplerate", str(rate), "--use-eot"],
                            capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not Path(wav).is_file():
-            raise RuntimeError("sfizz_render: " + (p.stderr.strip() or p.stdout.strip())[-300:])
+            raise RuntimeError("sfizz_render: " + failwords.cause(p.stderr or p.stdout, code=p.returncode))
         return wav
     if inst["kind"] == "pianoteq":
         return _pianoteq(kit, inst["preset"], mid, wav, rate)
@@ -370,7 +371,7 @@ def _write_version(folder, n, audio, rate, lane, note):
                            capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not tagged.is_file():
             part.unlink(missing_ok=True)
-            raise RuntimeError("the never-for-training tag could not be written: " + p.stderr.strip()[-200:])
+            raise RuntimeError("the never-for-training tag could not be written: " + failwords.cause(p.stderr, code=p.returncode))
         part.unlink()
         part = tagged
     os.replace(part, folder / (name + ".flac"))

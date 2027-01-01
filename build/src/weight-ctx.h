@@ -14,6 +14,7 @@
 #include "ggml-backend.h"
 #include "ggml.h"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <memory>
@@ -61,10 +62,25 @@ static bool wctx_alloc(WeightCtx * wctx, ggml_backend_t backend) {
     // Mark as weight buffer so ggml_backend_sched assigns ops to the correct
     // backend based on weight location (avoids fallback through expansion).
     ggml_backend_buffer_set_usage(wctx->buffer, GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
-    size_t total = 0;
+    // HERESY 3562: how much of the model is on the device, said at the start and once a second while it goes (the page's start strip shows it): the
+    // file is mapped, so its bytes are read from the disk as they are copied here, and this is that reading
+    size_t total = 0, all = 0;
+    for (const auto & pc : wctx->pending) {
+        all += pc.nbytes;
+    }
+    const bool told = all >= (size_t) 256 * 1024 * 1024;   // the small ones are over before anybody reads a line
+    auto       said = std::chrono::steady_clock::now();
+    if (told) {
+        fprintf(stderr, "[WeightCtx] Reading 0.0 of %.1f MB\n", (double) all / (1024 * 1024));
+    }
     for (auto & pc : wctx->pending) {
         ggml_backend_tensor_set(pc.tensor, pc.src, pc.offset, pc.nbytes);
         total += pc.nbytes;
+        auto now = std::chrono::steady_clock::now();
+        if (told && now - said >= std::chrono::milliseconds(1000)) {
+            said = now;
+            fprintf(stderr, "[WeightCtx] Reading %.1f of %.1f MB\n", (double) total / (1024 * 1024), (double) all / (1024 * 1024));
+        }
     }
     fprintf(stderr, "[WeightCtx] Loaded %zu tensors, %.1f MB into backend\n", wctx->pending.size(),
             (float) total / (1024 * 1024));

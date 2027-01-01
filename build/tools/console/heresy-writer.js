@@ -27,6 +27,9 @@
   function cleanVer(v) { return String(v || "").replace(/[^0-9.]/g, "").replace(/\.{2,}/g, ".").replace(/^\.+/, ""); }
   function titleNow() { var t = $("wrTitle").value.trim(), v = cleanVer($("wrTitleVersion") ? $("wrTitleVersion").value : "").replace(/\.+$/, ""); return t && v ? t + " v" + v : t; }
   function setTitle(full) { var t = String(full || ""), m = VER_TAIL.exec(t.trim()); $("wrTitle").value = m ? m[1] : t; if ($("wrTitleVersion")) $("wrTitleVersion").value = m ? m[2] : ""; }
+  // HERESY 3571: a version's label: the Studio's own words through the catalogs, whole; a person's stay as they were written
+  var OWN_LABELS = ["before a big cut", "before restoring a version", "before the Narrator's text", "before the Writing room's draft"];
+  function labelSaid(s) { return OWN_LABELS.indexOf(s) >= 0 ? tr(s) : s; }
   function verLabel(title) { var m = VER_TAIL.exec(String(title || "").trim()); return m ? "v" + m[2] : ""; }
   function api(body, id) {
     var q = [];
@@ -234,7 +237,7 @@
     $("wrNotes").value = src.notes || "";
     ["wrTitle", "wrTitleVersion", "wrStyle", "wrLyrics", "wrNotes"].forEach(function (id) { if ($(id)) $(id).readOnly = !!v; });
     $("wrVersionBar").hidden = !v;
-    if (v) $("wrVersionSay").textContent = "Version of " + when(v.at) + (v.label ? " — " + v.label : "") + ". Read only.";
+    if (v) $("wrVersionSay").textContent = "Version of " + when(v.at) + (v.label ? " — " + labelSaid(v.label) : "") + ". Read only.";
     paintVersionDiff(v, doc);
     $("wrParams").innerHTML = paramChips(src.params);
     paintNotes(); paintSizes(); paintTakes(); paintVersions(); paintState();
@@ -337,7 +340,7 @@
       var k = t.take;
       return '<div class="wr-take' + (k ? "" : " is-gone") + '" data-take="' + esc(t.name) + '">' +
         (k ? '<button type="button" class="coll-play" data-wr-play="' + esc(t.name) + '" aria-label="Play">' + (window.HeresyIcons ? window.HeresyIcons.ui("play") : "▶") + '</button>' : '<span class="coll-play is-off">·</span>') +
-        '<span class="wr-take-title">' + esc(k ? h.title(k) : t.name) + '</span><span class="dim">' + (k ? esc(h.clock(k.seconds) + " · " + h.ago(k.created)) : "not in the library") + "</span>" +
+        '<span class="wr-take-title">' + esc(k ? h.title(k) : t.name) + '</span><span class="dim">' + (k ? esc(h.clock(k.seconds) + " · " + h.ago(k.created, k.name)) : "not in the library") + "</span>" +
         (k ? '<button type="button" class="btn ghost small" data-wr-go="create">Musician</button><button type="button" class="btn ghost small" data-wr-go="post">Refiner</button>' : "") +
         '<button type="button" class="btn ghost small icon-btn wr-unlink" data-wr-unlink="1" aria-label="' + esc(tr("Not from this document")) + '" data-tip="' + esc(tr("Not from this document: take it off this list (the take stays in the Library)")) + '">' +
         (window.HeresyIcons ? window.HeresyIcons.ui("unlink") : "×") + "</button></div>";   // HERESY 2493
@@ -349,7 +352,7 @@
     $("wrVersions").innerHTML = vs.length ? vs.map(function (v, i) { return { v: v, i: i }; }).reverse().map(function (x) {
       var v = x.v, n = (v.lyrics || "").split(/\r?\n/).filter(function (l) { return l.trim(); }).length, vl = verLabel(v.title);   // HERESY 2862: its number first
       return '<button type="button" class="wr-ver' + (state.view === x.i ? " is-on" : "") + '" data-ver="' + x.i + '">' + (vl ? '<b class="wr-ver-v" translate="no">' + esc(vl) + "</b>" : "") + "<span>" + esc(when(v.at)) + "</span>" +
-        (v.label ? '<span class="wr-ver-label">' + esc(v.label) + "</span>" : "") +
+        (v.label ? '<span class="wr-ver-label" translate="no">' + esc(labelSaid(v.label)) + "</span>" : "") +
         '<span class="dim">' + esc((v.title || "").slice(0, 40)) + " · " + n + " lines · style " + (v.style || "").length + "</span></button>";
     }).join("") : '<p class="row-hint">' + esc(tr("A version is kept at every new version number, at every save after a pause, and whenever you keep one.")) + "</p>";
   }
@@ -362,7 +365,8 @@
   // HERESY 2869 (Viktor 19.11.2026: «И автоматом присваиваем версию 1.0, если не выставлена»): a named document saved with no version is 1.0,
   // the field showing it; only on a save (fields() is read by the compare and the cut guard too, which change nothing)
   function defaultVer() {
-    var vf = $("wrTitleVersion");
+    var vf = $("wrTitleVersion"), m = VER_TAIL.exec($("wrTitle").value.trim());
+    if (vf && !vf.readOnly && m && !cleanVer(vf.value)) { $("wrTitle").value = m[1]; vf.value = m[2]; return; }
     if (vf && !vf.readOnly && $("wrTitle").value.trim() && !cleanVer(vf.value).replace(/\.+$/, "")) vf.value = "1.0";
   }
   function fields() {
@@ -419,7 +423,7 @@
     if (state.cutAsk) return state.cutAsk;
     clearTimeout(state.timer);
     var D = window.HeresyDialog, leaving = !!state.leaving;
-    if (!D || !D.choose) { state.cutHeld = true; paintCut(c); paintState(); return leaving ? Promise.reject(new Error(tr("Stayed with the document: choose what to do with the cut first"))) : Promise.resolve(); }
+    if (!D || !D.choose) { state.cutHeld = true; paintCut(c); paintState(); return leaving ? Promise.reject(new Error(tr("Stayed with the document: choose what to do with the cut first"))) : Promise.reject(heldBack()); }
     var items = [{ label: tr("Keep it as a new version"), note: tr("the text before stays as a version of its own"), value: "keep" },
                  { label: tr("Undo the cut"), note: tr("the part comes back as it was saved"), value: "undo" }];
     if (!leaving) items.push({ label: tr("Keep editing"), note: tr("nothing is saved until you choose; the bar above the parts waits"), value: "wait" });
@@ -440,16 +444,22 @@
       return Promise.resolve();
     }
     state.cutHeld = true; paintCut(c || bigCut(fields(), state.doc)); paintState();
-    return Promise.resolve();
+    // HERESY 3571: nothing was saved, so whoever asked for a save hears a refusal (Ctrl+S said «Saved»); the state line and the bar say the rest
+    return Promise.reject(heldBack());
   }
+  function told(e) { if (e && !e.said) toast(e.message, true); }
+  function settled() { return flush().catch(function (e) { if (!e || !e.held) throw e; }); }   // for what does not touch the open document: its held cut stops nobody else
+  function heldBack() { var e = new Error(tr("Not saved yet: a big cut waits for your choice, in the bar above the parts")); e.held = true; return e; }
   function flush() {
     clearTimeout(state.timer);
     if (state.saving) return state.saving.then(flush);
     if (!state.doc || !state.dirty) return Promise.resolve();
-    defaultVer();                                        // HERESY 2869
+    // HERESY 2869; 3571: not under the hand that types the title: «Song v2.1», two seconds' thought, and it stood «Song v2.1 v1.0». The typed tail is the
+    // version already, and goes into its field as the title is left
+    if (document.activeElement !== $("wrTitle") && document.activeElement !== $("wrTitleVersion")) defaultVer();
     var f = fields(), cut = state.cutOk ? null : bigCut(f, state.doc);
     if (cut) return askCut(cut);                         // HERESY 2492
-    var body = Object.assign({ op: "put", id: state.doc.id, autosave: true }, f, state.cutOk ? { label: tr("before a big cut"), autosave: false } : {});   // not an autosave: the lab keeps the text before as a version, now
+    var body = Object.assign({ op: "put", id: state.doc.id, autosave: true }, f, state.cutOk ? { label: "before a big cut", autosave: false } : {});   // not an autosave: the lab keeps the text before as a version, now
     state.dirty = false; state.cutOk = false;
     state.saving = api(body).then(function (doc) {
       state.saving = null;
@@ -471,19 +481,44 @@
     row.title = doc.title; row.updated = doc.updated; row.takes = (doc.takes || []).length; row.versions = (doc.versions || []).length;
     row.realm = doc.realm === "reader" ? "reader" : "creator";   // HERESY 2480
     row.hay = [doc.title, doc.style, doc.lyrics, doc.notes].join("\n");
+    // HERESY 3571: and its first line, as the lab's list gives them (writer.py listing): it kept the words of the day the list was read
+    row.excerpt = (String(doc.lyrics || "").trim().split("\n").filter(function (l) { return l.trim() && l.trim().charAt(0) !== "["; })[0] || "").slice(0, 120);
+    row.style = String(doc.style || "").slice(0, 120);
     state.docs.sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
     paintList();
   }
 
   // ---- Create, both ways
+  // HERESY 3571 (the audit of 28.12.2026: New song, another song typed, Save to Writer: the first song's document took the second one's name and words):
+  // the form holds the document's song when their titles agree without the versions (2493's rule), or when one part of it is word for word the same
+  // (the song renamed). Another song is a document of its own, the one before untouched
+  function sameSong(doc, f) {
+    if (groupKey(doc.title) === groupKey(f.title || "Untitled")) return !/^untitled$/i.test(stem(doc.title)) || near(doc.lyrics, f.lyrics) || near(doc.style, f.style);
+    return near(doc.lyrics, f.lyrics) || (!String(f.lyrics || "").trim() && near(doc.style, f.style));
+  }
+  function near(a, b) { a = String(a || "").trim(); b = String(b || "").trim(); return !!a && !!b && (a === b || likeness(a, b) >= 0.5); }
+  function likeness(a, b) {                              // how many of the longer text's lines the other has too
+    var x = a.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l && l.charAt(0) !== "["; }), y = b.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l && l.charAt(0) !== "["; }), has = {}, n = 0;
+    y.forEach(function (l) { has[l] = 1; });
+    x.forEach(function (l) { if (has[l]) n++; });
+    return n / Math.max(1, x.length, y.length);
+  }
+  // the form emptied for another song (New song, Clear, an example, a prompt file, a take's request): nothing is in hand any more
+  function letGo() {
+    if (!recall(HAND_KEY)) return;
+    store(HAND_KEY, null); paintHand(); paintList();
+    if (state.doc) $("wrHandBtn").textContent = "Load into the Musician";
+  }
   function fromCreate(asNew, quiet) {
     if (state.hooks.defaultVersion) state.hooks.defaultVersion();   // HERESY 2869: a named song saved with no version is 1.0
     var f = state.hooks.form(), hand = recall(HAND_KEY);
     var id = asNew ? null : hand;
     var body = { op: "put", title: f.title || "Untitled", style: f.style, lyrics: f.lyrics, params: f.params };
     if (id) body.id = id;
-    return flush().then(function () { return api(body); }).catch(function (e) {
-      if (id && /no such document/.test(e.message)) { store(HAND_KEY, null); delete body.id; return api(body); }
+    return settled().then(function () {
+      return !id ? null : api(undefined, id).then(function (doc) { if (!sameSong(doc, f)) { id = null; delete body.id; } });   // HERESY 3571; a document gone: below, as before
+    }).then(function () { return api(body); }).catch(function (e) {
+      if (id && /no such document/.test(e.message)) { store(HAND_KEY, null); id = null; delete body.id; return api(body); }
       throw e;
     }).then(function (doc) {
       store(HAND_KEY, doc.id);
@@ -501,7 +536,7 @@
     if (!hand || !state.hooks) return Promise.resolve(null);
     var f = state.hooks.form();
     if (!String(f.style || "").trim() && !String(f.lyrics || "").trim()) return Promise.resolve(null);
-    return flush().then(function () { return api(undefined, hand); }).then(function (doc) {
+    return settled().then(function () { return api(undefined, hand); }).then(function (doc) {
       if (groupKey(doc.title) !== groupKey(f.title || "Untitled")) return { other: true, doc: doc };
       if ((f.title || "Untitled") === doc.title && f.style === doc.style && f.lyrics === doc.lyrics) return { same: true, doc: doc };
       return fromCreate(false, true).then(function (d2) { return d2 ? { saved: true, doc: d2 } : null; });
@@ -520,7 +555,7 @@
     if (!title || /^untitled$/i.test(title) || !(String(words.style || "").trim() || String(words.lyrics || "").trim())) return Promise.resolve(null);
     var body = { op: "song_keep", title: title, style: words.style || "", lyrics: words.lyrics || "", takes: takes || [] };
     if (params && typeof params === "object") body.params = params;
-    return flush().then(function () { return api(body); }).then(function (d) {
+    return settled().then(function () { return api(body); }).then(function (d) {
       if (!d || !d.doc) return null;
       var was = recall(HAND_KEY);
       store(HAND_KEY, d.doc.id);
@@ -573,11 +608,14 @@
   // takes made while a document is in hand
   // HERESY 2493 (Viktor 12.11.2026: «СЕМПЛЫ ИЗ НЕЁ Абба почему-то высветился»: an «Абба» take sat under «Крик v4.3.0.1», made while Крик was in
   // hand with Абба's words typed into the Musician): a take links to the document in hand only when it is the same song (its title, versions aside)
+  function ownMark(title) { return String(title || "").replace(/( \u00b7 (melody|minus|v\d+|sound \d+|(Midpoint|Multistep|Heun|Euler) \d+))+$/, ""); }
   function landed(names, title) {
     var id = recall(HAND_KEY);
     if (!id || !names || !names.length) return;
     var row = state.docs.filter(function (d) { return d.id === id; })[0];
-    if (row && title && groupKey(title) !== groupKey(row.title || "")) {
+    // HERESY 3571: a take of the song made with it (All modes' melody and minus, a version, a sound, another solver) carries the page's own mark after
+    // the title: the same song, linked by its other way at once, and «not linked: another song» was told of it
+    if (row && title && groupKey(title) !== groupKey(row.title || "") && groupKey(ownMark(title)) !== groupKey(row.title || "")) {
       toast(tr("Not linked to “{0}”: the take is another song (“{1}”)").replace("{0}", row.title).replace("{1}", title));
       return;
     }
@@ -603,7 +641,7 @@
     var html = opt("", "Pick what to compare with", true);
     if (state.view !== null) html += opt("now", "the document now");
     if (vs.length) html += opt("-v", "— its versions —", true) + vs.map(function (v, i) { return { v: v, i: i }; }).reverse().filter(function (x) { return x.i !== state.view; })
-      .map(function (x) { return opt("v:" + x.i, when(x.v.at) + (x.v.label ? " — " + x.v.label : "")); }).join("");
+      .map(function (x) { return opt("v:" + x.i, when(x.v.at) + (x.v.label ? " — " + labelSaid(x.v.label) : "")); }).join("");
     if (kin.length) html += opt("-k", "— the same song —", true) + kin.map(function (d) { return opt("d:" + d.id, d.title); }).join("");
     if (rest.length) html += opt("-r", "— other documents —", true) + rest.map(function (d) { return opt("d:" + d.id, d.title); }).join("");
     sel.innerHTML = html;
@@ -798,7 +836,7 @@
       });
     };
     $("wrExport").addEventListener("click", function () {
-      flush().then(function () { return post('{"op": "export"}'); }).then(function (text) {
+      settled().then(function () { return post('{"op": "export"}'); }).then(function (text) {
         var d = new Date(), two = function (n) { return (n < 10 ? "0" : "") + n; };
         var name = "ruach-writer-backup-" + d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + "-" + two(d.getHours()) + two(d.getMinutes()) + ".json";
         var b = JSON.parse(text), a = document.createElement("a");          // parsed only to count
@@ -822,7 +860,8 @@
       if (!f) return;
       f.text().then(function (text) {
         if (!/^\s*\{/.test(text)) throw new Error(tr("not a Writer backup (a file this room exported)"));
-        return flush().then(function () { return post('{"op": "import", "backup": ' + text + "}"); });
+        try { JSON.parse(text); } catch (e) { throw new Error(tr("the file is cut short or damaged: it does not read as a whole")); }   // HERESY 3571: in words, not the parser's
+        return settled().then(function () { return post('{"op": "import", "backup": ' + text + "}"); });
       }).then(function (t) {
         var d = JSON.parse(t), n = d.imported || {};
         state.docs = d.docs || state.docs;
@@ -836,9 +875,9 @@
     });
     ["wrTitle", "wrStyle", "wrLyrics", "wrNotes"].forEach(function (id) { $(id).addEventListener("input", changed); });
     $("wrDoc").addEventListener("keydown", function (e) {
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); flush().then(function () { toast("Saved"); }); }
+      if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); flush().then(function () { toast("Saved"); }, told); }
     });
-    window.addEventListener("beforeunload", function (e) { if (state.dirty) { flush(); e.preventDefault(); e.returnValue = ""; } });
+    window.addEventListener("beforeunload", function (e) { if (state.dirty) { flush().catch(function () { /* said by flush, and by the browser's own question */ }); e.preventDefault(); e.returnValue = ""; } });
     $("wrNotesMode").addEventListener("click", function () { state.preview = !state.preview; paintNotes(); });
     $("wrParamsTake").addEventListener("click", function () {
       if (!state.doc) return;
@@ -851,7 +890,7 @@
       pre.hidden = !pre.hidden;
       if (!pre.hidden) pre.textContent = JSON.stringify((state.view !== null ? state.doc.versions[state.view] : state.doc).params || {}, null, 1);
     });
-    $("wrHandBtn").addEventListener("click", function () { if (state.doc) flush().then(function () { intoCreate(state.doc); }); });
+    $("wrHandBtn").addEventListener("click", function () { if (state.doc) flush().then(function () { intoCreate(state.doc); }, told); });
     $("wrKeep").addEventListener("click", function () {
       if (!state.doc) return;
       window.HeresyDialog.prompt("Keep this version\n\nA few words to know it by (or none).", "", { ok: "Keep it", placeholder: "the chorus works now" }).then(function (label) {
@@ -886,18 +925,19 @@
         var now = state.doc ? state.doc.title : "";
         if (state.doc && (state.doc.versions || []).length > n && verLabel(was) !== verLabel(now))
           toast(tr("{0} kept in the versions; now {1}").replace("{0}", verLabel(was) || was).replace("{1}", verLabel(now) || tr("no version")));
-      });
+      }, told);
     });
     $("wrTitle").addEventListener("change", function () {   // a name typed with its version splits into the two, as in the Composer
       var m = VER_TAIL.exec(this.value.trim()), f = $("wrTitleVersion");
       if (m && f && !f.value && !this.readOnly) { this.value = m[1]; f.value = m[2]; f.dispatchEvent(new Event("change")); }
+      else if (state.doc && state.view === null && f && this.value.trim() && !f.value) changed();   // HERESY 3571: the title left with no version: its save gives it 1.0 (2869)
     });
     var vbox = $("wrVersBox");                           // HERESY 2862: the versions under the head, open unless folded by hand
     if (vbox) { vbox.open = recall("yue2.wrVersOpen") !== "0"; vbox.addEventListener("toggle", function () { store("yue2.wrVersOpen", vbox.open ? null : "0"); }); }
     $("wrVersions").addEventListener("click", function (e) {
       var b = e.target.closest("[data-ver]");
       if (!b) return;
-      flush().then(function () { var i = +b.dataset.ver; state.view = state.view === i ? null : i; paintDoc(); });
+      flush().then(function () { var i = +b.dataset.ver; state.view = state.view === i ? null : i; paintDoc(); }, told);
     });
     $("wrVersionBack").addEventListener("click", function () { state.view = null; paintDoc(); });
     $("wrVersionRestore").addEventListener("click", function () {
@@ -970,6 +1010,7 @@
         '<button type="button" class="btn ghost small icon-btn" id="wrLyricsBack" aria-label="Back into the notebook" data-tip="Back into the notebook (Esc or Alt+E)">' + ui("minimize") +
         '</button></div><div class="lyr-over-body"></div></div>';
       document.body.appendChild(back);
+      RuachEsc.on(back, function () { wrLift(false); });
       wrOver = { back: back, wrap: wrap, wrapParent: wrap.parentNode, wrapNext: wrap.nextSibling, meter: meter, meterParent: meter && meter.parentNode, meterNext: meter && meter.nextSibling };
       var body = back.querySelector(".lyr-over-body");
       body.appendChild(wrap);
@@ -1011,15 +1052,9 @@
     e.preventDefault(); e.stopImmediatePropagation();
     wrLift(!wrOver);
   }, true);
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape" || !wrOver) return;
-    if (document.querySelector(".hd-back.is-on, .tc-pop:not([hidden]), .find-bar:not([hidden]), .hi-back:not([hidden])")) return;
-    e.preventDefault(); e.stopPropagation();
-    wrLift(false);
-  }, true);
   new MutationObserver(function () { if (wrOver && document.body.dataset.tab !== "write") wrLift(false); }).observe(document.body, { attributes: true, attributeFilter: ["data-tab"] });
 
-  window.HeresyWriter = { init: init, landed: landed, reload: loadList, open: open, fromCreate: fromCreate, md: md, flush: flush,   // HERESY 1269: Ctrl+S
+  window.HeresyWriter = { init: init, letGo: letGo, sameSong: sameSong, landed: landed, reload: loadList, open: open, fromCreate: fromCreate, md: md, flush: flush,   // HERESY 1269: Ctrl+S
                           lifted: function () { return !!wrOver; }, lift: wrLift,   // HERESY 2918: the text over everything (for the checks too)
                           // HERESY 2862: the open document's versions unfolded and in view (the Narrator's Versions)
                           syncHand: syncHand,   // HERESY 2863: the Musician's Ctrl+S into the document in hand

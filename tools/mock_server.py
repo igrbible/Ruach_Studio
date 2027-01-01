@@ -27,7 +27,8 @@ Test helpers that the real server does not have:
                          bucket shared by every connection as one radio link carries them all, and nothing at all through each stall (at_s from this
                          POST), no bytes owed after it; {"down": 0} ends it. DevTools' own throttling releases every byte it held the moment its
                          conditions change, so a stall made by changing them is no stall
-  POST /mock/plan-hold   {"on": bool} a plan (plan_only) waits at its end until it is let go (two minutes at most): a run to reload under (HERESY 3022)
+  POST /mock/plan-hold   {"on": bool} a plan (plan_only) waits at its end until it is let go (two minutes at most): a run to reload under (HERESY 3022);
+                         "score": true with it, every run's score waits before its last step, so a check sees that stage run however busy the machine is
   POST /lab/mock-k98     {"path", "times", "ms" | "status", "error"} the next writes to path held back ms (or answered status, its {"error"} the words
                          given, HERESY 2123), each sending kept (HERESY 2099)
   POST /mock/batch       {"status", "id", "items"} the Refiner's batch as GET /lab/chain/batch answers it from now on; {} forgets it (HERESY 2118)
@@ -39,7 +40,7 @@ stage loads its module and, unless keep_loaded is on, drops it when done.
   /fakechat-plain/...    one without the native model-state endpoint
   /fakeor/api/v1/...     a stand-in OpenRouter (HERESY 2097): its models, and a chat that answers only with the key the lab adds
   GET  /mock/seen        every request to a stand-in chat server or the stand-in OpenRouter, GETs too (HERESY 2097: what a host was asked)
-A request whose style contains MOCK-FAIL fails in the sound stage; MOCK-HOLD runs eight times slower; MOCK-SLOW
+A request whose style contains MOCK-FAIL fails in the sound stage; MOCK-HOLD runs eight times slower, MOCK-LONG 24 times; MOCK-SLOW
 makes that run take three times as long.
 """
 
@@ -178,6 +179,55 @@ def lab_python(labdir):
     LAB_PYS[labdir] = found or ("no Python with numpy for the lab's lift_stream.py: set LAB_PY or make a .venv beside the lab ("
                                 + str(labdir.parent / ".venv") + "); tried " + (", ".join(tried) or "nothing"))
     return LAB_PYS[labdir]
+
+
+# HERESY 3576: the lab's own stems_bring.py on a folder of the mock's, in the lab's Python (numpy, soundfile, ffmpeg): its guesses, its refusals and the set it
+# writes are the real ones, so a word changed in the lab and not in the page's catalogs is seen here. A new take's import is the lab's own, not the mock's
+BRING_CHILD = r"""
+import json, sys
+from pathlib import Path
+labdir, cache, outputs, op = sys.argv[1:5]
+q = json.loads(sys.argv[5])
+sys.path.insert(0, labdir)
+import numpy as np
+import soundfile as sf
+import stems_bring as sb
+body = sys.stdin.buffer.read()
+try:
+    if op == "drop":
+        r = sb.drop(cache, q.get("id", ""))
+    elif op == "make":
+        d = json.loads(body.decode("utf-8"))
+        if d.get("take"):
+            t = Path(outputs) / d["take"]
+            import take_audio
+            i = sf.info(str(take_audio.need(t)))   # HERESY 3571: as the lab, a take sung to MP3 too
+            got, rate, rows = sb.lay(cache, d.get("id"), d.get("parts"), i.samplerate, i.frames)
+            r, low = {"name": d["take"]}, 0.0
+        else:
+            got, rate, rows = sb.lay(cache, d.get("id"), d.get("parts"))
+            mix, low = sb.mix_of(got)
+            t = Path(outputs) / ("20260101-000000-own-" + d["id"][:6])
+            t.mkdir()
+            sf.write(str(t / "audio.wav"), mix * 10 ** (-low / 20), rate, subtype="PCM_16")
+            src = next(x for x in sorted(Path(outputs).iterdir()) if (x / "request.json").is_file() and x != t)
+            for n in ("request.json", "meta.json"):
+                if (src / n).is_file():
+                    m = json.loads((src / n).read_text(encoding="utf-8"))
+                    if "title" in m or n == "request.json":
+                        m["title"] = d.get("title") or "?"
+                    (t / n).write_text(json.dumps(m), encoding="utf-8")
+            r = {"name": t.name, "title": d.get("title"), "seconds": len(mix) / rate}
+        lanes, made = sb.lanes_of(got)
+        man = sb.write(t, lanes, made, rate, rows, low)
+        sb.drop(cache, d.get("id"))
+        r = dict(r, set="derived/" + man["id"], stems=man)
+    else:
+        r = sb.part(cache, q.get("id", ""), q.get("n", "0"), q.get("file", "stem.wav"), body)
+    print(json.dumps([200, r]))
+except (ValueError, FileNotFoundError) as e:
+    print(json.dumps([400, {"error": str(e)}]))
+"""
 
 
 class LoopbackServer(ThreadingHTTPServer):
@@ -605,7 +655,7 @@ class Mock:
     def run_synth(self, job):
         req = job["request"]
         started = time.time()
-        self.slow = 8.0 if "MOCK-HOLD" in req["style"] else 3.0 if "MOCK-SLOW" in req["style"] else 1.0   # HOLD: 1168, a run to reload under
+        self.slow = 24.0 if "MOCK-LONG" in req["style"] else 8.0 if "MOCK-HOLD" in req["style"] else 3.0 if "MOCK-SLOW" in req["style"] else 1.0   # HOLD: 1168, a run to reload under
         sparse = {k: v for k, v in req.items() if DEFAULTS.get(k) != v}
         self.log_request("[Server] Job %s: " % job["id"], sparse)
         B = 1 if req["semantic_tokens"] else req["lm_batch_size"]
@@ -632,6 +682,10 @@ class Mock:
                 self.check(job, "[AR] Cancelled at step %d" % step)
                 self.log("[AR] Score %d/%d" % (step, req["abc_sampling"]["max_tokens"]))
                 self.pause(0.9 / (max(ends) / 100))
+                held = time.time()                    # a page painted late shows the stage a run is in by then, and rightly: the check wants all of them
+                while step + 100 > max(ends) and LABMODS.get("score_hold") and time.time() - held < 120:
+                    self.check(job, "[AR] Cancelled at step %d" % step)
+                    time.sleep(0.05)
                 for i, end in enumerate(ends):
                     if step < end <= step + 100:
                         self.log("[AR] Score song %d: end token at step %d" % (i, end))
@@ -864,6 +918,11 @@ class Mock:
         names = sorted((p.name for p in self.outputs.iterdir() if (p / "meta.json").is_file()), reverse=True)
         return [e for e in (self.entry(n) for n in names) if e]
 
+    def audio_of(self, name):
+        """HERESY 3571: a take's own sound as the engine's audio_file_of finds it: audio.mp3 when it was sung to MP3, else audio.wav."""
+        folder = self.outputs / name
+        return folder / "audio.mp3" if (folder / "audio.mp3").is_file() else folder / "audio.wav"
+
     def name_ok(self, name):
         """A take's folder name and nothing else: no separators, nothing hidden or relative ("." and ".." included),
         and it must resolve to a folder directly inside the library (so "." cannot name the library itself)."""
@@ -1075,6 +1134,13 @@ def make_handler(mock):
                     except OSError:
                         pass
 
+        def tour_kit(self):                                  # HERESY 3589
+            tv, kit = self.labmod("tour_voice"), mock.outputs.parent / (mock.outputs.name + "-kit")
+            if tv and not (kit / "docs").exists():
+                kit.mkdir(parents=True, exist_ok=True)
+                (kit / "docs").symlink_to((Path(__file__).resolve().parents[1] / "docs").resolve())
+            return tv, kit
+
         def do_GET(self):
             self.stalled()
             self.guarded(self.route_get)
@@ -1141,7 +1207,7 @@ def make_handler(mock):
                 if found is not None:
                     spec = importlib.util.spec_from_file_location("lab_" + name, found)
                     m = importlib.util.module_from_spec(spec)
-                    if name == "virtualdj" and str(found.parent) not in sys.path:   # HERESY 3483: it reads places.py and winx.py beside it
+                    if name in ("virtualdj", "tour_voice") and str(found.parent) not in sys.path:   # HERESY 3483: it reads places.py and winx.py beside it; 3589: hf_access.py, paths.py, weights.py
                         sys.path.append(str(found.parent))
                     spec.loader.exec_module(m)
                     if name == "virtualdj":
@@ -1238,8 +1304,25 @@ def make_handler(mock):
                 if span:
                     return self.send(206, data[span[0]:span[1] + 1], mime, {"Accept-Ranges": "bytes", "Content-Range": "bytes %d-%d/%d" % (span[0], span[1], len(data))})
                 return self.send(200, data, mime, {"Accept-Ranges": "bytes"})
+            if path == "/lab/tour/voice" or path.startswith("/lab/tour/voice/"):   # HERESY 3589: the lab's own tour_voice.py, over the tree's voices.json and a models/ of the mock's
+                tv, kit = self.tour_kit()
+                if not tv:
+                    return self.error(404, "no lab/tour_voice.py beside the mock")
+                if path == "/lab/tour/voice":
+                    return self.send(200, tv.state(kit, q.get("lang", "")))
+                try:
+                    data = tv.file(kit, *path[len("/lab/tour/voice/"):].split("/", 1)).read_bytes()
+                except (FileNotFoundError, ValueError) as e:
+                    return self.error(404, str(e))
+                span = byte_range(self.headers.get("Range"), len(data))
+                if span and span != "unsatisfiable":
+                    return self.send(206, data[span[0]:span[1] + 1], "audio/ogg", {"Accept-Ranges": "bytes", "Content-Range": "bytes %d-%d/%d" % (span[0], span[1], len(data))})
+                return self.send(200, data, "audio/ogg", {"Accept-Ranges": "bytes"})
             if path == "/lab/presets" and q.get("kind") == "eq":   # HERESY 3307: the equalizer's own curves, the lab's answer's «eqs»
                 return self.send(200, {"eqs": EQ_MINE.get(q.get("scope", ""), [])})
+            if path == "/lab/derived" and mock.name_ok(q.get("name", "")) and (mock.outputs / q["name"] / "derived").is_dir():   # HERESY 3576: the sets brought here
+                return self.send(200, {"name": q["name"], "running": [], "marks": {}, "landed": [], "trash": [], "derived": [
+                    json.loads(m.read_text(encoding="utf-8")) for m in sorted((mock.outputs / q["name"] / "derived").glob("*/manifest.json"))]})
             if path == "/lab/chain/batch" and LABMODS.get("batch"):   # HERESY 2118: the checks' batch (POST /mock/batch), as the lab answers it
                 return self.send(200, LABMODS["batch"])
             if path == "/lab/art/remove":   # HERESY 2175: as the lab answers a GET there now: it changes nothing
@@ -1307,9 +1390,9 @@ def make_handler(mock):
                 if m and q.get("lift") and name and "/" not in name and not name.startswith("."):
                     # HERESY 3289: the lifted stream and the equalizer's curve made by the lab's own lift_stream.py and eqlib.py from the take's WAV, in the
                     # lab's own environment (numpy and scipy, which the mock's Python need not have), its head and body passed on as the lab sends them
-                    labdir, wav = Path(m.__file__).resolve().parent, mock.outputs / name / "audio.wav"
+                    labdir, wav = Path(m.__file__).resolve().parent, mock.audio_of(name)   # 3571: the mock's MP3 is WAV data under that name
                     if not wav.is_file():
-                        return self.error(404, "no WAV in take " + name)
+                        return self.error(404, "no sound in take " + name)
                     py = lab_python(labdir)
                     if isinstance(py, str):
                         return self.error(501, py)
@@ -1327,8 +1410,8 @@ def make_handler(mock):
                     return self.send(head["code"], body, hh.get("Content-Type", "application/octet-stream"), {k: v for k, v in hh.items() if k not in ("Content-Type", "Content-Length")})
                 if not m or q.get("codec") not in ("opus", "opus192") or not name or "/" in name or name.startswith("."):   # HERESY 3289: or Opus 192
                     return self.error(404 if not m else 400, "no lab/byte_ranges.py beside the mock" if not m else "codec=opus or opus192 and a take")
-                audio = next((mock.outputs / name / f for f in ("audio.mp3", "audio.wav") if (mock.outputs / name / f).is_file()), None)
-                if audio is None:
+                audio = mock.audio_of(name)
+                if not audio.is_file():
                     return self.error(404, "no take " + name)
                 mock.requests.append({"path": path, "name": name, "range": self.headers.get("Range", ""), "codec": q.get("codec")})
                 return m.send(self, audio, "audio/ogg", cache="no-cache")
@@ -1420,7 +1503,7 @@ def make_handler(mock):
             if not job:
                 return self.error(404, "job not found")
             if "result" not in q:
-                out = {"status": "queued" if job["status"] == "running" and not job["started"] else job["status"]}
+                out = {"status": ("cancelled" if job["cancel"] else "queued") if job["status"] == "running" and not job["started"] else job["status"]}   # HERESY 3571: a cancel while it waits
                 if job["kind"] == "synth":
                     out["lm_seed"] = job["request"]["lm_seed"]
                     out["seed"] = job["request"]["seed"]
@@ -1461,9 +1544,7 @@ def make_handler(mock):
                     return self.error(500, "cannot decode the audio")
                 cache = folder / "peaks.json"
                 if not cache.is_file():
-                    audio = folder / "audio.mp3"
-                    if not audio.is_file():
-                        audio = folder / "audio.wav"
+                    audio = mock.audio_of(name)
                     peaks, seconds = wav_peaks(audio.read_bytes())
                     write_atomic(cache, json.dumps({"peaks": peaks, "seconds": round(seconds, 3)}))
                 return self.send(200, cache.read_bytes())
@@ -1487,9 +1568,7 @@ def make_handler(mock):
             # /library/audio, so the page's player plays as it does at home instead of falling back to the WAV
             if path in ("/library/audio", "/library/listen"):
                 mock.requests.append({"path": path, "name": name, "range": bool(self.headers.get("Range"))})
-                audio = folder / "audio.mp3"
-                if not audio.is_file():
-                    audio = folder / "audio.wav"
+                audio = mock.audio_of(name)
                 data = audio.read_bytes()
                 mime = "audio/mpeg" if audio.suffix == ".mp3" else "audio/wav"
                 # saved copies are named after the song, and played in place (like the real server)
@@ -1540,8 +1619,9 @@ def make_handler(mock):
                 return self.send(200, {"eqs": rest})
             if path == "/mock/plan-hold":   # HERESY 3022: the checks' own hook: a plan held at its end until let go
                 import json as _json
-                LABMODS["plan_hold"] = bool(_json.loads(self.body() or b"{}").get("on"))
-                return self.send(200, {"on": LABMODS["plan_hold"]})
+                asked = _json.loads(self.body() or b"{}")
+                LABMODS["score_hold" if asked.get("score") else "plan_hold"] = bool(asked.get("on"))
+                return self.send(200, {"on": bool(asked.get("on"))})
             if path == "/mock/latents":   # HERESY 3313: the checks' own hook: these takes keep latents of their own seed (one seed, the same latents), and music tokens of theirs
                 import json as _json, random as _random
                 o = _json.loads(self.body() or b"{}")
@@ -1607,6 +1687,31 @@ def make_handler(mock):
                 import json as _json
                 LABMODS["k98"] = dict(_json.loads(self.body() or b"{}"), seen={})
                 return self.send(200, {"ok": True})
+            if path in ("/lab/tour/voice/fetch", "/lab/tour/voice/stop"):   # HERESY 3589: from RUACH_HF_ENDPOINT, the check's own server; the page's scope is not held against it here
+                tv, kit = self.tour_kit()
+                body = json.loads(self.body() or b"{}")
+                mock.requests.append({"path": path, "body": body})
+                try:
+                    return self.send(202, tv.fetch(kit, body) if path.endswith("fetch") else tv.stop())
+                except ValueError as e:
+                    return self.error(400, str(e))
+            if path == "/lab/stems/bring":   # HERESY 3576: the lab's own stems_bring.py
+                import subprocess
+                m = self.labmod("byte_ranges")
+                labdir = Path(m.__file__).resolve().parent if m else None
+                if not labdir or not (labdir / "stems_bring.py").is_file():
+                    return self.error(404, "no lab/stems_bring.py beside the mock")
+                py, raw = lab_python(labdir), self.body()
+                if isinstance(py, str):
+                    return self.error(501, py)
+                op = q.get("op", "part")
+                mock.requests.append({"path": path, "op": op, "n": q.get("n"), "file": q.get("file"), "bytes": len(raw or b""), "body": raw.decode("utf-8", "replace") if op == "make" else ""})
+                pr = subprocess.run([str(py), "-c", BRING_CHILD, str(labdir), str(mock.outputs.parent / (mock.outputs.name + "-cache")), str(mock.outputs), op, json.dumps(q)],
+                                    input=raw or b"", capture_output=True, timeout=180)
+                if pr.returncode != 0:
+                    return self.error(500, "stems_bring: " + pr.stderr.decode(errors="replace")[-300:])
+                code, answer = json.loads(pr.stdout)
+                return self.send(code, answer)
             if path == "/lab/lease/mock-delay":   # HERESY 2081c: the checks' own hook, never the lab's: the lease's answers held back ms
                 import json as _json
                 LABMODS["lease_delay"] = int(_json.loads(self.body() or b"{}").get("ms", 0) or 0)
@@ -1661,10 +1766,10 @@ def make_handler(mock):
 
                 def side(name):
                     d = mock.outputs / name
-                    if not name or "/" in name or not (d / "audio.wav").is_file():
+                    if not name or "/" in name or not mock.audio_of(name).is_file():
                         raise FileNotFoundError("This take has no audio file: " + name)
                     r = json.loads((d / "request.json").read_text(encoding="utf-8"))
-                    return {"take": name, "title": r.get("title") or name, "audio": d / "audio.wav"}, str(r.get("parent") or "")
+                    return {"take": name, "title": r.get("title") or name, "audio": mock.audio_of(name)}, str(r.get("parent") or "")
 
                 def sent(m):
                     a, up = side(str(raw.get("a") or ""))
@@ -1813,7 +1918,7 @@ def make_handler(mock):
                 if "cancel" in q:
                     job["cancel"] = True
                     mock.log("[Server] Cancel requested for job %s" % job["id"])
-                return self.send(200, {"status": job["status"]})
+                return self.send(200, {"status": job["status"], "started": bool(job.get("started")), "cancel": bool(job["cancel"])})   # HERESY 3571: as the engine answers
             if path in ("/library/update", "/library/delete") and not mock.args.no_outputs:
                 return self.post_library(path, q)
             if path == "/mock/clear":
@@ -1846,7 +1951,17 @@ def make_handler(mock):
             self.error(404, "not found")
 
         def transcribe(self):
-            raw = self.body()
+            raw, q = self.body(), self.query()
+            if "take" in q:                     # HERESY 1036, 3571: a take of the library by its name, its own sound whatever its format
+                if not q["take"] or q["take"].startswith((".", "-")) or any(c in q["take"] for c in "/\\\0"):
+                    return self.error(400, "bad take name")
+                sound = mock.audio_of(q["take"])
+                mock.requests.append({"path": "/transcribe", "take": q["take"], "file": sound.name})
+                if not sound.is_file():
+                    return self.error(404, "this take has no sound of its own (audio.wav or audio.mp3)")
+                job = mock.new_job("transcribe", {"seconds": wav_seconds(sound.read_bytes()) or 0.0, "melody_only": "melody_only" in q})
+                mock.work.put(job)
+                return self.send(200, {"id": job["id"]})
             ctype = self.headers.get("Content-Type", "")
             if not ctype.startswith("multipart/form-data"):
                 return self.error(400, "multipart audio part required")

@@ -1,0 +1,193 @@
+WEBVTT
+Kind: captions
+Language: it
+Title: L'Addestratore
+Voice: trainer.opus
+
+NOTE title: L'Addestratore
+
+room
+00:00:00.000 --> 00:00:11.275
+Questo è l'Addestratore. Qui il modello impara dalle tue registrazioni. Dagli le tue canzoni, o la tua voce, e comincia a suonare come te.
+
+room.2
+00:00:11.695 --> 00:00:25.721
+Tutta la strada sta qui in fila, e si va da sinistra a destra: il materiale, il set, l'addestramento. Gli ultimi due passi sono per guardare e per ascoltare.
+
+room.3
+00:00:26.141 --> 00:00:32.681
+Non serve che tu venga qui la prima settimana. Basta sapere che questa porta esiste.
+
+NOTE title: Che cosa entra, che cosa esce
+
+links
+00:00:33.431 --> 00:00:39.984
+Entrano le tue registrazioni. Quello che esce è una piccola aggiunta che si chiama LoRA.
+
+links.2
+00:00:40.404 --> 00:00:47.224
+Pensa a un paio di occhiali. Il modello resta com'era, e tu gli metti gli occhiali quando vuoi.
+
+links.3
+00:00:47.644 --> 00:00:51.183
+Stanno dal Musicista, nell'elenco delle LoRA.
+
+NOTE title: Le tue canzoni
+
+material
+00:00:51.933 --> 00:01:02.366
+Comincia con una cartella. Mettici le tue canzoni, e metti quella cartella dentro quella dello Studio, sotto datasets, poi raw.
+
+material.2
+00:01:02.786 --> 00:01:09.558
+Premi la freccia rotonda in alto a destra, e la tua cartella compare qui. Premila per sceglierla.
+
+material.3
+00:01:09.978 --> 00:01:24.135
+Per insegnare uno stile, prendi venti canzoni o più con lo stesso suono. Per una voce, prendi trenta registrazioni, o qualche ora di una sola persona che canta o legge ad alta voce.
+
+material.4
+00:01:24.555 --> 00:01:32.462
+Prendi solo quello che è tuo, o che hai il permesso di usare. Una voce appartiene a chi ci parla.
+
+NOTE title: Canzone per canzone
+
+tracks
+00:01:33.212 --> 00:01:50.698
+Scelta la cartella, ogni canzone che contiene riceve qui una riga sua. Togli la spunta a quello che deve restare fuori. Tutto quello che dura meno di mezzo minuto è già senza spunta, quindi mettila se lo vuoi.
+
+tracks.2
+00:01:51.118 --> 00:02:05.149
+Una canzone vuole il suo testo, esattamente come viene cantato. Un file di testo con lo stesso nome, messo lì accanto, viene trovato da solo. Puoi anche scrivere le parole qui.
+
+tracks.3
+00:02:05.569 --> 00:02:20.908
+Anche il «Dottore del set» guarda la cartella, e dice che cosa non gli piace: una canzone troppo corta, una copia scadente, la stessa cosa due volte. Consiglia soltanto. Decidi tu.
+
+NOTE title: Il set
+
+set
+00:02:21.658 --> 00:02:27.780
+Ora le canzoni diventano un set, il libro di testo da cui il modello imparerà.
+
+set.2
+00:02:28.200 --> 00:02:39.553
+Dagli una parola trigger, una strana che non canteresti mai. Più tardi scrivi quella parola nello stile, e lei chiama il tuo suono per nome.
+
+set.3
+00:02:39.973 --> 00:02:53.393
+Accanto, di' in una riga che cosa si sente: il genere di musica, gli strumenti, la voce. Poi premi «Crea il set», e lo Studio prepara il resto.
+
+NOTE title: Che cosa deve imparare
+
+kind
+00:02:54.143 --> 00:03:01.093
+Il set che hai appena fatto è già scelto qui sopra. Qui dici di che cosa tratta la lezione.
+
+kind.2
+00:03:01.513 --> 00:03:19.256
+Per il suono di una band o di un genere c'è «Stile», e per una voce sola, «Voce». Con «Lingua» il modello impara a cantare con chiarezza una lingua. E «Artista» riunisce tutto, quindi vuole molte canzoni diverse.
+
+NOTE title: Le manopole
+
+knobs
+00:03:20.006 --> 00:03:32.716
+Le manopole si sono regolate da sole secondo la tua scelta, e puoi lasciarle stare quasi tutte. Dai solo un nome all'addestramento, nel campo «Nome dell'esecuzione».
+
+knobs.2
+00:03:33.136 --> 00:03:48.831
+E guarda le epoche. Un'epoca è una passeggiata attraverso tutte le tue canzoni. Dopo ognuna lo Studio mette da parte una copia, così una buona non va persa quando l'ultima viene peggio.
+
+NOTE title: L'inizio
+
+run
+00:03:49.581 --> 00:04:00.953
+Questo è il pulsante. Prima ti chiede a quale modello insegnare. Scegli quello con cui canti, perché gli occhiali fatti per un viso stanno male su un altro.
+
+run.2
+00:04:01.373 --> 00:04:12.722
+Se il grosso file che serve alle lezioni non è ancora qui, la stessa finestra ti mostra dove prenderlo. È uno scaricamento lungo, ma si fa una volta sola.
+
+run.3
+00:04:13.142 --> 00:04:21.958
+Poi ti dice che cosa sta per succedere, e se la tua canzone più lunga entra intera nella scheda, e aspetta il tuo sì.
+
+run.4
+00:04:22.378 --> 00:04:40.565
+Richiede ore, e una scheda NVIDIA potente. Con ventiquattro gigabyte si sta comodi. Se è la tua unica scheda, le canzoni nuove aspettano la fine dell'addestramento. E per ora l'addestramento funziona solo su Linux.
+
+NOTE title: Come procede
+
+progress
+00:04:41.315 --> 00:05:01.150
+Mentre impara, disegna. Qui ci sono molti grafici, e il primo basta. La linea sottile salta su e giù, ed è così che deve essere. Guarda quella spessa. Se scende, bene. Se è piatta, il modello ha preso quello che poteva.
+
+progress.2
+00:05:01.570 --> 00:05:14.752
+Poi dai un'occhiata al primo che si chiama «Metà musicale». Se la sua linea si avvicina a zero, il modello sa le tue canzoni a memoria, e una copia precedente canterà meglio.
+
+NOTE title: Quale copia ascoltare
+
+saves
+00:05:15.502 --> 00:05:24.195
+Sotto i grafici stanno le copie salvate, una per ogni epoca. Quelle verdi meritano di essere ascoltate per prime.
+
+saves.2
+00:05:24.615 --> 00:05:29.545
+Premine una, e scegli IN. Va subito dal Musicista.
+
+saves.3
+00:05:29.965 --> 00:05:41.345
+Poi canta la stessa canzone con due o tre di loro, e non cambiare nient'altro. I grafici possono solo indovinare. Decidono le tue orecchie.
+
+NOTE title: Tutti gli addestramenti
+
+runs
+00:05:42.095 --> 00:05:54.873
+A destra stanno tutti gli addestramenti che hai cominciato, ognuno sulla sua scheda. La pagina li chiama esecuzioni. Premine uno, e tornano i suoi grafici.
+
+runs.2
+00:05:55.293 --> 00:06:04.293
+I primi tre passi mostrano allora come è stato fatto quello. Per cominciarne un altro, premi lì «Nuova run».
+
+runs.3
+00:06:04.713 --> 00:06:16.199
+Un addestramento si può mettere in pausa, e più tardi riprenderà da dove si era fermato. Uno vecchio va in archivio o nel cestino, e può tornare.
+
+NOTE title: L'ampiezza
+
+stereo
+00:06:16.949 --> 00:06:28.715
+Il quinto passo si prende cura dello stereo. Mette le canzoni fatte con la tua LoRA a confronto con quelle del modello da solo, e dice se il suono si è ristretto.
+
+stereo.2
+00:06:29.135 --> 00:06:46.172
+Gli servono entrambe su uno stesso scaffale: le stesse parole e lo stesso stile, cantati con la tua LoRA e senza. Scegli quello scaffale, e premi «Misura». Se chiede qual è il modello da solo, indicaglielo.
+
+stereo.3
+00:06:46.592 --> 00:06:53.166
+Ricordati di questo passo il giorno in cui una canzone suona piatta e non sai dire perché.
+
+NOTE title: Una bottega accanto
+
+banks
+00:06:53.916 --> 00:07:14.647
+Dietro il secondo nome, «Banchi SFZ», c'è una bottega a sé. Prende registrazioni di un solo strumento a fiato, vi trova le note pulite, e ne costruisce uno strumento. Puoi suonarlo dal Rifinitore, al banco di missaggio che si chiama DAW.
+
+banks.2
+00:07:15.067 --> 00:07:19.881
+Se in casa tua c'è un vecchio flauto, adesso sai dove portarlo.
+
+NOTE title: E adesso, dove andiamo?
+
+bye
+00:07:20.631 --> 00:07:29.137
+Questo è l'Addestratore. Una cartella, un set, una lunga notte, e un suono tutto tuo.
+
+bye.2
+00:07:29.557 --> 00:07:35.582
+Comincia in piccolo: uno stile, venti canzoni, e le manopole come sono.
+
+bye.3
+00:07:36.002 --> 00:07:40.502
+E quando la tua LoRA è pronta, il Musicista la aspetta.

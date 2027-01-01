@@ -5,6 +5,7 @@ A name never holds / \\ * ~ ? : " < > | nor an invisible control character, neve
 A trailing dot is a name's own where no file is made of it: Viktor's presets end so («ФОСФОРИДА. Манифест. Крик.»).
 """
 import re
+import unicodedata
 
 FORBIDDEN = '/\\*~?:"<>|'
 CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]")
@@ -26,6 +27,17 @@ def refusal(name, max_len=80, file=False):
     if max_len and len(s) > max_len:
         return "“" + s + "”: a name is " + str(max_len) + " characters at most (it has " + str(len(s)) + ")"
     return ""
+
+
+PLAIN_MAX, PLAIN_BYTES = 64, 180                        # its files add their step, epoch and .safetensors, and a file's name ends at 255 bytes
+
+
+def plain(name):
+    """HERESY 3574: a set's or a training run's name, which is a folder's, a file's and a unit's: letters and digits of any alphabet with their marks, _ . and -,
+    the first a letter or a digit, up to 64 (it was Latin alone, and every other name became «set» and took the place of the one before). The page's plainName
+    (heresy-train.js) makes such a name of anything written."""
+    s = str(name if name is not None else "")
+    return bool(s) and len(s) <= PLAIN_MAX and len(s.encode("utf-8", "replace")) <= PLAIN_BYTES and s[0].isalnum() and all(c.isalnum() or c in "_.-" or unicodedata.category(c)[0] == "M" for c in s)
 
 
 def check(name, max_len=80, file=False):

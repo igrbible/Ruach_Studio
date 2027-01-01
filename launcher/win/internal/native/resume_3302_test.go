@@ -49,7 +49,7 @@ func TestStoppedInstallSaysWhatIsMissing(t *testing.T) {
 	if st := lastStatus(ui); !strings.HasPrefix(st, "the install stopped") {
 		t.Fatalf("the status after a stopped install: %q (was «installing» long after)", st)
 	}
-	if b, _ := os.ReadFile(l.InstallStopped()); strings.TrimSpace(string(b)) != "3" {
+	if b, _ := os.ReadFile(l.InstallStopped()); strings.TrimSpace(string(b)) != "3\n"+l.Version() {
 		t.Fatalf("the stop's code not kept: %q", b)
 	}
 	// the next start asks about the packages

@@ -1,0 +1,145 @@
+WEBVTT
+Kind: captions
+Language: de
+Title: Die DAW
+Voice: daw.opus
+
+NOTE title: Die DAW
+
+room
+00:00:00.000 --> 00:00:10.017
+Das ist die DAW. Die Buchstaben stehen auf Englisch für einen digitalen Audio-Arbeitsplatz, aber stell sie dir einfach als Mischpult vor.
+
+room.2
+00:00:10.437 --> 00:00:21.828
+Auf diesem Tisch liegt ein Song in seinen Teilen, die Stimme, das Schlagzeug, der Bass, jeder auf seiner eigenen Spur. Du bestimmst, wie laut jeder ist.
+
+room.3
+00:00:22.248 --> 00:00:30.364
+Hierher kommst du vom Veredler, durch das Kästchen namens DAW. Und auch hier bleibt der Song selbst unberührt.
+
+NOTE title: Zuerst die Teile
+
+split
+00:00:31.114 --> 00:00:57.102
+Um die Teile zu mischen, brauchst du die Teile. Wenn der Song in deinen Händen noch nicht zerlegt ist, bietet dieses Fenster an, es zu tun: Wähl vier Stems und drück „In Spuren trennen“. Auf einer guten Grafikkarte sind sie in ein paar Minuten da. Sechs und acht brauchen zusätzliche Modelle, und wenn die noch nicht da sind, sagt dir das Studio, wo du sie holst.
+
+split.2
+00:00:57.522 --> 00:01:07.783
+Wenn er schon zerlegt ist, gehen seine Spuren einfach auf. Und wenn du ihn mehr als einmal zerlegt hast, wählst du hier, welchen Satz du mischst.
+
+split.3
+00:01:08.203 --> 00:01:13.501
+Noch kein Song? Such dir einen aus der Liste beim Veredler aus und komm zurück.
+
+NOTE title: Die Spuren
+
+lanes
+00:01:14.251 --> 00:01:27.364
+Jeder Teil hat seine Spur, mit seinem Namen und seiner Farbe. Von all den kleinen Knöpfen neben dem Namen merk dir zwei: M und S, gleich nach dem durchgestrichenen Kreis.
+
+lanes.2
+00:01:27.784 --> 00:01:38.886
+M macht eine Spur stumm. S lässt nur diese eine und bringt alle anderen zum Schweigen. So findest du am schnellsten heraus, wer da Lärm macht.
+
+lanes.3
+00:01:39.306 --> 00:01:50.404
+Ganz unten liegt eine Spur namens „Rest“. Sie enthält die Krümel, die zwischen die Stems gefallen sind. Lass sie, wie sie ist, dann geht vom Song nichts verloren.
+
+NOTE title: Abspielen und wiederholen
+
+play
+00:01:51.154 --> 00:01:58.142
+Die Leertaste startet und hält an. Klick auf eine Welle, und der Song geht von dort weiter.
+
+play.2
+00:01:58.562 --> 00:02:07.401
+Zieh nun das Lineal entlang, hier oben über den Spuren. Dieses Stück spielt immer wieder im Kreis, bis du L drückst.
+
+play.3
+00:02:07.821 --> 00:02:16.035
+Misch so: Nimm zehn Sekunden vom Refrain und bleib darin, bis sie gut klingen. Der ganze Song kommt danach.
+
+NOTE title: Auf der Welle selbst
+
+wave
+00:02:16.785 --> 00:02:32.207
+Du kannst auch einen einzelnen Moment ändern. Über jede Welle läuft eine dünne Linie: Das ist ihre Lautstärke. Fass die Linie an, zieh sie hoch oder runter, und nur diese Stelle wird lauter oder leiser.
+
+wave.2
+00:02:32.627 --> 00:02:47.699
+Zieh mit der Maus die Welle entlang, und du hast ein Stück ausgewählt. Die Entfernen-Taste macht es stumm, das ist praktisch bei einem Husten oder einer verirrten Note. Die rechte Taste zeigt, was man sonst noch tun kann.
+
+wave.3
+00:02:48.119 --> 00:02:55.905
+Hab keine Angst, etwas zu verderben. Steuerung und Z nimmt deine Handgriffe zurück, einen nach dem anderen.
+
+NOTE title: Die Konsole
+
+console
+00:02:56.655 --> 00:03:08.659
+Und das ist die Konsole, ein Streifen für jede Spur. Der lange Regler ist die Lautstärke seines Teils, und das meiste an einer guten Mischung entsteht allein mit diesen.
+
+console.2
+00:03:09.079 --> 00:03:25.466
+Von den kleinen Drehknöpfen darüber probier zuerst „Raum“ und „Delay“. Der eine gibt dem Teil die Luft eines Zimmers, der andere ein Echo. Ein wenig davon auf die Stimme, und sie steht nicht mehr abseits von der Musik.
+
+console.3
+00:03:25.886 --> 00:03:37.955
+Equalizer, Gate und Kompressor warten oben am Streifen. Lass sie bei den ersten Songs in Ruhe. Wenn du einen Knopf zu weit drehst, stellt ein Doppelklick ihn zurück.
+
+NOTE title: War es vorher besser?
+
+compare
+00:03:38.705 --> 00:03:52.936
+Nach einer halben Stunde gewöhnen sich Ohren an alles. Dieser Knopf, „Ref“, spielt den Song, wie er war, bevor du angefangen hast, und genauso laut wie deine Mischung, damit die Lautstärke dich nicht täuscht.
+
+compare.2
+00:03:53.356 --> 00:04:00.958
+A und B daneben halten zwei Mischungen fest. Probier in B eine kühne, und A bleibt in Sicherheit.
+
+compare.3
+00:04:01.378 --> 00:04:05.038
+Geh ab und zu hin und her. Das hält dich ehrlich.
+
+NOTE title: Die Stimme eines anderen Songs
+
+voice
+00:04:05.788 --> 00:04:21.138
+Jetzt etwas Besonderes. Sagen wir, du hast eine neue Fassung eines Songs, in einem anderen Stil, mit denselben Akkorden. Dieser Knopf, „Stimme eines Songs“, legt die Stimme des ersten darüber.
+
+voice.2
+00:04:21.558 --> 00:04:42.239
+Du wählst den Song. Das Studio hebt seine Stimme heraus, folgt der Musik Schlag für Schlag und legt die Stimme auf eine neue Spur, passend gedehnt. Wenn ein paar Takte nicht zusammenpassten, sagt es dir, welche. Das ist noch experimentell, also hör es dir an, bevor du es behältst.
+
+voice.3
+00:04:42.659 --> 00:04:55.967
+Der Musiker kann das auch alles in einem Zug, mit der Karte „Neues Arrangement“. Und mit „MIDI“ und „Audio“, neben diesem Knopf, legst du eigene Dateien als Spuren an.
+
+NOTE title: Misch es zusammen
+
+mix
+00:04:56.717 --> 00:05:16.451
+Wenn dir gefällt, was du hörst, drück „Mischen“. Alles wird eine neue Datei, am Baum des Songs beim Veredler. Wenn in der Leiste oben ein S mit einer Zahl leuchtet, spielt noch irgendeine Spur allein, und in der Mischung wäre nur sie. Drück darauf, und alle sind wieder da.
+
+mix.2
+00:05:16.871 --> 00:05:31.143
+Daneben steht ein kleiner Knopf, „+Take“. Schalt ihn ein, und die Mischung wird auch ein eigener Song in deiner Bibliothek. Mit „+Stems“ wird jeder Teil als eigene Datei gespeichert.
+
+mix.3
+00:05:31.563 --> 00:05:39.566
+Du kannst das Fenster jederzeit schließen. Die Mischung wird gemerkt, wie du sie verlassen hast, und sie wartet auf dich.
+
+NOTE title: Hinaus in die Welt
+
+bye
+00:05:40.316 --> 00:05:57.403
+Eine letzte Tür, oben beim Veredler: „In die DAW exportieren“. Wenn du ein eigenes Musikprogramm hast, REAPER, Cubase oder Bitwig zum Beispiel, packt das Studio den Song dafür ein, mit seinen Stems, wie sie getrennt wurden.
+
+bye.2
+00:05:57.823 --> 00:06:11.048
+Das ist der Tisch. Spuren, Regler und deine beiden Ohren. Fang klein an: Heb die Stimme ein wenig an, senk eine Sache, die ihr im Weg ist, und drück „Mischen“.
+
+bye.3
+00:06:11.468 --> 00:06:14.849
+Viele gute Mischungen sind nicht mehr als das.

@@ -316,7 +316,7 @@
     anGear: 1   // HERESY 3518: the gear's own name in Audio I/O
   };
   function missing() {
-    var skip = { themePick: 1, volume: 1, openFile: 1, wrImportFile: 1 };   // HERESY 1168: the Writer's backup file, as Open's
+    var skip = { themePick: 1, volume: 1, openFile: 1, wrImportFile: 1, tdFiles: 1 };   // HERESY 1168: the Writer's backup file, as Open's; 3564: the folder drop's
     return Array.prototype.filter.call(document.querySelectorAll("input[id], select[id], textarea[id]"), function (el) {
       return !skip[el.id] && !SELF_EVIDENT[el.id] && el.type !== "radio" && el.type !== "hidden" && !hasHelp(el);
     }).map(function (el) { return el.id; });

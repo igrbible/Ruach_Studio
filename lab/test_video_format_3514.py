@@ -71,7 +71,7 @@ try:
     check("a picture of that name is one of the Artist's", all(artist.FILE_RE.match(f"01-{s.replace(':', 'x')}-s5.png") for s in artist.SHAPES))
 
     asked = []
-    fj.artist = type("A", (), {"PROMPT_MAX": 4000, "draw": staticmethod(lambda b: asked.append(b) or {"id": "r"}), "run_dir": staticmethod(lambda r: r),
+    fj.artist = type("A", (), {"PROMPT_MAX": 4000, "H": {}, "NEED": artist.NEED, "STREAM_NEED": artist.STREAM_NEED, "QWEN": artist.QWEN, "qwen_ready": staticmethod(lambda p: p in ("qwen2512-q6", "qwen21")), "draw": staticmethod(lambda b: asked.append(b) or {"id": "r"}), "run_dir": staticmethod(lambda r: r),
                                "read": staticmethod(lambda r: {"status": "done", "pictures": []})})
     fj.time = type("T", (), {"time": staticmethod(__import__("time").time), "sleep": staticmethod(lambda s: None)})
 

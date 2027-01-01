@@ -48,12 +48,12 @@
   function paint() {
     var st = S.st, p = prefs(), line = $("updLine");
     if (!line) return;
+    $("updEvery").value = p.every;                      // HERESY 3574 (A-119): what was chosen, at once; the lab is asked twelve seconds on, and till then they stood at «every day», «ask me»
+    $("updMode").value = p.mode;
+    $("updRc").checked = rcWanted(st);
     if (!st) { line.textContent = "Asking the lab…"; return; }
     var l = st.latest;
     line.textContent = S.said = lineSays(st);
-    $("updEvery").value = p.every;
-    $("updMode").value = p.mode;
-    $("updRc").checked = rcWanted(st);
     $("updMode").disabled = false;                     // HERESY 1959 (Viktor: «дропдаун селектор КОГДА ВЫЙДЕТ не выпадает»): chosen always, said when it cannot act
     $("updWhy").innerHTML = st.can_run || !st.why ? "" : "<span>" + esc(st.why) + "</span>" + (p.mode === "auto" ? " <span>" + esc(tr("Until it can, it asks you.")) + "</span>" : "");
     $("updRun").hidden = !(st.newer && st.can_run);
@@ -207,6 +207,13 @@
       });
     }
     paint();
+    if ($("updLine") && window.IntersectionObserver) {   // HERESY 3574: the card opened before that: the lab is asked then, as its line says
+      var eye = new IntersectionObserver(function (seen) {
+        if (S.st || !seen.some(function (x) { return x.isIntersecting; })) return;
+        eye.disconnect(); refresh();
+      });
+      eye.observe($("updLine"));
+    }
     setTimeout(schedule, S.hooks.delay == null ? 12000 : S.hooks.delay);   // after the page has settled
   }
   window.HeresyUpdates = { init: init, refresh: refresh, check: check, schedule: schedule, gems: gems, offer: offer, prefs: prefs, paint: paint, newModels: newModels, turn: turn };   // HERESY 3095; 3543: turn

@@ -1,0 +1,193 @@
+WEBVTT
+Kind: captions
+Language: pt
+Title: O Lapidador
+Voice: refiner.opus
+
+NOTE title: O Lapidador
+
+room
+00:00:00.000 --> 00:00:05.468
+Este é o Lapidador, onde uma canção pronta ganha o seu brilho.
+
+room.2
+00:00:05.888 --> 00:00:14.859
+Aqui você escuta de perto, conserta o que incomoda o ouvido e leva a canção ao volume de um disco acabado.
+
+room.3
+00:00:15.279 --> 00:00:27.602
+E nesta sala você pode ser ousado. A sua canção em si nunca é alterada. Tudo o que você faz aqui vira um arquivo novo ao lado dela.
+
+NOTE title: O que entra, o que sai
+
+links
+00:00:28.352 --> 00:00:42.737
+As canções chegam aqui do Músico. Lá, clique com o botão direito do mouse numa canção da lista e escolha «Lapidar», perto do começo do menu. Isso traz a canção para esta sala.
+
+links.2
+00:00:43.157 --> 00:00:53.423
+Uma canção de fora também é bem-vinda. A caixa «Importar uma Faixa» pega um arquivo de som comum e faz dele uma das suas.
+
+links.3
+00:00:53.843 --> 00:01:00.082
+O que você faz aqui fica com a canção, e pode ser baixado a qualquer momento.
+
+NOTE title: Escolha uma canção
+
+pick
+00:01:00.832 --> 00:01:08.412
+Primeiro, escolha o que você vai polir. A lista da direita é para isso, e um clique basta.
+
+pick.2
+00:01:08.832 --> 00:01:20.664
+Nesta sala ela mostra só as canções que você já poliu. Se parecer vazia, clique em «Lapidados», no alto, e as outras também aparecem.
+
+NOTE title: A mesa
+
+canvas
+00:01:21.414 --> 00:01:34.519
+Esta é a sua mesa. Quase toda caixa nela é um passo: uma tira um tremor metálico, outra separa a canção, uma terceira acerta o volume.
+
+canvas.2
+00:01:34.939 --> 00:01:40.895
+Clique numa caixa, e ela se abre. Feche, e você está de volta à mesa.
+
+canvas.3
+00:01:41.315 --> 00:02:04.113
+As caixas são muitas, mas cinco fazem quase todo o bem, e essas nós vamos visitar. O resto pode esperar uma noite de chuva: «Letra» confere se as palavras foram cantadas como você escreveu, e «Passagem digital» dá a uma canção a cor da fita ou do vinil.
+
+NOTE title: Olhe antes de consertar
+
+look
+00:02:04.863 --> 00:02:18.385
+Um bom médico olha primeiro. A caixa «Artefatos» procura defeitos no som: uma nota que não acaba nunca, estalos, um chiado onde está alto demais.
+
+look.2
+00:02:18.805 --> 00:02:32.153
+Clique em «Inspecionar», e você recebe uma lista do que ela encontrou. Onde houver um tempo ao lado de um defeito, clique nele, e você ouve exatamente aquele ponto.
+
+look.3
+00:02:32.573 --> 00:02:39.345
+Se nada disso incomoda você, deixe como está. A última palavra é do seu ouvido.
+
+NOTE title: O tremor metálico
+
+debuzz
+00:02:40.095 --> 00:02:47.683
+As canções feitas aqui às vezes têm um tremor metálico fino nos agudos, como papel-alumínio tremendo.
+
+debuzz.2
+00:02:48.103 --> 00:02:56.199
+«Antizumbido» tira esse tremor. A força já está em oitenta por cento, um bom lugar para deixá-la.
+
+debuzz.3
+00:02:56.619 --> 00:03:03.919
+Numa canção feita no Estúdio, comece por este passo. Uma faixa de fora não precisa dele.
+
+NOTE title: Separar a canção
+
+stems
+00:03:04.669 --> 00:03:10.684
+Aqui uma canção se separa em stems. Um stem é uma parte sozinha.
+
+stems.2
+00:03:11.104 --> 00:03:35.913
+Quatro bastam para começar: a voz, a bateria, o baixo e todo o resto. Oito separam também a voz principal dos vocais de apoio, e a guitarra, o piano e os sopros uns dos outros. Para isso o Estúdio precisa de modelos extras, e se eles ainda não estão aqui, ele diz onde buscá-los.
+
+stems.3
+00:03:36.333 --> 00:03:41.667
+Se você já tirou o tremor, escolha primeiro esse arquivo, em «Fonte».
+
+stems.4
+00:03:42.087 --> 00:03:54.235
+Numa boa placa de vídeo leva vários minutos. Depois você pode levantar a voz, acalmar a bateria, ou ficar só com a música e cantar por cima.
+
+NOTE title: Um pouco mais de ar
+
+upscale
+00:03:54.985 --> 00:04:05.751
+Às vezes uma canção soa como se houvesse um cobertor fino em cima dela. «Upscale» desenha de novo o topo do som, e o ar volta.
+
+upscale.2
+00:04:06.171 --> 00:04:17.750
+O que fica abaixo continua como era. Comece com «Sutil», a escolha mais delicada, e fique com a melhor das duas variantes que você recebe.
+
+upscale.3
+00:04:18.170 --> 00:04:24.154
+Isso leva o seu tempo. Se a canção já é brilhante o bastante, passe direto.
+
+NOTE title: O último toque
+
+remaster
+00:04:24.904 --> 00:04:35.674
+«Remasterizar» costuma vir perto do fim. Ele limpa um pouco a canção e a leva mais ou menos ao volume em que tocam os serviços de streaming.
+
+remaster.2
+00:04:36.094 --> 00:04:42.504
+Se a fonte for um conjunto de stems, de quebra ele equilibra a voz e os instrumentos.
+
+remaster.3
+00:04:42.924 --> 00:05:02.043
+Uma caixinha aqui merece um olhar: «432 Hz». Ela vem marcada desde o começo, e deixa a canção inteira um tiquinho mais grave e mais lenta. Se alguém vai tocar junto num instrumento afinado, desmarque.
+
+NOTE title: Caminhos prontos
+
+way
+00:05:02.793 --> 00:05:12.623
+Você não precisa clicar nos passos um por um. Uma corrente de passos se chama caminho, e aqui você escolhe um já pronto.
+
+way.2
+00:05:13.043 --> 00:05:33.832
+«Polimento rápido» tira o tremor e acerta o volume. O que se chama «Canção: stems e remasterização» vai fundo: separa a canção em oito stems, conserta e monta de novo. Demora mais, e precisa daqueles modelos extras.
+
+way.3
+00:05:34.252 --> 00:05:38.857
+Para a sua primeiríssima canção, pegue «Polimento rápido».
+
+NOTE title: Percorra o caminho
+
+run
+00:05:39.607 --> 00:05:48.440
+Depois clique neste botão, e os passos vão sozinhos, um atrás do outro. A caixa da vez fica acesa.
+
+run.2
+00:05:48.860 --> 00:05:54.914
+Não precisa esperar ao lado. Vá para outra sala, escreva a próxima canção.
+
+NOTE title: O que saiu dali
+
+tree
+00:05:55.664 --> 00:06:13.818
+Tudo o que foi feito a partir da canção se junta aqui, como galhos de uma árvore. O original fica no alto, e cada versão tem o seu próprio player e um botão para baixá-la, com o tipo de arquivo escrito nele, FLAC por exemplo.
+
+tree.2
+00:06:14.238 --> 00:06:24.919
+Clique em «Comparar tudo», e elas tocam numa janela só. Passe de uma para outra no meio de uma frase, e você ouve na hora o que mudou.
+
+tree.3
+00:06:25.339 --> 00:06:34.955
+Um aviso. Mais alto sempre parece melhor no começo. Pergunte a si mesmo qual você gostaria de ouvir de novo amanhã.
+
+NOTE title: Um caminho só seu
+
+own
+00:06:35.705 --> 00:06:48.486
+Quando já conhecer os passos, você pode traçar o seu próprio caminho. Puxe um fio do ponto de uma caixa até o ponto da próxima, e o som vai nessa ordem.
+
+own.2
+00:06:48.906 --> 00:06:54.126
+Um clique num fio corta. Control e Z trazem de volta.
+
+own.3
+00:06:54.546 --> 00:06:59.655
+Não há nenhuma pressa com isto. Muitas canções nunca precisam.
+
+NOTE title: E agora, para onde?
+
+bye
+00:07:00.405 --> 00:07:15.807
+Este é o Lapidador. Escolha uma canção, dê um polimento rápido, compare, e fique com a versão de que mais gostar. Às vezes é o original, e essa também é uma boa resposta.
+
+bye.2
+00:07:16.227 --> 00:07:27.001
+Uma caixa merece uma visita só dela, a DAW. Lá você mistura as partes da canção com as próprias mãos. Vamos ver por dentro?

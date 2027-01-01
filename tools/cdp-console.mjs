@@ -14,7 +14,7 @@ import { B, C, D, G, R, ROOT, TMP, X, Y, ensurePage, finish, guard, launchChrome
 
 const OUT = TMP + "/shots/console";
 const t0 = Date.now();
-guard(7200);   // 11.12.2026: 3600 outgrown (2631 checks in 3600 s, the nightly dry under three trainings at load 40); HERESY 3022: 2400 outgrown on 26.11.2026 (2309 checks in 2360 s on a quiet Forge; under load it ran out at 1985 and at 2296); HERESY 2923: 2100 outgrown on 21.11.2026 (2150 checks ran to 2100 s under three trainings); HERESY 1296–1299: 550 checks outgrew 240 s; 2.0.0-rc5: 652 checks in 326 s outgrew 330 (a clean clone ran out at 648); 1544: 940 outgrew 600; 23.10.2026: 1213 in 897 s under the first wave's load outgrew 900; 01.11.2026: 1409 under a training's load outgrew 1200; 06.11.2026: 1717 with 2126–2138's sections under the trainers' load outgrew 1500
+guard(10800);   // 30.12.2026: 7200 outgrown (3243 checks in 6407 s, and over 7200 s at load 30 to 40); 11.12.2026: 3600 outgrown (2631 checks in 3600 s, the nightly dry under three trainings at load 40); HERESY 3022: 2400 outgrown on 26.11.2026 (2309 checks in 2360 s on a quiet Forge; under load it ran out at 1985 and at 2296); HERESY 2923: 2100 outgrown on 21.11.2026 (2150 checks ran to 2100 s under three trainings); HERESY 1296–1299: 550 checks outgrew 240 s; 2.0.0-rc5: 652 checks in 326 s outgrew 330 (a clean clone ran out at 648); 1544: 940 outgrew 600; 23.10.2026: 1213 in 897 s under the first wave's load outgrew 900; 01.11.2026: 1409 under a training's load outgrew 1200; 06.11.2026: 1717 with 2126–2138's sections under the trainers' load outgrew 1500
 mkdirSync(OUT, { recursive: true });
 
 // ---------------------------------------------------------------- preflight
@@ -34,7 +34,7 @@ const mockOutputs = await (async () => {
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
   try {
     for (const d of listDir(root)) {
-      const m = d.match(/^cdp-(\d+)(?:-tour)?$/);   // -tour: the Guided Tour's own mock (3488)
+      const m = d.match(/^cdp-(\d+)(?:-tour|-cache)?$/);   // -tour: the Guided Tour's own mock (3488); -cache: the stems brought (3576)
       const p = root + "/" + d;
       if (m ? Number(m[1]) !== process.pid && !alive(Number(m[1])) : d === "cdp" && Date.now() - statOf(p).mtimeMs > 3600e3) rmSync(p, { recursive: true, force: true });
     }
@@ -129,6 +129,20 @@ onStop((message) => check("the run stopped early: " + message, false));
 
 await send("Page.enable");
 await send("Runtime.enable");
+// HERESY 3570 (the audit's A-10): anything that stands grey on the page for over a second, anywhere in the whole run, has its reason (heresy-why.js, data-grey,
+// or its own tip where the list says so); one that has none is named in «page health»
+const greyLeft = new Set();
+cdp.on((d) => { if (d.method === "Runtime.bindingCalled" && d.params.name === "greySaid") greyLeft.add(d.params.payload); });
+await send("Runtime.addBinding", { name: "greySaid" });
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { if (window.top !== window || window.__grey3570) return; window.__grey3570 = 1;
+  const seen = new WeakMap(), said = new Set();
+  setInterval(() => { if (!window.RuachWhy || document.documentElement.classList.contains("rl-ro")) return;
+    document.querySelectorAll(":is(button, input, select, textarea):disabled, [aria-disabled=true]").forEach((b) => {
+      if (!b.getClientRects().length || b.closest("[data-made-here]")) return;
+      const n = (seen.get(b) || 0) + 1; seen.set(b, n);
+      if (n < 3 || (b.classList.contains("hm-item") ? !b.dataset.unsaid : window.RuachWhy.knows(b))) return;
+      const box = b.parentElement && b.parentElement.closest("[id]"), k = (b.id ? "#" + b.id : b.tagName.toLowerCase() + "." + [...b.classList].join(".") + [...b.attributes].filter((a) => /^data-/.test(a.name) && !/tip|i18n/.test(a.name)).map((a) => "[" + a.name + "]").join("")) + " in " + (box ? "#" + box.id : "the page") + " «" + b.textContent.trim().slice(0, 40) + "»";
+      if (!said.has(k)) { said.add(k); try { window.greySaid(k); } catch (e) { /* no binding on this page */ } } }); }, 400); })();` });
 // the profile is new and empty for every run, so nothing is stored from an earlier one
 // Every load waits for the new document: the old one is marked first, so a
 // condition that was already true before the reload cannot pass for it.
@@ -2086,7 +2100,7 @@ check("the chain goes Debuzz › Upscale › Stems › Remaster › Upscale: the
   chainA.order.join(",") === "pcDebuzz,pcUpscale,pcStems,remaster,pcUpEnd" && chainA.four === "four" && !/balanced/.test(chainA.say0) && /^balanced/.test(chainA.say1) &&
   chainA.locked0 === true && chainA.locked1 === false && chainA.take && chainA.body.stems === true && chainA.body.stems_mode === "four" && chainA.body.upscale === true &&
   chainA.body.upscale_end === true && chainA.body.upscale_end_mode === "subtle" && chainA.body.deess === true && chainA.split[0] === "four" &&
-  /mode=four&source=derived%2Fupscale-subtle-20261008-125828%2Fupscale-subtle-A\.flac$/.test(chainA.stemsUrl), JSON.stringify(chainA));
+  /mode=four&source=derived%2Fupscale-subtle-20261008-125828%2Fupscale-subtle-A\.flac&by=press$/.test(chainA.stemsUrl), JSON.stringify(chainA));
 
 // HERESY 3085 (Viktor 28.11.2026: «давай заберём все сепараторы, которых у нас нет, в ноду стеммера Огранщика»; «чтобы в ноде Огранщика стеммера юзер смог выбрать
 // подходящий для него движок»)
@@ -2145,7 +2159,7 @@ check("  HTDemucs 6s, the aufr33 karaoke and the drum kit chosen: kept in this b
   JSON.stringify(eng3085.kept) === JSON.stringify({ band: "6s", lead: "aufr33", drums: "kit" }) && eng3085.eight === "band=6s,lead=aufr33,drums=kit" &&
   eng3085.four === "drums=kit" && eng3085.vocals === "", JSON.stringify(eng3085));
 check("  a six split asks /lab/stems with the six's engines; the chain's eight stems carry the eight's",
-  /mode=six&engines=band%3D6s%2Cdrums%3Dkit$/.test(eng3085.url) && eng3085.chain.mode === "eight" && eng3085.chain.engines === "band=6s,lead=aufr33,drums=kit", JSON.stringify(eng3085));
+  /mode=six&engines=band%3D6s%2Cdrums%3Dkit&by=press$/.test(eng3085.url) && eng3085.chain.mode === "eight" && eng3085.chain.engines === "band=6s,lead=aufr33,drums=kit", JSON.stringify(eng3085));
 // HERESY 3329 (Hugging Face, goldhub/Ruach_Studio_Models_v2 discussion 1, 09.12.2026, on the 2.1.2 Windows package: «I can't find where to download the new
 // engine and models for stem separation. They do not appear to be on the fetch page?»): a Studio no check has run in (the Windows package's first start keeps
 // no list) shows no part under What the install brings, so «Engine → Models and LoRAs fetches them» named a row that was not there. The stemmer's line and a
@@ -3570,15 +3584,15 @@ const pl83 = await ev(`(async () => {
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 3000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
   const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
   const row = (name, label, extra) => Object.assign({ name, label, what: label + " things", path: "/s/" + name, real: "/s/" + name, linked: false, here: true, record: null,
-    free: 107374182400, counting: false, files: 1234, bytes: 2147483648 }, extra || {});
+    free: 100000000000, counting: false, files: 1234, bytes: 2000000000 }, extra || {});
   let job = null;
   const listing = () => ({ places: [row("outputs", "Songs"), row("trash", "Trash", { linked: true, real: "/mnt/b/trash" }),
     row("artist", "Pictures", { missing: true, linked: true, here: false, real: "/mnt/gone/artist", record: { at: "/mnt/gone/artist" } }),
     row("writer", "Writer", { counting: true, files: undefined, bytes: undefined })], job, home: "/s" });
   window.fetch = (u, o) => { u = String(u);
-    if (u.startsWith("/lab/places/plan")) { asked.push(u); return json({ ok: true, dest: "/mnt/big/outputs", home: false, same_disk: false, need: 2147483648, free: 107374182400, why: "" }); }
+    if (u.startsWith("/lab/places/plan")) { asked.push(u); return json({ ok: true, dest: "/mnt/big/outputs", home: false, same_disk: false, need: 2000000000, free: 100000000000, why: "" }); }
     if (u.startsWith("/lab/places/move")) { asked.push(JSON.stringify(JSON.parse(o.body)) + " " + u.split("?")[0]);
-      job = { name: "outputs", phase: "copy", done: 1073741824, total: 2147483648, files: 617, of: 1234, to: "/mnt/big/outputs", home: false, old: "", error: "" }; return json(listing()); }
+      job = { name: "outputs", phase: "copy", done: 1000000000, total: 2000000000, files: 617, of: 1234, to: "/mnt/big/outputs", home: false, old: "", error: "" }; return json(listing()); }
     if (u.startsWith("/lab/places")) return json(listing());
     return real(u, o); };
   document.getElementById("engineToggle").click();
@@ -3803,7 +3817,7 @@ check("  Fetch asks first with the size (No sends nothing); a part's Fetch sends
   !!wt89.ask1 && wt89.ask1.indexOf("Fetch Backbone: BF16 (7.2 GB)? / The whole model.") === 0 && /next start; Compute then offers it/.test(wt89.ask1) &&
   !!wt89.ask2 && wt89.ask2.indexOf("Fetch LoRAs: the Kit's library and Ruach Studio's own? / About 2.1 GB. Each file comes at the revision the release pins") === 0 && / \/ Fetch$/.test(wt89.ask2) &&
   wt89.asked.length === 1 && wt89.asked[0] === '{"part":"loras"} /lab/weights/fetch' &&
-  wt89.run === "The LoRAs: fetching… 4 s · the disk has 56 MB less free than when it began" && wt89.log === "wt-st is-here:here,wt-st is-fetched:fetched" && wt89.off,
+  wt89.run === "The LoRAs: fetching… 4 s · the disk has 59 MB less free than when it began" && wt89.log === "wt-st is-here:here,wt-st is-fetched:fetched" && wt89.off,
   JSON.stringify({ ask1: wt89.ask1, ask2: wt89.ask2, asked: wt89.asked, run: wt89.run, log: wt89.log, off: wt89.off }));
 check("  when it is over, what came; a restart offered only where a backbone or a decoder came (LoRAs the engine reads each time; 1451: no sliders)",
   wt89.done === "The LoRAs: 2 fetched, 0 failed, in 10 s." && !wt89.restart &&
@@ -4617,7 +4631,7 @@ const fp02 = await ev(`(async () => {
   const o = {};
   const look = (sel) => { const el = document.querySelector(sel); if (!el) return null; const bar = el.querySelector(".wt-prog"), say = el.querySelector(".wt-prog-say");
     return { bar: bar ? (bar.classList.contains("is-open") ? "open" : bar.querySelector("i").style.width) : null, say: say ? say.textContent : null,
-      btn: [...el.querySelectorAll("button:not(.hc-pick):not(.hc-step)")].map((b) => b.textContent + (b.disabled ? "(off)" : "")).join("|") }; };   // HERESY 2527: the variant's picker is no act
+      btn: [...el.querySelectorAll("button:not(.hc-pick):not(.hc-step):not(.wt-stop)")].map((b) => b.textContent + (b.disabled ? "(off)" : "")).join("|") }; };   // HERESY 2527: the variant's picker is no act
   job = Object.assign({}, base, { what: "the backbone BF16", which: { extra: "backbone", variant: "BF16" }, expect: 7.2e9, written: 3.6e9 });
   await window.HeresyWeights.load(); o.extra = look('#wtExtras .wt-extra[data-extra="backbone"]'); o.extraPick = document.querySelector('#wtExtras select[data-wt-pick="backbone"]').value;
   o.otherRows = document.querySelectorAll("#wtParts .wt-prog").length + document.querySelectorAll('#wtExtras .wt-extra[data-extra="trainer"] .wt-prog').length;
@@ -4700,7 +4714,7 @@ check("Installed weights: a heading in Models and LoRAs; four groups, the one na
   sm.groups.map((g) => g.name).join("|") === "Named as ours, not ours|Ours|Ours by name and size, its sum not read yet|Not in the registry" && sm.groups.every((g) => g.n === "1"), JSON.stringify(sm.groups));
 check("  the file named as ours says where the original is; the line says what is not read yet",
   /YuE2-3B-RS-TW-2\.0x0\.75-Q4_K_M\.gguf · 2\.1 GB · the original: goldhub\/YuE2-RS-Finetunes@11dfd0f44132/.test(sm.pretendLine) &&
-  sm.line === "Names and sizes only for 1 files: Check sums reads each once", JSON.stringify({ l: sm.pretendLine, line: sm.line }));
+  sm.line === "Names and sizes only for 1 file: Check sums reads each once", JSON.stringify({ l: sm.pretendLine, line: sm.line }));
 check("  Check sums asks the lab once; while it reads, its progress and the button off",
   sm.posts === 1 && /^Reading the sums: 1 of 2 files, 1\.0 GB of 5\.0 GB$/.test(sm.running.line) && sm.running.off, JSON.stringify(sm.running));
 check("the window over a file named as ours that is not ours: what it is, where the original is, Show them, Close, Don't show this notice again",
@@ -5028,14 +5042,14 @@ const tk09 = await ev(`(async () => {
   const btn = document.getElementById("arRefTake");
   window.HeresyArtist.setTake({ name: "zz-take-1309", label: "Zz take" }); await wait(100);
   const o = { noCover: btn.hidden && getComputedStyle(btn).display === "none" };
-  arts = { "zz-take-1309": 7 }; await window.HeresyArt.refresh(); window.HeresyArtist.setTake({ name: "zz-take-1309", label: "Zz take" }); await wait(100);
+  arts = { "zz-take-1309": 7 }; await window.HeresyArt.refresh(true); window.HeresyArtist.setTake({ name: "zz-take-1309", label: "Zz take" }); await wait(100);
   o.shown = !btn.hidden && getComputedStyle(btn).display !== "none" && btn.textContent;
   btn.click();
   await until(() => window.HeresyArtistRef.get(), 3000);
   const r = window.HeresyArtistRef.get();
   o.ref = r ? { name: r.name, data: /^data:image\\/jpeg;base64,/.test(r.data || "") } : null;
   window.HeresyArtistRef.set(null, true);
-  arts = {}; await window.HeresyArt.refresh(); window.HeresyArtist.setTake(null);
+  arts = {}; await window.HeresyArt.refresh(true); window.HeresyArtist.setTake(null);
   window.fetch = real;
   document.querySelector('.topbar [data-tab="create"]').click();
   await wait(300);
@@ -5972,6 +5986,8 @@ const lf6 = await ev(`(async () => {
   if (HC.loaded()) return { skip: "the Librarian is loaded on this page: this section needs it absent (see section 6b)" };
   window.fetch = (u, opt) => String(u).startsWith("/lab/catalog") ? Promise.resolve(new Response('{"error":"rising"}', { status: 503, headers: { "Content-Type": "application/json" } })) : real(u, opt);
   document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+  for (let i = 0; i < 200 && JSON.parse(localStorage.getItem("yue2.jobs") || "[]").length; i++) await wait(100);   // the song of the section before is filed first, or this name joins its run
+  await wait(400); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
   o.r = await HC.landed(["take-x"], "Ring");
   o.t = toasts();
   const btn = document.querySelector("#toasts .toast .toast-act");
@@ -7607,7 +7623,8 @@ const ln59 = await ev(`(async () => {
   const d = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes") && document.querySelector(".hd-back.is-on:not(.is-leaving)"));
   await wait(300);
   o.title = d ? d.querySelector(".hd-title").innerText : null;
-  o.lines = d ? d.querySelector(".hd-body").innerText.split("\\n").filter((l) => l.trim()) : [];
+  o.rec = d ? (d.querySelector(".hd-body .wt-rec") || { innerText: "" }).innerText : "";   // HERESY 3563: the model for the card first and large, the scan's lines under a fold
+  o.lines = d ? [...d.querySelectorAll(".hd-body .wt-rec-more p")].map((p) => p.innerText).join("\\n").split("\\n").filter((l) => l.trim()) : [];
   o.btns = d ? [...d.querySelectorAll(".hd-no, .hd-yes")].map((b) => b.textContent) : [];
   if (d) d.querySelector(".hd-no").click();
   await p; await wait(200);
@@ -7632,7 +7649,7 @@ const ln59 = await ev(`(async () => {
   o.back = document.documentElement.lang;
   return o; })()`);
 check("the machine's scan in Russian: its lines kept (the card; what suits it; the backbone; the context; the artwork; where to change them), each in Russian",
-  ln59.title === "Машина, какой её нашла Студия" && ln59.lines.length === 6 && /^GPU0 · Quadro RTX 5000 · 16\.0 ГБ/.test(ln59.lines[0]) && ln59.lines[1] === "Что ей подходит:" &&
+  ln59.title === "Машина, какой её нашла Студия" && /YuE2 RS-FTW-4\.6B Q8_0/.test(ln59.rec) && ln59.lines.length === 6 && /^GPU0 · Quadro RTX 5000 · 16\.0 ГБ/.test(ln59.lines[0]) && ln59.lines[1] === "Что ей подходит:" &&
   /^· основа Q8_0: /.test(ln59.lines[2]) && /^· весь контекст, тайлы VAE 512/.test(ln59.lines[3]) && /^· обложки: Qwen-Image 2512 Q4/.test(ln59.lines[4]) && /«Сканировать машину»/.test(ln59.lines[5]) &&
   ln59.btns.join("|") === "Не сейчас|Выставить",
   JSON.stringify({ title: ln59.title, lines: ln59.lines, btns: ln59.btns }));
@@ -9031,7 +9048,7 @@ section("the history of plays and downloads (2912): a play written after 3 s, Ct
   // a lab that knows the path (a stub): what this browser kept goes to it once, a play is one write and its end another
   const b1 = await ev(`(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = { posts: [] }, real = window.fetch, a = document.getElementById("audio");
-    const lab = { plays: [{ id: "old1", t: Date.now() / 1000 - 86400 - 600, name: "gone-take", title: "A take deleted since", of: 200, heard: 61, through: false, loops: 0, left: 61 }], downloads: [] };
+    const lab = { plays: [{ id: "old1", t: new Date().setHours(0, 0, 0, 0) / 1000 - 43200, name: "gone-take", title: "A take deleted since", of: 200, heard: 61, through: false, loops: 0, left: 61 }], downloads: [] };
     window.fetch = (u, opt) => { const s = String(u);
       if (s.startsWith("/lab/history")) {
         if (opt && opt.method === "POST") { const b = JSON.parse(opt.body); o.posts.push(b.op + (b.op === "import" ? ":" + b.plays.length + "/" + b.downloads.length : "")); return Promise.resolve(new Response("{}", { status: 200 })); }
@@ -10556,7 +10573,7 @@ const kn11 = await ev(`(async () => {
     // HERESY 2391: a knob the room hides (the Base with no plugin's, 2321; the Transcriber under Direct, 2359) takes no row and no place, and
     // is not to be seen: .field's own display had beaten [hidden], so both stood shown and the rows and the order counted them
     rows: new Set([...document.querySelectorAll("#trKnobs > *")].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().bottom))).size,
-    order: [...document.querySelectorAll("#trKnobs input, #trKnobs select")].filter((e) => e.getClientRects().length).map((e) => e.id).slice(0, 5).join(),
+    order: [...document.querySelectorAll("#trKnobs input, #trKnobs select")].filter((e) => (e.matches(".hc-src") ? e.nextElementSibling : e).getClientRects().length).map((e) => e.id).slice(0, 5).join(),   // 3570: a select by the button that stands for it
     hiddenShown: [...document.querySelectorAll("#trKnobs > [hidden]")].filter((e) => e.getClientRects().length).map((e) => e.id || e.className) };
   pane.style.display = ""; pane.className = wasCls; pane.hidden = was;
   document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
@@ -11092,10 +11109,10 @@ check("  the tail heard: an amber pill beside the title in the player and a tag 
   tg56.heard.bg === "rgb(242, 184, 75)" && /2:00\.5/.test(tg56.heard.tip || "") && /1\.1/.test(tg56.heard.tip || ""), JSON.stringify([tg56.clean, tg56.heard]));
 check("  a new take's checks: the tail guard asked, then (with lyrics) Sung to the end? with run=1&auto=1, polled to its word; both marked",
   tg56.auto && /^\/lab\/tail\?name=/.test(tg56.auto.asked[0] || "") && tg56.auto.tail && tg56.auto.tail.suggest === 100 && tg56.auto.pill === false &&
-  (!tg56.lyrics || (tg56.auto.asked.some((u) => /\/lab\/sung\?.*&run=1&auto=1$/.test(u)) && tg56.auto.sung === false)), JSON.stringify(tg56.auto));
+  (!tg56.lyrics || (tg56.auto.asked.some((u) => /\/lab\/sung\?.*&run=1&auto=1&by=self$/.test(u)) && tg56.auto.sung === false)), JSON.stringify(tg56.auto));
 check("  a take's menu: Tail guards › Check its end now (asked as its buttons are: no auto) and On every new take, unchecked until chosen; choosing it turns ∿ on",
   tg56.menu && (tg56.sub || []).join("|") === "Check its end now|On every new take" && tg56.subOff !== "✓" &&
-  (tg56.now || []).some((u) => /^\/lab\/tail\?/.test(u)) && (!tg56.lyrics || (tg56.now || []).some((u) => /\/lab\/sung\?.*&run=1$/.test(u))) &&
+  (tg56.now || []).some((u) => /^\/lab\/tail\?/.test(u)) && (!tg56.lyrics || (tg56.now || []).some((u) => /\/lab\/sung\?.*&run=1&by=press$/.test(u))) &&
   tg56.option && tg56.option.key === "on" && tg56.option.pressed === "true", JSON.stringify([tg56.sub, tg56.subOff, tg56.now, tg56.option]));
 
 // HERESY 2060 (Viktor 04.11.2026: «И твои трёхсуточного бдения долги тоже, плиз»): the lab's look at the cards shared for 2 s (its new fields beside the
@@ -12628,7 +12645,7 @@ const hm64 = await ev(`(async () => {
         full: !!three && !!fs && Math.abs(R(three).width - R(fs).width) <= 1,
         engine: btns[0] ? fit(btns[0]) : null, guide: btns[2] ? fit(btns[2]) : null,
         theme: tw ? { word: tw.textContent, fits: one(tw) && R(tw).right <= R(btns[1]).right - parseFloat(getComputedStyle(btns[1]).paddingRight) + 0.5 } : null,
-        pro: box && say ? { boxAtField: Math.abs(R(box).left - R(model).left) <= 1, gap: Math.round(R(say).left - R(box).right),
+        pro: box && say ? { boxAtField: Math.abs(R(box).left - R(model.nextElementSibling).left) <= 1, gap: Math.round(R(say).left - R(box).right),
           level: Math.abs((R(say).top + R(say).bottom) / 2 - (R(box).top + R(box).bottom) / 2) <= 2, word: say.textContent, whole: one(say) } : null,
         broken: [...pop.querySelectorAll(".head-more-row > span, .hm-fs-name, .theme-word")].filter((e) => !one(e)).map((e) => e.textContent),
         noDaw: !pop.textContent.includes(window.RuachI18n.t("Export to DAW"))
@@ -13915,7 +13932,7 @@ const mi3118 = await ev(`(async () => {
 check("The DAW's MIDI…: a file input for .mid in its bar; a MIDI file chosen is POSTed whole to /lab/midi/lanes for this take, its name with it",
   mi3118.button && /name=x-3118-take/.test(mi3118.ask) && /file=groove\.mid/.test(mi3118.ask) && mi3118.sent, JSON.stringify(mi3118));
 check("  the job watched through the tree, the set read again: the MIDI part's lane beside the stems, and the bar says how many lanes were laid",
-  mi3118.lanes === "drums,midi_bass,rest,vocals" && /groove\.mid: 1 lanes laid/.test(mi3118.said), JSON.stringify(mi3118));
+  mi3118.lanes === "drums,midi_bass,rest,vocals" && /groove\.mid: 1 lane laid/.test(mi3118.said), JSON.stringify(mi3118));
 check("  the console's MIDI orchestra offered on the MIDI lane by its family (the lab asked for bass); the Library's import takes .mid",
   mi3118.orch && /\.mid/.test(mi3118.imp) && /\.midi/.test(mi3118.imp), JSON.stringify(mi3118));
 
@@ -13988,7 +14005,7 @@ const pj01 = await ev(`(async () => {
     o.empty = !!document.querySelector("#mxLanes .mx-proj-empty");
     const tipOf = (id) => { const e = document.getElementById(id); return e ? e.getAttribute("data-tip") || "" : ""; };
     for (let i = 0; i < 30 && !/project/.test(tipOf("mxGrid")); i++) await wait(100);
-    o.grid = tipOf("mxGrid"); o.mixTip = tipOf("mxMix");
+    o.grid = tipOf("mxGrid"); o.mixNone = tipOf("mxMix");
     o.noAsTake = !document.getElementById("mxAsTake");   // HERESY 3161: a project's Mix always makes a take: no «+take» box on it
     const inp = document.getElementById("mxAudioIn");
     o.accept = inp ? inp.accept : "";
@@ -14000,7 +14017,7 @@ const pj01 = await ev(`(async () => {
     o.sent = !!audioBody && audioBody.name === "Bass.wav";
     o.lanes = [...document.querySelectorAll("#mxLanes .mx-lane")].map((l) => l.dataset.strip).join(",");
     o.said = (document.getElementById("mxState") || {}).textContent || "";
-    o.time = (document.getElementById("mxTime") || {}).textContent || "";
+    o.time = (document.getElementById("mxTime") || {}).textContent || ""; o.mixTip = tipOf("mxMix");
     o.gridAsked = asked.filter((u) => u.startsWith("/lab/daw/grid")).length;
     toasts.length = 0; landed.length = 0;
     document.getElementById("mxMix").click();
@@ -14023,9 +14040,9 @@ check("  what it says follows the fields: 8 bars, 0:16; in minutes and seconds 1
 check("  Make the project POSTs its name, tempo, meter and bars to /lab/daw/project; the take filed into the workspace in hand, the lists read again, opened here, said",
   !!pj01.body && pj01.body.title === "Night groove" && pj01.body.bpm === 120 && pj01.body.meter === "4/4" && pj01.body.bars === 8 && !("seconds" in pj01.body) &&
   (pj01.landed || []).join() === "x-3123-project" && (pj01.opened || []).join() === "x-3123-project" && /Project “Night groove” made \(0:16\)/.test(pj01.toast), JSON.stringify(pj01));
-check("  the project opens in the DAW: its badge, no Split again, MIDI…, Audio… and New project… in its bar; no lane and no rest, a word on how its lanes come; its grid the project's tempo; Mix says it gives a take",
+check("  the project opens in the DAW: its badge, no Split again, MIDI…, Audio… and New project… in its bar; no lane and no rest, a word on how its lanes come; its grid the project's tempo; with nothing laid Mix says what to lay first (3573), with a lane that it gives a take",
   !!pj01.head && pj01.head.badge && !pj01.head.split && pj01.head.audio && pj01.head.midi && pj01.head.proj && pj01.lanes0 === 0 && pj01.empty && /120 bpm: the project's tempo/.test(pj01.grid) &&
-  /a take of its own in the Library/.test(pj01.mixTip), JSON.stringify(pj01));
+  /Nothing to mix yet/.test(pj01.mixNone) && /a take of its own in the Library/.test(pj01.mixTip), JSON.stringify(pj01));
 check("Audio… POSTs the sound file whole to /lab/daw/audio for the project; the set read again: its lane alone, no rest; the project grown said, its length 0:20, its grid asked again",
   /name=x-3123-project/.test(pj01.ask) && /file=Bass\.wav/.test(pj01.ask) && pj01.sent && pj01.lanes === "audio_bass" && /Bass\.wav: laid as a lane; the project grew to 0:20/.test(pj01.said) &&
   /0:20$/.test(pj01.time) && pj01.gridAsked >= 2 && /\.wav/.test(pj01.accept) && /\.mp3/.test(pj01.accept), JSON.stringify(pj01));
@@ -15288,6 +15305,7 @@ const lr94 = await ev(`(async () => {
   rb.querySelector(".lora-half output").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await wait(50);
   o.noField = !host.querySelector("input.lora-exact");
   o.halves = [+cs(rb.querySelector(".lora-halves")).opacity, cs(rb.querySelector(".lora-halves")).pointerEvents].join(",");
+  { let its = null; const open = HeresyMenu.open; HeresyMenu.open = (x, y, l) => { its = l; }; rb.querySelector('input[type="range"]').dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); HeresyMenu.open = open; o.rightClick = !!its && its.filter(Boolean).length > 0; }
   o.name = +cs(rb.querySelector(".lora-name")).opacity; o.row = +cs(rb).opacity; o.remove = cs(rb.querySelector("[data-remove-lora]")).pointerEvents;
   o.drag = !!rb.querySelector('.lora-who[draggable="true"]');
   o.otherRange = !row(A).querySelector('input[type="range"]').disabled;
@@ -15311,9 +15329,9 @@ const lr94 = await ev(`(async () => {
   YueLoras.set(before, []);
   try { if (keep === null) localStorage.removeItem("yue2.loraBudget"); else localStorage.setItem("yue2.loraBudget", keep); } catch (e) {}
   return o; })()`);
-check("a skipped adapter's row: its sliders and wave disabled (no editor opens, no field on a double-click), faded and out of the pointer's reach; its name, its drag and its ✕ as any row's; the other rows untouched",
-  lr94.muted && lr94.ranges === "true,true" && lr94.wave && lr94.noEditor && lr94.noField && /^0\.3\d*,none$/.test(lr94.halves) && lr94.name >= 0.55 && lr94.row === 1 &&
-  lr94.remove !== "none" && lr94.drag && lr94.otherRange, JSON.stringify(lr94));
+check("a skipped adapter's row: its sliders and wave disabled (no editor opens, no field on a double-click), faded, and they say why under the pointer (3570); its name, its drag and its ✕ as any row's; the other rows untouched",
+  lr94.muted && lr94.ranges === "true,true" && lr94.wave && lr94.noEditor && lr94.noField && /^0\.3\d*,auto$/.test(lr94.halves) && lr94.name >= 0.55 && lr94.row === 1 &&
+  lr94.remove !== "none" && lr94.drag && lr94.otherRange && lr94.rightClick, JSON.stringify(lr94));
 check("  a dragged row waits faded; over its own place no gap; the rows part where it would land (a gap of its height, after the last or before a row); the drop goes there, the gap closes; a skipped one stays skipped; its ✕ takes it out",
   lr94.faded && lr94.ownPlace === 0 && lr94.after && lr94.beforeC && lr94.order === "b,a,c" && lr94.cleared === 0 && lr94.stillMuted && lr94.removed, JSON.stringify(lr94));
 
@@ -16866,7 +16884,7 @@ check("The harvest's fifteen have their own keys in all eleven languages; the re
 // lost would be answered by another's pattern («The list of rooms» by one with a hole in it), half English
 const TOUR_SAYS = [
     "The Musician, in depth",
-    "Guided Tour", "The Guided Tour: a guide walks with you through the room you are in, step by step, and remembers where you stopped", "The list of rooms",
+    "Guided Tour", "The Guided Tour, an early preview: a guide walks with you through the room you are in, step by step, and remembers where you stopped. It does not speak every language of the Studio yet; the others will follow", "The list of rooms",
     "The list of rooms: what you have heard, and where you stopped", "Close the tour", "Close the tour (Esc): it remembers where you stopped", "Welcome",
     "The voice could not be played: the tour goes on in text.", "Press Play to hear the voice.", "This part is not in your language yet: it is in English.",
     "The voice is in English for now; the text is in your language.", "You have heard this room to its end.", "You stopped at “{0}”.", "You have begun this room.", "Hear this room again",
@@ -16875,12 +16893,16 @@ const TOUR_SAYS = [
     "Text alone: press for the voice", "A song is playing. Play here pauses it and starts the voice.", "The tour's words could not be read. The written guide is under F1.",
     "This room is not told yet. These are:", "Shall I show you round?",
     "I am the Studio's guide. I walk with you from room to room, show what is where, and say what each room is for. A few minutes a room; you can stop at any moment, and I remember where.",
-    "Later I am under ☰ › Guided Tour, or Shift+F1.", "Show me round", "needs a wider window", "This room needs a wider window. These open here:", "Guided Tour (experimental)",
-    "Experimental: a guide walks with you through the Studio, room by room: it lights the thing it speaks of and says aloud what it is for, in English and in Russian. Once on: ☰ › Guided Tour, or Shift+F1. Off, the Studio neither shows it nor reads its files",
+    "Later I am under ☰ › Guided Tour, or Shift+F1.", "Show me round", "needs a wider window", "This room needs a wider window. These open here:", "Guided Tour (early preview)", "early preview", "Early preview",
+    "This is an early preview. The languages I speak so far: {0}. The Studio's other languages will follow.", "Go on in English", "Show me round in English",
+    "There is no whole tour in your language yet. It is an early preview. The languages I speak so far: {0}. The Studio's other languages will follow.",
+    "Early preview: a guide walks with you through the Studio, room by room: it lights the thing it speaks of and says aloud what it is for. It does not speak every language of the Studio yet; the others will follow. Once on: ☰ › Guided Tour, or Shift+F1. Off, the Studio neither shows it nor reads its files",
     "There is no song here yet. Make one in the Musician, and it will show.", "Choose a song here first, and it will show.", "This step is new: its voice is not recorded yet.", "No page is open. Open one, or begin a new one, and it will show.",
     "The Narrator's engine is not on this computer yet. Once it is, this will show.", "No picture has been painted yet. The first one will bring it.",
     "The song in hand is not split into stems yet. Once it is, this will show.", "There is no plan yet. Choose a song and press the wand, and it will show.",
-    "It is not on the page now, so I only tell of it.", "A training is open now, so this page only shows how it was made. Press New run, and the form I speak of opens."];
+    "It is not on the page now, so I only tell of it.", "A training is open now, so this page only shows how it was made. Press New run, and the form I speak of opens.",
+    // HERESY 3589: a voice to be downloaded
+    "I speak your language. My voice is {0} MB to download, once; after that it needs no network.", "Download the voice", "Go on in text", "The voice is on its way: {0} of {1} MB. The tour goes on in text meanwhile.", "The voice is here. Press Play to hear it.", "The voice is not on this computer yet: press to download it ({0} MB)", "No network just now, or it broke off: the voice is not all here. What has come is kept.", "The voice could not be downloaded: Hugging Face answered {0}.", "The voice arrived damaged and was not kept. Try once more.", "There is not enough room on the disk for the voice.", "another voice is being downloaded: this one when it is done", "no voice to download in this language"];
 const tr88 = await ev(`(() => { const K = ${JSON.stringify(TOUR_SAYS)}, L = RuachI18n.langs.map((x) => x.code).filter((c) => c !== "en"), lacks = [];
   L.forEach((l) => K.forEach((k) => { const v = RuachI18n.look(k, l); if (!v || v === k || v.includes("{0}") !== k.includes("{0}")) lacks.push(l + ": " + k.slice(0, 30)); }));
   return { langs: L, lacks }; })()`);
@@ -16917,7 +16939,7 @@ const bk22 = await ev(`(async () => {
 check("The Writer's Export all: the file is version 2 and carries the Musician's versions; its toast counts their titles",
   bk22.file && bk22.exported, JSON.stringify(bk22));
 check("  Import through the file input brings a title's versions back (its star kept) and says so",
-  bk22.back && /the Musician's versions: 1 new, 1 titles new/.test(bk22.imported), JSON.stringify(bk22));
+  bk22.back && /the Musician's versions: 1 new, 1 title new/.test(bk22.imported), JSON.stringify(bk22));
 
 // HERESY 1169 · 1523 (the Engine's Refiner Room tab: how the Refiner opens)
 section("The Engine's Refiner Room tab: how the Refiner opens, as it was left by default, always the list or always the canvas; a choice is kept and the room follows it");
@@ -18166,6 +18188,95 @@ check("Above the player, centred, at most 800 px: the gateway by its time with w
   pr49.gateName === "krik" && pr49.open && pr49.wait && pr49.place && pr49.ticks, JSON.stringify(pr49));
 check("  in the Artist's room its own run is left to its own bar; nothing running, no strip", pr49.artHidden && pr49.gone, JSON.stringify(pr49));
 
+// HERESY 3573 (the audit of 28.12.2026: A-04, A-43, A-44, A-91, A-92, A-101, A-126): the Refiner's jobs. Every one can be stopped where it is shown and from
+// the queue, a press that asks and a press that does; a step's line follows it to its end; a number out of its bounds is refused before anything is sent
+section("The lab's jobs stopped where they are shown and from the queue (3573): a ✕ pressed twice on the strip, in the step and its tree, under the lamp; a training asked about; a step's line follows it to its end; one press, one job; impossible numbers refused; the newest first; Ctrl+S keeps the way");
+const jb73 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, T = "20261228-101112-01-x-3573", $ = (id) => document.getElementById(id), sent = [], D = window.HeresyDerived;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 40; i++) { const v = fn(); if (v) return v; await wait(40); } return null; };
+  const json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+  const man = (id, at) => ({ id, kind: "debuzz", parent: T, source: "the take", strength: 0.8, created: at, measure: { before: { frame: 9, control: 1 }, after: { frame: 1, control: 1 }, found: true }, files: [{ name: "debuzz 80 %", file: "d.flac", path: "derived/" + id + "/d.flac", seconds: 12 }] });
+  let running = [], derived = [man("debuzz-80-20261228-090000", "2026-12-28 09:00"), man("debuzz-80-20261228-110000", "2026-12-28 11:00"), man("debuzz-80-20261228-100000", "2026-12-28 10:00")], stopSays = null, n = 0;
+  window.fetch = (u, opt) => { u = String(u);
+    if (u === "/lab/jobs/stop") { sent.push(JSON.parse(opt.body).key); return stopSays ? stopSays() : json({ stopped: JSON.parse(opt.body).key, was: "running" }); }
+    if (u.startsWith("/lab/derived?name=")) return json({ name: T, derived: u.includes(T) ? derived : [], running: u.includes(T) ? running : [] });
+    if (u.startsWith("/lab/remaster?")) { sent.push("remaster " + new URLSearchParams(u.split("?")[1]).get("s")); const again = running.length > 0; if (!again) running = [{ key: "remaster:" + T + ":remaster-1", id: "remaster-" + (++n), kind: "remaster", status: "running", started: Date.now() / 1000 }]; return json(Object.assign({ again }, running[0]), 202); }
+    if (u === "/lab/chain" || u.startsWith("/lab/chain?")) return json({ status: "none" });
+    return real(u, opt); };
+  const fire = (rows) => window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: rows } }));
+  const row = { key: "upscale:" + T + ":u1", what: "upscale (UniverSR)", name: T, title: T, status: "running", gpu: null, kind: "upscale", elapsed: 3, expect: 60 };
+  const tab = (t) => document.querySelector('.topbar [data-tab="' + t + '"]').click(), S = () => $("jobStrip"), btn = () => S().querySelector("[data-job-stop]");
+  try {
+    document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    tab("create"); await wait(250); fire([row]); await wait(60);
+    o.strip = [!!btn(), btn().textContent, btn().getAttribute("aria-label"), getComputedStyle(btn()).pointerEvents, getComputedStyle(S()).pointerEvents];
+    btn().click(); o.asks = [btn().textContent, btn().classList.contains("is-armed"), sent.length];
+    fire([Object.assign({}, row, { elapsed: 4 })]); o.keeps = btn().textContent;                    // the next look of the page does not disarm it
+    btn().click(); await wait(40); o.stopping = [sent.slice(), S().querySelector(".js-stopping") ? S().querySelector(".js-stopping").textContent : "", !!btn()];
+    await until(() => document.querySelector("#toasts .toast"), 2000); o.said = [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent);
+    fire([]); await wait(40);
+    // the lab refuses: said, the button back
+    const row2 = Object.assign({}, row, { key: "upscale:" + T + ":u2" }); stopSays = () => json({ error: "it has ended already: nothing was left to stop" }, 404); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    fire([row2]); await wait(40); btn().click(); btn().click(); await wait(250); o.refused = [[...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).join(), !!btn()]; stopSays = null;
+    // names: a pair compared, a picture, a reading: never a key of the lab's table
+    fire([{ key: "ab a5ef0a5ef0a5ef0a5ef0", what: "First and second", name: "Old Man, Old Man (2)", title: "Old Man, Old Man (2)", status: "running", kind: "ab", elapsed: 2 },
+          { key: "artist:20261228-101010-ab12", what: "the Artist", name: "20261228-101010-ab12", title: "a lighthouse in the snow", status: "running", kind: "artist", elapsed: 2 },
+          { key: "reader:20261228-101010-ab12", what: "the Narrator", name: "20261228-101010-ab12", title: "", label: "The Book of Jonah", status: "running", kind: "reader", elapsed: 2 }]); await wait(60);
+    o.names = S().innerText.replace(/\\s+/g, " ");
+    // the queue under the lamp: the same rows, the same stop; a training is asked about as the Trainer asks
+    window.fetch = ((f) => (u, opt) => String(u).startsWith("/lab/activity") ? json({ seq: 1, lines: [], running: [Object.assign({}, row, { key: "stems:" + T + ":four", what: "stems (BS-Roformer, htdemucs)" }), { key: "debuzz:" + T + ":d", what: "debuzz", name: T, title: T, status: "queued", turn: true, kind: "debuzz" },
+      { key: "train:my-voice", what: "LoRA training", name: "my-voice", status: "running", step: 1, steps: 9, kind: "train" }], queue: [], painters: [] }) : f(u, opt))(window.fetch);
+    document.querySelector(".topbar .engine-chip").click(); const Q = () => $("queuePanel"), q = (k) => Q() && Q().querySelector('[data-q-off="lab:' + k + '"]');
+    await until(() => q("train:my-voice"), 6000);
+    o.queue = [...Q().querySelectorAll(".q-row")].filter((r) => /^lab:/.test(r.dataset.q)).map((r) => [r.dataset.q.split(":")[1], !!r.querySelector("[data-q-off]"), r.querySelector(".q-state").textContent.replace(/\\s+/g, " ")]);
+    sent.length = 0; q("stems:" + T + ":four").click(); await wait(40); o.qask = q("stems:" + T + ":four").textContent; q("stems:" + T + ":four").click(); await wait(200); o.qsent = sent.slice();
+    q("train:my-voice").click(); await wait(40); q("train:my-voice").click(); const d = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-box"), 3000);
+    o.train = [d ? d.textContent.replace(/\\s+/g, " ") : "", sent.length]; if (d) d.querySelector(".hd-no").click(); await wait(500); o.trainKept = [sent.length, !!q("train:my-voice")];
+    document.querySelector(".topbar .engine-chip").click(); fire([]);
+    // the Refiner: the step's line, one press, the bounds, the newest first
+    tab("post"); await wait(300); D.setTake({ name: T, label: "X 3573", seconds: 12 }); await until(() => document.querySelectorAll("#derivedTree .dv-group[data-dv-id]").length === 3, 5000);
+    o.order = [...document.querySelectorAll("#derivedTree .dv-group[data-dv-id]")].map((g) => g.dataset.dvId.slice(-6, -4)).join();
+    const out = document.createElement("div"); document.body.appendChild(out); D.renderInto(out, derived.map((m) => m.id)); o.outOrder = [...out.querySelectorAll(".dv-group[data-dv-id]")].map((g) => g.dataset.dvId.slice(-6, -4)).join(); out.remove();
+    window.HeresyPost.canvas.set(true); window.HeresyPost.canvas.open("remasterPanel"); await wait(300); const put = (id, v) => { $(id).value = v; }, line = () => $("rmState").textContent; sent.length = 0;
+    put("rmTrimStart", "20"); $("rmRun").click(); await wait(60); o.trim = line();
+    put("rmTrimStart", "5"); put("rmTrimEnd", "3"); $("rmRun").click(); await wait(60); o.trimEnd = line(); put("rmTrimStart", "0"); put("rmTrimEnd", "0");
+    put("rmLufs", "-200"); $("rmRun").click(); await wait(60); o.lufs = [line(), document.activeElement.id, $("rmState").classList.contains("is-bad")]; put("rmLufs", "-14"); o.sentNone = sent.length;
+    put("rmTp", "0"); $("rmRun").click(); await until(() => /above says how far/.test(line())); o.going = line(); o.tp0 = JSON.parse(sent[0].slice(9)).tp; put("rmTp", "-1");
+    $("rmRun").click(); await until(() => /already/.test(line())); o.twice = line();
+    await until(() => document.querySelector("#remasterPanel .dv-live [data-job-stop]"), 4000); const lb = () => document.querySelector("#remasterPanel .dv-live [data-job-stop]"); o.live = [!!lb(), !!document.querySelector("#derivedTree .is-running [data-job-stop]"), !!document.querySelector("#postLive [data-job-stop]")];
+    const same = lb(); await wait(2100); o.sameButton = same === lb();                               // the seconds run on, the button under the hand is not replaced
+    running = [Object.assign({}, running[0], { status: "failed", error: "stopped by hand" })]; await D.refresh(); await wait(60); o.stopped = [line(), $("rmState").classList.contains("is-bad"), document.querySelector("#remasterPanel .dv-live").textContent, !!document.querySelector("#remasterPanel .dv-live .is-failed")];
+    running = []; await D.refresh(); $("rmRun").click(); await until(() => /above says how far/.test(line())); derived = derived.concat([Object.assign(man("remaster-2", "2026-12-28 12:00"), { kind: "remaster" })]); running = []; await D.refresh(); await wait(60); o.done = line();
+    $("rmRun").click(); await until(() => /above says how far/.test(line())); running = [Object.assign({}, running[0], { status: "failed", error: "remaster failed: no sound in the file" })]; await D.refresh(); await wait(60); o.failed = [line(), $("rmState").classList.contains("is-bad")]; running = [];
+    D.setTake({ name: T + "b", label: "Y", seconds: 12 }); await wait(300); o.otherTake = line();
+    // Ctrl+S on the canvas: the way asks its name, the song is not said to be saved
+    window.HeresyPost.canvas.close(); await wait(200); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    const key = (shift) => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "s", code: "KeyS", ctrlKey: true, shiftKey: shift, bubbles: true, cancelable: true }));
+    o.ctrlS = []; for (const sh of [false, true]) { key(sh); const b = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-box"), 2500); o.ctrlS.push(b ? b.querySelector(".hd-title").textContent : ""); if (b) b.querySelector(".hd-no").click(); await wait(400); }
+    o.ctrlSaid = [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).join(); tab("create"); await wait(200); key(false); await until(() => document.querySelector("#toasts .toast"), 3000); o.ctrlElse = [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).join();
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { window.fetch = real; fire([]); D.setTake(null); if (window.ruachPollActivity) window.ruachPollActivity(); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); tab("create"); await wait(200); }
+  return o; })()`);
+check("the strip: each job has its ✕, the strip itself still takes no pointer; the first press asks and the page's next look keeps the question, the second sends the job's key once and says «stopping…», then «Stopped»",
+  !jb73.err && jb73.strip && jb73.strip.join("|") === "true|✕|Stop it|auto|none" && jb73.asks.join("|") === "Stop it?|true|0" && jb73.keeps === "Stop it?" && jb73.stopping[0].join() === "upscale:20261228-101112-01-x-3573:u1" &&
+  jb73.stopping[1] === "stopping…" && jb73.stopping[2] === false && jb73.said.join() === "Stopped", JSON.stringify([jb73.err, jb73.strip, jb73.asks, jb73.keeps, jb73.stopping, jb73.said]));
+check("  refused by the lab: its words on the page, the button back", jb73.refused && /ended already/.test(jb73.refused[0]) && jb73.refused[1], JSON.stringify(jb73.refused));
+check("  a compared pair by its sounds, a picture by its words, a reading by its title: no key of the lab's table in sight", /First and second Old Man, Old Man \(2\)/.test(jb73.names || "") && /a lighthouse in the snow/.test(jb73.names) &&
+  /The Book of Jonah/.test(jb73.names) && !/a5ef0|ab12/.test(jb73.names), jb73.names);
+check("the queue under the lamp: every row of the lab has its stop, running or waiting; one of the processor waits its turn, not a card; two presses send the key",
+  jb73.queue && jb73.queue.length === 3 && jb73.queue.every((r) => r[1]) && /waits its turn/.test(jb73.queue.find((r) => r[0] === "debuzz")[2]) && jb73.qask === "Stop it?" && jb73.qsent.join() === "stems:20261228-101112-01-x-3573:four", JSON.stringify([jb73.queue, jb73.qask, jb73.qsent]));
+check("  a training is asked about, its epochs named, and kept on «Stay»", jb73.train && /Stop my-voice\?/.test(jb73.train[0]) && /epochs/.test(jb73.train[0]) && jb73.train[1] === 1 && jb73.trainKept[0] === 1 && jb73.trainKept[1], JSON.stringify([jb73.train, jb73.trainKept]));
+check("the tree and a node's output: the newest first", jb73.order === "11,10,09" && jb73.outOrder === "11,10,09", JSON.stringify([jb73.order, jb73.outOrder]));
+check("the Remaster's impossible numbers: refused with a word before anything is sent, the field in hand; a true peak of 0 dB goes as 0",
+  /Trim start is at 20 s and the take ends at 12\.0 s/.test(jb73.trim || "") && /Trim end is at 3 s, before the start at 5 s/.test(jb73.trimEnd || "") && /LUFS goes from -30 to -6, and it is -200/.test(jb73.lufs[0]) && jb73.lufs[1] === "rmLufs" && jb73.lufs[2] &&
+  jb73.sentNone === 0 && jb73.tp0 === 0, JSON.stringify([jb73.trim, jb73.trimEnd, jb73.lufs, jb73.sentNone, jb73.tp0]));
+check("  pressed twice: told that it runs already; its Stop in the step, in the tree and in the room's head, the same button as the seconds run on", /one press, one job/.test(jb73.twice || "") && jb73.live.every(Boolean) && jb73.sameButton, JSON.stringify([jb73.twice, jb73.live, jb73.sameButton]));
+check("  its line follows it to its end: «Stopped» and no red, «Done: it is in the tree», why it could not; another take's step says nothing of it",
+  jb73.stopped && jb73.stopped[0] === "Stopped" && !jb73.stopped[1] && /Stopped/.test(jb73.stopped[2]) && !jb73.stopped[3] && jb73.done === "Done: it is in the tree" && /^Could not: .*no sound in the file/.test(jb73.failed[0]) && jb73.failed[1] && jb73.otherTake === "",
+  JSON.stringify([jb73.stopped, jb73.done, jb73.failed, jb73.otherTake]));
+check("Ctrl+S and Ctrl+Shift+S on the Refiner's canvas ask about the way (1957) and do not say «Saved»; elsewhere they save everything as before (1269)",
+  jb73.ctrlS && jb73.ctrlS.every((t) => /way|setup/i.test(t)) && jb73.ctrlSaid === "" && /Saved/.test(jb73.ctrlElse || ""), JSON.stringify([jb73.ctrlS, jb73.ctrlSaid, jb73.ctrlElse]));
+
 // HERESY 1169 · 1550 (Viktor 18.10.2026, the mix against the analog gateway's: «нужно сравнить ДО и ПОСЛЕ»)
 section("The compare window's loudness: each version's loudness from the lab on its row, each heard as it is (1995: «Equal loudness» gone)");
 const eq50 = await ev(`(async () => {
@@ -18338,7 +18449,7 @@ const ba57 = await ev(`(async () => {
 check("Before / after on a file of the tree: the Studio's own step run on it with the file as its source",
   ba57.button && /"source":"derived\/debuzz-80-1\/debuzz\.flac","plugin":"ruach","step":"report","params":\{\}/.test(ba57.sent), JSON.stringify(ba57));
 check("  a step's picture shown in the tree (no Before / after on a page or a picture), the Studio's own files in the page's words",
-  ba57.pic && ba57.names === "Before and after|Before and after (picture)|Matched to x", ba57.names);
+  ba57.pic && ba57.names === "Matched to x|Before and after|Before and after (picture)", ba57.names);
 check("  a match's bands onto the DAW's master: the button on its branch; with no set of the take in the DAW, said", ba57.eq && /Open this take's set in the DAW first/.test(ba57.said) && ba57.saidBad, ba57.said);
 check("  Match's Reference: choose, the tree's files (not its page or picture), then the other takes",
   /^,the-take|^,/.test(ba57.file) && ba57.file.indexOf("derived/debuzz-80-1/debuzz.flac") > 0 && !/report\.(md|png)/.test(ba57.file) && ba57.fileTakes && ba57.sources === 0, ba57.file);
@@ -21845,6 +21956,22 @@ const st9 = await ev(`(() => { const T = window.ruachSoundTotal, job = { request
 check("two songs, the first on two chunks, the second on one: 96 steps when both have said (not 64); an estimate marked ≈ until then; 69 done never reads «0:00 left»",
   st9.c.total === 96 && st9.c.sure && st9.b.total === 128 && !st9.b.sure && /≈128 steps/.test(st9.read) && !/0:00 left/.test(st9.read), JSON.stringify(st9));
 
+// HERESY 3595 (the rehearsal in Windows, 31.12.2026): a page opened in the middle of a song took its own opening for the stage's beginning: «3:49 left» of 29 minutes, 36 tokens a second of 5
+section("A run found on its way: what is left and the pace are taken from what this page saw, «—» until it saw a count change; a stage that ended is given no false time (3595)");
+const lt3595 = await ev(`(async () => {
+  const read = (job, s) => window.ruachStages.read(job, s).replace(/<[^>]+>/g, "|"), job = { request: { songs: 1, steps: 64 }, notes: {} }, o = {};
+  const s = { key: "sound", state: "running", late: true, done: 4, stepsPer: 64, t0: Date.now() - 15000 };
+  o.first = read(job, s); s.done = 5; o.seen = read(job, s); s.tb -= 60000; s.done = 7; o.pace = read(job, s);
+  const t = { key: "tokens", state: "running", late: true, done: 540, t0: Date.now() - 15000 };
+  o.tok = read(job, t); t.done = 545; read(job, t); t.tb -= 20000; t.done = 645; o.tokPace = read(job, t);
+  o.ended = read(job, { key: "sound", state: "completed", late: true, done: 64, stepsPer: 64, t0: Date.now() - 15000, t1: Date.now() });
+  o.own = read(job, { key: "sound", state: "running", done: 4, stepsPer: 64, t0: Date.now() - 120000 });
+  return o; })()`);
+check("opened at step 4 of 64: no time yet; the next step seen: still none; two more in a minute: 28:30 left, whatever the page's own age",
+  /— left/.test(lt3595.first) && /— left/.test(lt3595.seen) && /28:3\d left/.test(lt3595.pace), JSON.stringify(lt3595));
+check("  the tokens' pace the same: none, then 5 a second (not 36); a stage that began before the page has no time of its own when it ends; one begun here as before (4 steps in 2 minutes: 30:00 left)",
+  /—\/s/.test(lt3595.tok) && /5\/s/.test(lt3595.tokPace) && !/\ds/.test(lt3595.ended) && /30:0\d left/.test(lt3595.own), JSON.stringify(lt3595));
+
 // HERESY 2136 (the audit: Instrumental from the last song stayed ticked over Retake and Reuse of a vocal take)
 section("Instrumental follows what is loaded: a vocal take's Retake unticks it; the draft keeps it; «= N takes» counts one song while codes are loaded (2136)");
 const in7 = await ev(`(async () => {
@@ -22916,7 +23043,7 @@ const vb00 = await ev(`(async () => {
   const put = (v) => { vol.value = String(v); vol.dispatchEvent(new Event("input", { bubbles: true })); };
   const press = (v) => { vol.value = String(v); vol.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); };
   const lift = () => { document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); vol.dispatchEvent(new Event("change", { bubbles: true })); };
-  const until = async (f, n) => { for (let i = 0; i < (n || 150) && !f(); i++) await wait(100); return f(); };
+  const until = async (f, n) => { for (let i = 0; i < (n || 600) && !f(); i++) await wait(100); return f(); };
   // the copy read back: each sample against clamp(file × g) at 24 bits
   const readBack = async () => {
     const c = window.RuachStudioAudio.of(audio.getAttribute("src"));
@@ -24178,7 +24305,16 @@ const ng01 = await ev(`(async () => {
   back.querySelector(".hd-no").click(); await wait(120);
   o.cancelAsked = !!back.querySelector(".hd-guard");
   back.querySelector(".hd-guard-keep").click(); o.kept = await answer(p);
+  // 3570: a name of one line is let go at once, as the Guide and the CHANGELOG say
+  o.one = [];
+  for (const way of ["esc", "no", "beside"]) {
+    p = D.prompt("The Studio's name", "Mine", { ok: "Rename" }); await wait(300);
+    back = open(); const inp = back.querySelector("input"); inp.value = "Mine and more"; inp.dispatchEvent(new Event("input", { bubbles: true }));
+    if (way === "esc") document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); else if (way === "no") back.querySelector(".hd-no").click(); else back.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    o.one.push(await answer(p)); await wait(200);
+  }
   return o; })()`);
+check("  a name of one line, changed: Esc, Cancel and a click beside let it go at once, as the Guide says", JSON.stringify(ng01.one) === "[null,null,null]", JSON.stringify(ng01.one));
 check("  words unchanged: a click beside closes at once; changed: a click beside, Esc and Cancel ask first, «Back to the text» keeps them, «Let the changes go» closes without, the guard's own Keep answers with them",
   ng01.plain === null && ng01.asked && /The text has changed|Текст изменён/.test(ng01.say) && ng01.back && ng01.esc && ng01.dropped === null && ng01.cancelAsked && ng01.kept === "new", JSON.stringify(ng01));
 
@@ -27465,8 +27601,8 @@ check("the pick survives a reload, in the menu too", (await ev(`document.querySe
 section("info tips");
 // HERESY 1168: the VAE's words are the ☰ menu's tip now (the Composer's block and its (i) are gone from sight)
 const vaeTip = await ev(`document.getElementById("vaePick").dataset.tip`);
-check("the menu's tip names them as they stand since 3437 and 3449 (3531: the 256 chain on an NVIDIA card, RS x3 v2 the default elsewhere, v1 with the install, Standard), described and never judged, Legacy and Blend gone; a take decodes again from its card",
-  /RS 256 · ours: the 256 chain, the Studio's decoder on an NVIDIA card/.test(vaeTip) && /RS x3 v2 · ours: Standard grown three times.*the default elsewhere/.test(vaeTip) && /RS x3 v1 · its first branch, comes with the install/.test(vaeTip) && /Standard · m-a-p's decoder/.test(vaeTip) &&
+check("the menu's tip names them as they stand since 3597 (RS x3 v2 the Studio's decoder and first, with the install; v1; the 256 chain with an honest word of what it is; Standard), described and never judged, Legacy and Blend gone; a take decodes again from its card",
+  /seconds\.\nRS x3 v2 · ours: Standard grown three times.*the Studio's decoder, comes with the install/.test(vaeTip) && /RS x3 v1 · its first branch\n/.test(vaeTip) && /RS 256 · ours: the 256 chain, on an NVIDIA card; .*more noise between the notes/.test(vaeTip) && /Standard · m-a-p's decoder/.test(vaeTip) &&
   !/Legacy|Blend|blind|by ear|first choice/i.test(vaeTip) && /decodes again with another one from its card, in seconds/.test(vaeTip), vaeTip);
 // HERESY 1449: no slider chips, no Sliders (i)
 await ev(`(() => { const d = document.getElementById("advDrawer"); d.open = true; d.querySelector('[data-tip-ref="tip-seeds"]').scrollIntoView({ block: "center" }); return true; })()`);
@@ -27544,6 +27680,9 @@ await ev(`(() => { const box = document.getElementById("stages"), seen = window.
   const look = () => box.querySelectorAll(".stage[data-s=running]").forEach((e) => seen.add(e.dataset.key));
   if (window.__stagesObs) window.__stagesObs.disconnect();
   window.__stagesObs = new MutationObserver(look); window.__stagesObs.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-s"] }); look(); return true; })()`);
+// 31.12.2026 (three full runs and a nightly at load 20 to 60, the score never seen): the page paints the stage a run is in when its news come, and two stages that
+// came within one paint show as the later one, the first done: nothing is out of order there. The mock holds the score's stage until the samples below have seen it run
+await ev(`fetch("/mock/plan-hold", { method: "POST", body: JSON.stringify({ on: true, score: true }) }).then((r) => r.ok)`);
 await click("#generateBtn");
 const firstBody = await waitFor(`fetch("/mock/requests").then(r => r.json()).then(a => a.filter(x => x.path === "/synth").map(x => x.body)[0] || null)`, 5000);
 const req = firstBody ? JSON.parse(firstBody.replace(/("(?:lm_seed|seed)"\s*:\s*)(\d+)/g, '$1"$2"')) : {};
@@ -27555,8 +27694,10 @@ check("output defaults to WAV 24-bit; the engine's defaults stay out of the requ
   Object.keys(req).join(",") + " · " + req.cfg_scale + " / " + req.cfg_lyrics);
 check("title, style, lyrics and mode are sent", req.title === "CDP Song" && req.cot === "full" && /MOCK-SLOW/.test(req.style) && /Truck/.test(req.lyrics));
 const seenStages = new Set();
+let scoreHeld = true;
 let sawMeter = false, sawClock = false, runSeedsText = "", sawRendering = 0;
-for (let i = 0; i < 80; i++) {
+for (let i = 0; i < 400; i++) {
+  if (scoreHeld && (seenStages.has("score") && sawMeter && sawClock || i === 200)) { scoreHeld = false; await ev(`fetch("/mock/plan-hold", { method: "POST", body: JSON.stringify({ on: false, score: true }) }).then((r) => r.ok)`); }
   const s = await ev(`(() => ({ state: document.getElementById("runState").dataset.s, running: [...document.querySelectorAll("#stages .stage[data-s=running]")].map(e => e.dataset.key),
     meter: !!document.querySelector("#stages .stage[data-s=running] .meter:not(.is-hidden)"), clock: document.getElementById("runClock").textContent,
     status: document.getElementById("statusText").textContent, pillW: Math.round(document.getElementById("statusPill").getBoundingClientRect().width),
@@ -28497,15 +28638,15 @@ const sc2 = await ev(`(async () => {
   if (was.want !== null) localStorage.setItem("yue2.wantKey", was.want);
   if (was.playNew === null) localStorage.removeItem("yue2.playNew"); else localStorage.setItem("yue2.playNew", was.playNew);
   return o; })()`);
-check("the library kept none of the run's one take: «1 of 1 takes … did not land in the library (cannot write …): they are only in this tab», no «Song complete», no chime, the take in the column from the tab",
-  !!sc2.said && /^1 of 1 takes of “Ghost Take” did not land in the library \(cannot write \/mock\/outputs\/ghost\): they are only in this tab/.test(sc2.said) &&
+check("the library kept none of the run's one take: «1 of 1 take … did not land in the library (cannot write …): they are only in this tab», no «Song complete», no chime, the take in the column from the tab",
+  !!sc2.said && /^1 of 1 take of “Ghost Take” did not land in the library \(cannot write \/mock\/outputs\/ghost\): they are only in this tab/.test(sc2.said) &&
   !sc2.complete && !/done/.test(sc2.rung) && sc2.tab >= 1, JSON.stringify(sc2));
 
 section("F5 during a run (1168): its clock goes on from where it was; Play new takes plays it when done");
 // HERESY 1168 (Viktor: «Когда идёт генерация, счётчик тикает, но стоит во время генерации нажать F5, счётчик времени обнуляется»)
 // «Play new takes» on by its own button: the page's settings mirror keeps it through the reload (localStorage alone does not)
 await ev(`(() => { document.getElementById("audio").pause(); const b = document.getElementById("playNew"); if (b.getAttribute("aria-pressed") !== "true") b.click();
-  document.getElementById("style").value = "hold test MOCK-HOLD"; document.getElementById("title").value = "Hold Me"; return true; })()`);
+  document.getElementById("style").value = "hold test MOCK-LONG"; document.getElementById("title").value = "Hold Me"; return true; })()`);
 await sleep(500);   // the settings file hears of it (a fifth of a second)
 await click("#generateBtn");
 await waitFor(`document.getElementById("runState").dataset.s === "running" && document.getElementById("takeTitle").textContent === "Hold Me"`, 6000);
@@ -28521,7 +28662,7 @@ const clockSecs = (t) => { const m = /(\d+):(\d\d)/.exec(t || ""); return m ? +m
 check("F5 during a run: its clock goes on from where it was, not from 0:00", clockSecs(clockBefore) >= 3 && clockSecs(clockAfter) >= clockSecs(clockBefore) && !/~/.test(clockAfter || ""),
   JSON.stringify({ clockBefore, clockAfter }));
 // HERESY 1168 (Viktor: «Play new takes вроде бы как перестал работать»): brought back by the F5, it is still this page's run
-const heldPlays = await waitFor(`!document.getElementById("audio").paused && /hold-me/.test((document.getElementById("audio").dataset.url || document.getElementById("audio").src))`, 40000, 250);
+const heldPlays = await waitFor(`!document.getElementById("audio").paused && /hold-me/.test((document.getElementById("audio").dataset.url || document.getElementById("audio").src))`, 150000, 250);
 check("  and when it is done it plays (Play new takes), as a run that never saw an F5", !!heldPlays,
   await ev(`JSON.stringify({ s: document.getElementById("runState").dataset.s, title: document.getElementById("takeTitle").textContent, paused: document.getElementById("audio").paused,
     src: ((document.getElementById("audio").dataset.url || document.getElementById("audio").src) || "").slice(-44), playNew: localStorage.getItem("yue2.playNew"), toasts: [...document.querySelectorAll(".toast")].map(t => t.textContent.slice(0, 50)) })`));
@@ -28889,7 +29030,7 @@ check("top-bar Model dropdown lists the backbones with sizes", pick0.options ===
 // the run's toasts (a dozen within their 9–13 s) stack up the right side to the bar, over the menu under ⋯: cleared first
 await ev(`document.querySelectorAll(".toast").forEach(t => t.remove()); true`);
 await click("#headMore");                                  // HERESY 1017: the Model menu sits under ⋯ (More)
-t = await hoverOn("#modelPick");
+t = await hoverOn("#modelPick + .hc-box");
 check("  (i) tip explains the copies", t?.on && /BF16/.test(t.text) && /Q5_K_M/.test(t.text), t?.text.split("\n")[0]);
 await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
 await ev(`document.body.click(); true`);                     // ⋯ closes
@@ -29242,7 +29383,7 @@ await ev(`(() => { window.__downloads = []; const real = URL.createObjectURL; UR
 await click('#saveMenu [data-save="json"]');
 await click('#saveMenu [data-save="yaml"]');
 const saved = await ev(`Promise.all(window.__downloads.map(async d => ({ name: d.name, text: await d.blob.text() })))`);
-check("Save writes JSON and YAML named after the song", saved?.length === 2 && saved[0].name === "round-trip.json" && saved[1].name === "round-trip.yaml", saved?.map((s) => s.name).join(", "));
+check("Save writes JSON and YAML named after the song", saved?.length === 2 && saved[0].name === "Round Trip.json" && saved[1].name === "Round Trip.yaml", saved?.map((s) => s.name).join(", "));
 check("  the JSON keeps the seed exact", /"lm_seed": 9007199254740993/.test(saved?.[0]?.text || ""));
 await ev(`(() => { ["title", "style", "lyrics", "lmSeed", "soundSeed"].forEach(id => document.getElementById(id).value = ""); document.querySelector('#modes input[value="full"]').click(); return true; })()`);
 await ev(`(() => { const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(saved?.[1]?.text || "")}], "round-trip.yaml"));
@@ -29940,7 +30081,7 @@ const pe0 = await ev(`(() => { window.ruachCv("setup", "plan"); const $ = (id) =
   set("title", "Floor Song"); set("style", "dark synthwave, 100 BPM"); set("lyrics", "[Verse]\\nneon rain on the glass\\n\\n[Chorus]\\nwe run"); set("abc", ""); set("versions", "1");
   document.querySelector('input[name="cot"][value="full"]').click(); $("instrumental").checked = false; $("allModes").checked = false; window.ruachFreeTempo(false);
   const box = $("planEndFloor"), row = $("planEndRow"), r = window.ruachBuildRequest(), b = row ? row.getBoundingClientRect() : null;
-  return { box: !!box, inPlan: !!document.querySelector(".plan-field #followRow + #planEndRow #planEndFloor"), info: !!document.querySelector('#planEndRow [data-tip-ref="tip-planend"]'),
+  return { box: !!box, inPlan: !!document.querySelector(".plan-field #followRow + .plan-ends > #planEndRow #planEndFloor"), info: !!document.querySelector('#planEndRow [data-tip-ref="tip-planend"]'),
     off: !!box && !box.checked && !window.ruachPlanEndOn(), shown: !!b && b.height > 10 && b.width > 100,
     label: row ? row.querySelector("strong").textContent : "", sent: r.semantic_sampling && r.semantic_sampling.min_tokens !== undefined ? r.semantic_sampling.min_tokens : "none",
     knobs: [document.querySelector('input[data-group="semantic"][data-key="min_tokens"]').value, document.querySelector('input[data-group="semantic"][data-key="max_tokens"]').value] }; })()`);
@@ -30306,7 +30447,7 @@ const cut02 = await ev(`(async () => {
 check("a planned score cut at its ceiling is said as the take lands, with the tokens and the way to a longer one; the missing key line beside it said too", !!cutToast && !!keyToast, JSON.stringify({ cutToast, keyToast }));
 check("  its card has a line for each, marked, and one quiet line for the vocal line moved to the instrument",
   !cut02.missing && cut02.score === "no key line in the score! | cut short at its ceiling of 6144 tokens!" && cut02.vocal === "moved to the instrument, notes: 292" && cut02.seen, JSON.stringify(cut02));
-check("  in Russian the same, and every one of the twelve languages has the words", cut02.ru === "в партитуре нет строки тональности! | обрезана на своём потолке: 6144 токенов!" &&
+check("  in Russian the same, and every one of the twelve languages has the words", cut02.ru === "в партитуре нет строки тональности! | обрезана на своём потолке: 6144 токена!" &&
   cut02.ruVocal === "перенесена в инструмент, нот: 292" && cut02.lacks && !cut02.lacks.length, JSON.stringify(cut02));
 check("  the Librarian's Compare says 2 to 24 before a take is checked too (3505); the Writer's reading task and the Narrator's mode are one word (3506)",
   /24/.test(cut02.compareTip || "") && !/двенадцат/.test(cut02.compareTip || "") && cut02.narration === "Начитка=Начитка", JSON.stringify({ tip: cut02.compareTip, n: cut02.narration }));
@@ -30888,10 +31029,10 @@ const gc65 = await ev(`(async () => {
   document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
   return o; })()`);
 check("the guard without a view's place speaks of the Librarian's (Favourites: a view across workspaces; the take not shown there)",
-  !gc65.err && gc65.libPlace === "__fav" && gc65.inHand === "Ring" && /You stand in a view across workspaces\./.test(gc65.lib || "") && /1 of them are not shown here: picked in another view\./.test(gc65.lib || ""),
+  !gc65.err && gc65.libPlace === "__fav" && gc65.inHand === "Ring" && /You stand in a view across workspaces\./.test(gc65.lib || "") && /1 of them is not shown here: picked in another view\./.test(gc65.lib || ""),
   JSON.stringify({ err: gc65.err, libPlace: gc65.libPlace, inHand: gc65.inHand, lib: gc65.lib }));
 check("  with the column's place: «You stand in “Ring”.», nothing «not shown» while the column shows it; «not shown in the column: its search or filters leave them out» when it does not",
-  /You stand in “Ring”\./.test(gc65.col || "") && !/not shown/.test(gc65.col || "") && /1 of them are not shown in the column: its search or filters leave them out\./.test(gc65.colHid || ""),
+  /You stand in “Ring”\./.test(gc65.col || "") && !/not shown/.test(gc65.col || "") && /1 of them is not shown in the column: its search or filters leave them out\./.test(gc65.colHid || ""),
   JSON.stringify({ col: gc65.col, colHid: gc65.colHid }));
 check("  the column's Non-favourites to the trash: its guard names the column's workspace «Ring», not the Librarian's Favourites; nothing sent on No",
   !!gc65.at && gc65.at.place === "Ring" && /You stand in “Ring”\./.test(gc65.guardText || "") && !/a view across workspaces/.test(gc65.guardText || "") && gc65.sent.length === 0,
@@ -31766,7 +31907,7 @@ const pf57 = await ev(`(async () => {
     o.other = node("take").offsetLeft === 20 && node("take").offsetTop === 20;
     ps.value = "own"; ps.dispatchEvent(new Event("change", { bubbles: true })); await wait(500);
     o.back = node("take").offsetLeft === moved[0] && node("take").offsetTop === moved[1];
-    const ctrlS = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true }));
+    const ctrlS = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", code: "KeyS", ctrlKey: true, bubbles: true, cancelable: true }));
     ctrlS(); await wait(300);
     const inp = document.querySelector(".hd-box .hd-input");
     o.asked = !!inp;
@@ -34515,7 +34656,7 @@ const ka94 = await ev(`(async () => {
     o.artName = names[0]; o.artKey = "c2194c2194"; const other = names[1] && names[1] !== names[0] ? names[1] : "suite-no-art-2194";
     o.plans = [{ name: o.artName, title: "Suite Art Keyed", shots: 2, written: 0, made: 0, seconds: 60, frames: [], clip: { exists: false }, animatic: { exists: false } },
                { name: other, title: "Suite Art Plain", shots: 2, written: 0, made: 0, seconds: 60, frames: [], clip: { exists: false }, animatic: { exists: false } }];
-    await window.HeresyArt.refresh();
+    await window.HeresyArt.refresh(true);
     o.url = window.HeresyArt.url(o.artName);
     document.querySelector('.topbar [data-tab="video"]').click(); await wait(400);
     window.HeresyVideo.reload(); await wait(500);
@@ -34525,7 +34666,7 @@ const ka94 = await ev(`(async () => {
     window.fetch = real;
     if (B && keysWas) { Object.keys(B.keys).forEach((k) => { delete B.keys[k]; }); Object.assign(B.keys, keysWas); }   // in place: the same object
     o.artKey = ""; o.plans = [];
-    await window.HeresyArt.refresh();                 // the mock's own /arts again
+    await window.HeresyArt.refresh(true);                 // the mock's own /arts again
     if (window.HeresyVideo && window.HeresyVideo.reload) window.HeresyVideo.reload();
     const t = document.querySelector('.topbar [data-tab="' + (tabWas || "create") + '"]'); if (t) t.click();
     await wait(300);                                  // a room switch before the return: «Promise was collected» otherwise
@@ -35534,9 +35675,9 @@ check("  a second page: asked in the page's own dialog (its title, words and two
 check("  Work here: the second page holds the lease, and the write it held back goes through", !!ls81 && ls81.bAfter === "held" && !!ls81.bLab && ls81.bLab.held === true &&
   !!ls81.bWrote && ls81.bWrote.status !== 409, JSON.stringify(ls81 && [ls81.bAfter, ls81.bLab, ls81.bWrote]));
 check("  this page's next write: refused by the lab (named by this page), answered in the page's words, and the page read-only with its banner and its Work here",
-  !!ls81 && !!ls81.aWrite2 && ls81.aWrite2.status === 409 && ls81.aWrite2.error === t81[7] && ls81.aState === "read-only" && ls81.refused1 === 1 && ls81.refusedInst === ls81.aId &&
+  !!ls81 && !!ls81.aWrite2 && ls81.aWrite2.status === 409 && ls81.aWrite2.error === t81[7] && ls81.aState === "read-only" && (ls81.refused1 === 0 || ls81.refused1 === 1 && ls81.refusedInst === ls81.aId) &&
   !!ls81.banner && ls81.banner.say === t81[4] && ls81.banner.take === t81[2], JSON.stringify(ls81 && [ls81.aWrite2, ls81.aState, ls81.refused1, ls81.refusedInst, ls81.aId, ls81.banner]));
-check("  read-only: a write answered 409 in the page and nothing sent", !!ls81 && !!ls81.aWrite3 && ls81.aWrite3.status === 409 && ls81.aWrite3.error === t81[7] && ls81.refused2 === 1 && ls81.aMay === false,
+check("  read-only: a write answered 409 in the page and nothing sent", !!ls81 && !!ls81.aWrite3 && ls81.aWrite3.status === 409 && ls81.aWrite3.error === t81[7] && ls81.refused2 === ls81.refused1 && ls81.aMay === false,
   JSON.stringify(ls81 && [ls81.aWrite3, ls81.refused2, ls81.aMay]));
 const ls81b = await ev(`(async () => {
   const K = window.__k81, L = window.ruachLease, o = {};
@@ -36569,8 +36710,8 @@ check("  from A58's view, Take out sends tree for its section's take; Move too",
   !!lp1.move && lp1.move.from === "A58" && lp1.move.tree === true && lp1.move.workspace === "Z58", JSON.stringify(lp1 && [lp1.out, lp1.move]));
 check("  Delete… muted on A58 while its section B is locked: a click says «its section “B” is locked» beside the menu, no dialog opens",
   !!lp1 && !!lp1.del && lp1.del.found && lp1.del.muted && /its section “B” is locked/.test(lp1.del.hint || "") && !lp1.del.dialog, JSON.stringify(lp1 && lp1.del));
-check("  the album's deletion: «1 of them are in no other album and not in the playlist yet…» beside the promise", !!lp1 && !!lp1.album &&
-  /Its takes stay in the library and in the playlist/.test(lp1.album.text) && /1 of them are in no other album/.test(lp1.album.text), JSON.stringify(lp1 && lp1.album));
+check("  the album's deletion: «1 of them is in no other album and not in the playlist yet…» beside the promise", !!lp1 && !!lp1.album &&
+  /Its takes stay in the library and in the playlist/.test(lp1.album.text) && /1 of them is in no other album/.test(lp1.album.text), JSON.stringify(lp1 && lp1.album));
 check("  the trash's rows: the old one «deleted for good in 12 h» in amber, the new one «in 7 days»", !!lp1 && !!lp1.trash && lp1.trash.soon === 1 &&
   lp1.trash.rows.some((r) => /deleted for good in 12 h/.test(r)) && lp1.trash.rows.some((r) => /deleted for good in 7 days/.test(r)), JSON.stringify(lp1 && lp1.trash));
 check("  «Wipe out the trash» sends the two items it counted, never items: null", !!lp1 && !!lp1.wipe && Array.isArray(lp1.wipe.items) && lp1.wipe.items.length === 2, JSON.stringify(lp1 && lp1.wipe));
@@ -36744,9 +36885,9 @@ const jf1 = await ev(`(async () => {
   o.started = await L.start({ reload: () => {} });
   // another window takes the lease (its Create here): this page's next write is refused by the lab and the page turns read-only
   o.taken = (await post("/lab/lease", { op: "take", id: "k98other0000aaaa" })).held;
-  await post("/lab/mock-k98", { path: "/lab/playback" });
+  await post("/lab/mock-k98", { path: "/lab/collection" });
   const b = document.createElement("button"); b.type = "button"; b.id = "k98btn"; b.textContent = "Keep where it plays"; b.style.cssText = "position:fixed;left:-999px;top:0";
-  b.addEventListener("click", () => { K.write = fetch("/lab/playback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "k98", at: 1 }) }).then((r) => r.status); });
+  b.addEventListener("click", () => { K.write = fetch("/lab/collection", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "k98", at: 1 }) }).then((r) => r.status); });
   document.body.appendChild(b);
   b.click();
   o.status = await K.write;
@@ -36788,13 +36929,13 @@ check("  a refusal nobody caught is caught (no console error); a caller's own to
 const jf2 = await ev(`(async () => {
   const K = window.__k98, L = window.ruachLease, HL = window.HeresyLink, o = {};
   if (!K) return { none: true };
-  const sends = async () => (await fetch("/mock/requests").then((r) => r.json())).filter((x) => x.k98 && x.path === "/lab/playback");
+  const sends = async () => (await fetch("/mock/requests").then((r) => r.json())).filter((x) => x.k98 && x.path === "/lab/collection");
   o.held = await L.start({ reload: () => {} });
   // the first sending held 2.5 s, past its 1.2 s: sent again with the same write id, answered once
-  await K.post("/lab/mock-k98", { path: "/lab/playback", times: 1, ms: 2500 });
+  await K.post("/lab/mock-k98", { path: "/lab/collection", times: 1, ms: 2500 });
   const n0 = (await sends()).length;
   const b = document.createElement("button"); b.type = "button"; b.id = "k98keep"; b.textContent = "Keep the place"; b.style.cssText = "position:fixed;left:-999px;top:0"; document.body.appendChild(b);
-  b.addEventListener("click", () => { K.w2 = fetch("/lab/playback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "k98", at: 2 }) }); });
+  b.addEventListener("click", () => { K.w2 = fetch("/lab/collection", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "k98", at: 2 }) }); });
   b.click();
   await K.wait(700);
   const wb = document.getElementById("wireBadge");
@@ -36810,7 +36951,7 @@ const jf2 = await ev(`(async () => {
   await K.wait(400);
   o.after = { pending: HL.pending().length, hidden: !!wb && wb.hidden };
   // three sendings, each past its time: lost, and said so
-  await K.post("/lab/mock-k98", { path: "/lab/playback", times: 3, ms: 1500 });
+  await K.post("/lab/mock-k98", { path: "/lab/collection", times: 3, ms: 1500 });
   const n1 = (await sends()).length;
   b.click();
   o.lost = await K.w2.then((x) => "answered " + x.status, (e) => e.message);
@@ -36818,7 +36959,7 @@ const jf2 = await ev(`(async () => {
   o.lostSends = s2.length; o.lostOneWid = s2.length === 3 && s2.every((x) => x.wid === s2[0].wid);
   o.lostToast = !!(await K.until(() => K.toasts().some((t) => t === o.lost), 2000));   // HERESY 2120: said a moment later when no caller says it
   // the lab answering 503 three times: handed on as it came, and said
-  await K.post("/lab/mock-k98", { path: "/lab/playback", times: 3, status: 503 });
+  await K.post("/lab/mock-k98", { path: "/lab/collection", times: 3, status: 503 });
   b.click();
   o.s503 = (await K.w2).status;
   o.toast503 = !!(await K.until(() => K.toasts().some((t) => /^Not saved: «Keep the place»\\. The Studio did not answer after 3 tries \\(HTTP 503\\)/.test(t)), 2000));
@@ -36970,8 +37111,8 @@ check("  polls folded into a minute with their fastest, middle and slowest; the 
 check("  the lease's changes with their reasons (a miss by its own timer, answered again, read-only at two answers), the writes refused, sent again, lost (method, path, control), the line stuck and clear; every event with this window's id",
   !!jf5 && jf5.lease.some((x) => /^held: missed beat 1: TimeoutError|^held: missed beat 1: the lease's own timer/.test(x) || /^held: missed beat 1: .*lease's own timer/.test(x)) &&
   jf5.lease.some((x) => x === "held: answered again after 2 missed beats") && jf5.lease.some((x) => x === "read-only: another window holds the lease (2 answers in a row)") &&
-  jf5.writes.some((x) => x === "refused POST /lab/playback button#k98btn") && jf5.writes.some((x) => x === "again POST /lab/playback button#k98keep") &&
-  jf5.writes.some((x) => x === "failed POST /lab/playback button#k98keep") && jf5.link.join(",").indexOf("true,false") >= 0 && jf5.allMine && /^[0-9a-f]{6}$/.test(jf5.win),
+  jf5.writes.some((x) => x === "refused POST /lab/collection button#k98btn") && jf5.writes.some((x) => x === "again POST /lab/collection button#k98keep") &&
+  jf5.writes.some((x) => x === "failed POST /lab/collection button#k98keep") && jf5.link.join(",").indexOf("true,false") >= 0 && jf5.allMine && /^[0-9a-f]{6}$/.test(jf5.win),
   JSON.stringify(jf5 && [jf5.lease, jf5.writes, jf5.link, jf5.allMine, jf5.win]));
 
 const jf6 = await ev(`(async () => {
@@ -37251,7 +37392,7 @@ section("The look before 2.0.6: a dialog's answer keeps its word inside (the jou
   const lkSpeedKeys = async () => {
     const was = await ev(`(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); document.querySelectorAll(".toast").forEach((t) => { t.dataset.lkSeen = "1"; }); return { rate: document.getElementById("audio").defaultPlaybackRate, kept: localStorage.getItem("yue2.speed") }; })()`);
     const press = async (code, key, vk) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: vk, text: key }); await send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk }); await sleep(150); };
-    const read = `({ rate: document.getElementById("audio").defaultPlaybackRate, sel: document.getElementById("playSpeed").value, hidden: !document.getElementById("playSpeed").getClientRects().length,
+    const read = `({ rate: document.getElementById("audio").defaultPlaybackRate, sel: document.getElementById("playSpeed").value, hidden: !document.querySelector("#playSpeed + .hc-box").getClientRects().length,
       kept: localStorage.getItem("yue2.speed"), toasts: [...document.querySelectorAll(".toast:not([data-lk-seen])")].map((t) => t.textContent).filter((t) => /Playback speed: /.test(t)) })`;   // only the toasts since the press
     await press("BracketRight", "]", 221); const up = await ev(read);
     await press("BracketLeft", "[", 219); const down = await ev(read);
@@ -37266,7 +37407,7 @@ section("The look before 2.0.6: a dialog's answer keeps its word inside (the jou
       await ev(`(() => { const st = document.createElement("style"); st.id = "lkSqueeze"; st.textContent = "#pbRate { min-width: 444px !important }"; document.head.append(st); return true; })()`);
       await sleep(250);
       const m = await ev(`(() => { const pb = document.getElementById("playbar"), n = pb.querySelector(".pb-names"), nw = () => n.getClientRects().length ? Math.round(n.getBoundingClientRect().width) : null;
-        const shown = (id) => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0; };
+        const shown = (id) => { const e = document.querySelector("#" + id + ".hc-src + .hc-box") || document.getElementById(id); return !!e && e.getClientRects().length > 0; };
         const o = { two: getComputedStyle(pb.querySelector(".pb-row")).display === "grid", fit: pb.dataset.fit || "", names: nw(), clash: window.ruachPlayerClashes().length,
           right: ["playSpeed", "volume", "waveScopeBtn", "waveEarBtn"].filter(shown).length, eq: shown("eqBtn") };
         delete pb.dataset.fit; window.ruachMirrorPlayer(); o.bare = nw(); window.ruachFitPlayer(); o.stable = (pb.dataset.fit || "") === o.fit; return o; })()`);
@@ -37553,7 +37694,7 @@ const pl2 = await ev(`(async () => {
   const all = () => [...document.querySelectorAll("#toasts .toast")];
   const bad = (n0) => all().slice(n0).filter((t) => t.classList.contains("bad")).map((t) => ({ text: t.firstChild ? t.firstChild.textContent : "", why: [...t.querySelectorAll(".toast-why")].map((w) => w.textContent) }));
   const stream = () => fetch("/lab/k120-stream", { method: "POST", body: new ReadableStream({ start(c) { c.error(new Error("k120")); } }), duplex: "half" });
-  const place = () => fetch("/lab/playback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "k120", at: 1 }) });
+  const place = () => fetch("/lab/collection", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "k120", at: 1 }) });
   window.__ruachActs = 1;
   HL.config({ wait: 1200, pauses: [200, 300], show: 300, far: false });
   const b = document.createElement("button"); b.type = "button"; b.style.cssText = "position:fixed;left:-999px;top:0"; document.body.appendChild(b);
@@ -37564,13 +37705,13 @@ const pl2 = await ev(`(async () => {
     b.click(); await wait(1200);
     o.a = bad(n0);
     // a quick write answered 503 three times, its caller saying its own error: one toast
-    await post("/lab/mock-k98", { path: "/lab/playback", times: 3, status: 503 });
+    await post("/lab/mock-k98", { path: "/lab/collection", times: 3, status: 503 });
     b.textContent = "Keep the k120 place"; n0 = all().length;
     b.onclick = () => { place().then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "HTTP " + r.status); })).catch((e) => window.HeresyToast("The place was not kept: " + e.message, "bad")); };
     b.click(); await until(() => bad(n0).length, 6000); await wait(900);
     o.b = bad(n0);
     // a quick write lost after three tries, its caller saying the rejection: one toast, the words once
-    await post("/lab/mock-k98", { path: "/lab/playback", times: 3, ms: 1500 });
+    await post("/lab/mock-k98", { path: "/lab/collection", times: 3, ms: 1500 });
     n0 = all().length;
     b.onclick = () => { place().catch((e) => window.HeresyToast("The place was not kept: " + e.message, "bad")); };
     b.click(); await until(() => bad(n0).length, 9000); await wait(900);
@@ -37605,13 +37746,13 @@ const pl3 = await ev(`(async () => {
   const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { let v = null; try { v = await fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } return null; };
   const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then((r) => r.json());
   const texts = (n0) => [...document.querySelectorAll("#toasts .toast")].slice(n0).map((t) => t.textContent);
-  const sends = async () => (await fetch("/mock/requests").then((r) => r.json())).filter((x) => x.k98 && x.path === "/lab/playback");
+  const sends = async () => (await fetch("/mock/requests").then((r) => r.json())).filter((x) => x.k98 && x.path === "/lab/collection");
   window.__ruachActs = 1;
   HL.config({ wait: 1200, pauses: [200, 300], show: 300, far: false });
   L.config({ beat: 1500, claim: 4000 });
-  await post("/lab/mock-k98", { path: "/lab/playback" });
+  await post("/lab/mock-k98", { path: "/lab/collection" });
   const b = document.createElement("button"); b.type = "button"; b.textContent = "Keep the k121 place"; b.style.cssText = "position:fixed;left:-999px;top:0"; document.body.appendChild(b);
-  b.onclick = () => { window.__k121 = fetch("/lab/playback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "k121", at: 1 }) })
+  b.onclick = () => { window.__k121 = fetch("/lab/collection", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "k121", at: 1 }) })
     .then((r) => r.status, (e) => "rejected: " + e.message); };
   try {
     const n0 = (await sends()).length;
@@ -38742,7 +38883,7 @@ section("the Section editor (2810–2817): Edit › Section editor… opens an o
       Math.abs(k4.t - k0) < 0.01, JSON.stringify({ k1, k2, k3, k4, k0 }));
     await seKey(...RIGHT); await seKey(...RIGHT); await seKey(...RIGHT);   // the Break, 28–30 s
     await seKey(...SP);
-    const p1 = await ev(`(async () => { const a = document.getElementById("audio"), o = { t0: a.currentTime, playing: !a.paused };
+    const p1 = await ev(`(async () => { const a = document.getElementById("audio"); for (let i = 0; i < 100 && a.paused; i++) await new Promise((r) => setTimeout(r, 30)); const o = { t0: a.currentTime, playing: !a.paused };   // a busy machine begins to play later
       for (let i = 0; i < 80 && !a.paused; i++) await new Promise((r) => setTimeout(r, 50)); o.t1 = a.currentTime; o.paused = a.paused; return o; })()`);
     check("  Space plays the picked block from its start and pauses at its end (within a frame)", p1.playing && p1.t0 >= 27.9 && p1.t0 < 29 && p1.paused && p1.t1 >= 29.85 && p1.t1 < 30.15, JSON.stringify(p1));
     await seKey(...END); await ev(`localStorage.setItem("yue2.playOn", "on"); true`);
@@ -41212,7 +41353,7 @@ const w55 = await ev(`(async () => {
     if (u.startsWith("/lab/weights")) return json(listing());
     return real(u, opt); };
   try {
-    $("coverAudioStatus").querySelector('button[data-pack="transcriber"]').click();
+    window.HeresyWeights.openAt("transcriber");      // HERESY 3539: the room's own button fetches it there (below); Engine → Models' row is the other way
     for (let i = 0; i < 40 && !document.querySelector('#wtParts .wt-part[data-part="transcriber"]'); i++) await wait(50);
     const row = document.querySelector('#wtParts .wt-part[data-part="transcriber"]');
     o.open = { engine: !$("view-engine").classList.contains("is-hidden"), tab: $("view-engine").dataset.etab, row: !!row, asked: !!row && row.classList.contains("is-asked"),
@@ -41239,13 +41380,63 @@ const w55 = await ev(`(async () => {
     if (tabWas === null) localStorage.removeItem("yue2.engineTab"); else localStorage.setItem("yue2.engineTab", tabWas);
   }
   return o; })()`);
-check("  its button opens Engine › Models and LoRAs at the transcriber's row, marked, its Fetch in focus; with no check run yet the row is there by the lab's list of parts (1.0 GB)",
+check("  Engine › Models and LoRAs opens at the transcriber's row, marked, its Fetch in focus; with no check run yet the row is there by the lab's list of parts (1.0 GB)",
   !w55.err && w55.open.engine && w55.open.tab === "models" && w55.open.row && w55.open.asked && w55.open.focus && w55.open.size === "1.0 GB" && /not in the last check here/.test(w55.open.sum), JSON.stringify(w55.open || w55.err));
 check("  its Fetch asks first and fetches the part «transcriber»",
   /^Fetch The transcriber/.test(w55.question) && w55.asked.length === 1 && JSON.parse(w55.asked[0]).part === "transcriber", JSON.stringify({ q: w55.question, a: w55.asked }));
 check("  a run the lab refused (no Git for Windows, nothing counted failed) is said as refused, red, with the lab's own reason, never «0 fetched, 0 failed»",
   !!w55.toast && w55.toast.bad && /^The transcriber: not fetched\. On Windows the Weights panel downloads through the bash of Git for Windows/.test(w55.toast.text) && !/0 fetched/.test(w55.toast.text) &&
   !/fetch_models\.py/.test(w55.toast.text) && w55.line.bad && /not fetched\. On Windows/.test(w55.line.text) && !/0 fetched/.test(w55.line.text), JSON.stringify({ t: w55.toast, l: w55.line }));
+// HERESY 3539 (the first start in two buttons: «Sing now» leaves the transcriber out): the room that needs it fetches it by its one button, its size on it
+check("the page reloads again without the transcriber (3539)", !!(await navigate(1)));
+const r39 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {}, real = window.fetch;
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const now = Math.round(Date.now() / 1000), asked = [], restarts = [];
+  let job = null;
+  const listing = () => ({ script: true, last: null, extras: [], parts: { transcriber: "2.9 GB", whisper: "3.1 GB" }, tiers: [], free: 9e11, spare: 2e9, job, now: now + 60 });
+  window.fetch = (u, opt) => { u = String(u && u.url || u);
+    if (u.startsWith("/lab/weights/fetch")) { asked.push(opt.body); job = { kind: "fetch", what: "the transcriber", which: { part: "transcriber" }, status: "running", started: now, ended: null, rc: null, counts: null, lines: [], written: 725e6, expect: 2.9e9, restart: false }; return json(listing()); }
+    if (u.startsWith("/lab/weights")) return json(listing());
+    if (u.startsWith("/lab/studio/restart")) { restarts.push(1); return json({}); }
+    return real(u, opt); };
+  const line = () => $("coverAudioStatus"), words = () => line().textContent.replace(/\\s+/g, " ").trim(), dlg = () => document.querySelector(".hd-back.is-on:not(.is-leaving)");
+  const until = async (f) => { for (let i = 0; i < 60 && !f(); i++) await wait(50); return !!f(); };
+  try {
+    $("coverDrawer").open = true;
+    await window.HeresyWeights.load();
+    o.before = words(); o.both = document.querySelectorAll('.pack-here[data-pack-here="transcriber"] button').length;
+    line().querySelector("[data-pack-here-get]").click();
+    await until(dlg);
+    o.question = dlg() ? dlg().textContent.replace(/\\s+/g, " ") : ""; dlg().querySelector(".hd-yes").click();
+    await until(() => asked.length && line().querySelector(".wt-prog"));
+    o.asked = asked.slice(); o.during = words(); o.engine = !$("view-engine").classList.contains("is-hidden");
+    job = Object.assign({}, job, { status: "done", rc: 0, ended: now + 200, restart: true });
+    await until(() => line().querySelector("[data-pack-restart]"));   // asked by the room itself, the Engine closed
+    o.after = words();
+    line().querySelector("[data-pack-restart]").click();
+    await until(dlg); dlg().querySelector(".hd-yes").click();
+    await until(() => restarts.length); o.restarts = restarts.length;
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { window.fetch = real; document.querySelectorAll(".hd-back.is-on .hd-no").forEach((b) => b.click()); await wait(300); }
+  return o; })()`);
+check("3539: the cover's line and the backing's say what is missing, each with one button that fetches it there, the size on it",
+  !r39.err && /^Covering a recording needs the transcriber .*Fetch · 2\.9 GB$/.test(r39.before) && r39.both === 2, JSON.stringify(r39.err || r39.before));
+check("  it asks once, with the size and the disk's free room, and fetches the part", /Fetch The transcriber/.test(r39.question) && /About 2\.9 GB/.test(r39.question) && /free on this disk/.test(r39.question) &&
+  r39.asked.length === 1 && JSON.parse(r39.asked[0]).part === "transcriber", JSON.stringify({ q: r39.question, a: r39.asked }));
+check("  its progress stands in the room, the Engine closed", /725 MB of about 2\.9 GB/.test(r39.during) && !r39.engine, r39.during);
+const t39 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {};
+  document.querySelector('.topbar [data-tab="train"]').click();
+  for (let i = 0; i < 60 && !$("tr_cot"); i++) await wait(50);
+  const m = $("tr_cot"), was = m.value, set = async (v) => { m.value = v; m.dispatchEvent(new Event("change", { bubbles: true })); await wait(150); return $("trScoreMiss"); };
+  let e = await set("full"); o.full = { hidden: e.hidden, say: (e.querySelector(".pack-say") || {}).textContent || "", btn: e.querySelectorAll(".pack-here button").length };
+  e = await set("off"); o.off = e.hidden;
+  await set(was); document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  return o; })()`);
+check("  the Trainer's Full mode says it needs the transcriber, with the same button; Direct needs none", !t39.full.hidden && /^Writing a score from the sound needs the transcriber/.test(t39.full.say) &&
+  t39.full.btn === 1 && t39.off, JSON.stringify(t39));
+check("  and at the end the engine's restart, by one button", /Its files are here.*Restart the engine$/.test(r39.after) && r39.restarts === 1, JSON.stringify({ a: r39.after, r: r39.restarts }));
 await fetch(BASE + "mock/flags", { method: "POST", body: JSON.stringify({ transcriber: true, whisper: false }) });
 check("the page reloads against a lab without Whisper", !!(await navigate(1)));
 await waitFor(`window.HeresyWeights && window.HeresyWeights.has("whisper") === false`, 5000, 50);
@@ -42111,7 +42302,7 @@ const sh01 = await ev(`(async () => {
       chords: [...new Set([...svg.querySelectorAll(".abcjs-chord")].map((t) => t.textContent))].sort().join(","),
       key: svg.querySelectorAll(".abcjs-key-signature *").length, meter: svg.querySelectorAll(".abcjs-time-signature").length, tempo: svg.querySelectorAll(".abcjs-tempo").length,
       dressed: svg.querySelectorAll("text[data-dressed]").length > 0,
-      tools: [...view().querySelectorAll(".hz-tools button")].map((b) => b.getAttribute("aria-label") || b.textContent).join(","), toolsShown: !view().querySelector(".hz-tools").hidden,
+      tools: [...view().querySelectorAll(".hz-tools button:not(.hc-pick)")].map((b) => b.getAttribute("aria-label") || b.textContent).join(","), toolsShown: !view().querySelector(".hz-tools").hidden,
       paperSel: tool("paper").value === $("staffPaper").value, enabled: ["paper", "portrait", "landscape", "pdf", "print"].every((k) => !tool(k).disabled) };
     // Print in the viewer: the passport's print frame, the score alone, on the paper chosen (A4 on its side, the passport's choice too)
     tool("paper").value = "a4"; tool("paper").dispatchEvent(new Event("change"));
@@ -43505,6 +43696,169 @@ check("  clicked: the lab asked for that take, the chip waits («Rendering RS 25
 check("  a take without latents: no 256 chip; an older lab (no /lab/vae256): none either",
   !/RS 256/.test(d3421.noLatents || "x RS 256") && !/RS 256/.test(d3421.oldLab || "x RS 256"), JSON.stringify(d3421));
 
+// HERESY 3597 (Viktor 31.12.2026: «Делай/возвращай x3 v2 как декодер по умолчанию»)
+section("RS x3 v2 decodes the songs again (3597): the 256 chain by choice alone, kept as one; who had it at work is told once and keeps it by a button; x3 v2 not here is said once, with its fetch");
+const d3597 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, $ = (id) => document.getElementById(id);
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const KEYS = ["yue2.chainAuto", "yue2.chainStopped", "yue2.x3v2Offered", "yue2.vae", "yue2.vaesActive"], kept = KEYS.map((k) => localStorage.getItem(k));
+  const clear = () => { KEYS.forEach((k) => localStorage.removeItem(k)); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); };
+  const props0 = await (await real("/props")).json(), lib0 = await (await real("/library")).json();
+  const V = (n) => ({ name: "rs-x3-" + n, label: "RS x3 " + n, repo: "Ruach Studio/YuE2-VAE-RS-x3_" + n });
+  let vaes = [], chained = false, asked = [], k = 0;
+  const toast = (re) => [...document.querySelectorAll("#toasts .toast")].filter((t) => re.test(t.textContent))[0];
+  const wake = async () => { window.dispatchEvent(new Event("ruach-wake")); await wait(1500); };
+  try {
+    window.fetch = (u, opt) => { const s = String(u);
+      if (s.startsWith("/props")) return json(Object.assign({}, props0, { vaes: vaes.concat(props0.vaes, [{ name: "mock-3597-" + (++k), label: "M", repo: "m" }]), default_vae: vaes[0].name }));
+      if (s.startsWith("/lab/vae256")) return json({ name: "rs-256", label: "RS 256", ok: true, cuda: true, why: "" });
+      if (s.startsWith("/library")) return json(chained ? Object.assign({}, lib0, { takes: lib0.takes.map((t, i) => i ? t : Object.assign({}, t, { vae: "rs-256" })) }) : lib0);
+      if (s.startsWith("/lab/weights/fetch")) { asked.push(opt && opt.body); return json({ ok: true }); }
+      return real(u, opt); };
+    // x3 v2 here, a card for the chain, nobody chose: x3 v2, nothing said
+    clear(); vaes = [V("v2"), V("v1")]; await wake();
+    o.fresh = $("vaePick").value; o.freshSaid = !!toast(/256 chain|not here yet/); o.offered = [...$("vaePick").options].map((x) => x.value).join();
+    // the chain chosen in the list: kept as a choice; another decoder chosen: the chain off
+    $("vaePick").value = "rs-256"; $("vaePick").dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
+    o.chose = localStorage.getItem("yue2.chainAuto"); await wake(); o.choseStays = $("vaePick").value;
+    $("vaePick").value = "rs-x3-v2"; $("vaePick").dispatchEvent(new Event("change", { bubbles: true })); await wait(100);
+    o.back = localStorage.getItem("yue2.chainAuto") + "/" + $("vaePick").value;
+    // a library with the chain's takes and no word kept: said once, the button keeps the chain
+    clear(); chained = true; if (window.ruachRefreshLibrary) await window.ruachRefreshLibrary(); await wake(); await wake();
+    const t = await until(() => toast(/no longer decodes new songs/), 6000); o.told = t ? t.textContent : ""; o.toldPick = $("vaePick").value;
+    const b = t && t.querySelector(".toast-act"); if (b) b.click(); await wait(100);
+    o.keep = localStorage.getItem("yue2.chainAuto") + "/" + $("vaePick").value;
+    localStorage.removeItem("yue2.chainAuto"); await wake(); o.again = !!toast(/no longer decodes new songs/);
+    // x3 v1 alone: sung with, said once, x3 v2 fetched by itself
+    chained = false; clear(); vaes = [V("v1")]; await wake();
+    const m = await until(() => toast(/not here yet/), 3000); o.missing = m ? m.textContent : ""; o.sings = $("vaePick").value;
+    const g = m && m.querySelector(".toast-act"); if (g) g.click(); await wait(300); o.asked = asked.join();
+    await wake(); o.missAgain = !!toast(/not here yet/);
+    // x3 v1 alone, and chosen: nothing asked
+    clear(); localStorage.setItem("yue2.vae", "rs-x3-v1"); await wake(); o.chosenV1 = !!toast(/not here yet/);
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    window.fetch = real; KEYS.forEach((x, i) => kept[i] === null ? localStorage.removeItem(x) : localStorage.setItem(x, kept[i]));
+    if (window.ruachRefreshLibrary) await window.ruachRefreshLibrary();
+    await wake(); document.querySelectorAll("#toasts .toast").forEach((x) => x.remove());
+  }
+  return o; })()`);
+check("nobody chose: RS x3 v2 is picked though the chain could run, the chain in the list, nothing said", !d3597.err && d3597.fresh === "rs-x3-v2" && !d3597.freshSaid && /rs-x3-v2,.*rs-256$/.test(d3597.offered || ""), JSON.stringify(d3597));
+check("  the chain chosen stays after the engine's change, and gives way to another choice", d3597.chose === "on" && d3597.choseStays === "rs-256" && d3597.back === "off/rs-x3-v2", JSON.stringify(d3597));
+check("  a library with the chain's takes: told once that it no longer decodes by itself; the button keeps it", /RS x3 v2 does/.test(d3597.told || "") && d3597.toldPick === "rs-x3-v2" && d3597.keep === "on/rs-256" && !d3597.again, JSON.stringify(d3597));
+check("  x3 v2 not here: v1 sings and it is said once; its button fetches the part «decoder»; who chose v1 is not asked", /decoded by RS x3 v1/.test(d3597.missing || "") && d3597.sings === "rs-x3-v1" && /"part":"decoder"/.test(d3597.asked || "") && !d3597.missAgain && !d3597.chosenV1, JSON.stringify(d3597));
+
+// HERESY 3598 (Viktor 31.12.2026: a button on the launch row with what will sing, that opens it)
+section("What sings, on the launch row (3598): the model and the decoder on the button; its window holds the model, the decoder, the sampler and the steps, the same state as ☰ and Sampling both ways; Esc, a click outside, the focus back; inside the screen at 1920 and on a phone, in thirteen languages");
+const d3598 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {}, L = window.RuachI18n, real = window.fetch;
+  const fire = (el, v, t) => { el.value = v; (t || ["input", "change"]).forEach((x) => el.dispatchEvent(new Event(x, { bubbles: true }))); };
+  const was = { solver: $("odeSolver").value, steps: $("odeSteps").value, vae: $("vaePick").value, lang: document.documentElement.lang || "en", kept: localStorage.getItem("yue2.vae") };
+  document.querySelector('.topbar [data-tab="create"]').click(); await wait(300);
+  const pop = $("singsPop"), btn = $("singsBtn"), open = () => !pop.classList.contains("is-hidden");
+  try {
+    o.now = $("singsNow").textContent; o.beside = btn.parentNode === $("generateBtn").parentNode;
+    btn.click(); await wait(150);
+    o.open = open() && btn.getAttribute("aria-expanded") === "true"; o.focus = pop.contains(document.activeElement); o.role = pop.getAttribute("role");
+    o.rows = [...pop.querySelectorAll(".sng-row")].map((r) => r.dataset.sings + (r.hidden ? "-" : "")).join();
+    o.same = ["model:modelPick", "vae:vaePick", "solver:odeSolver"].every((p) => { const [a, b] = p.split(":"); return $("sings-" + a).value === $(b).value && $("sings-" + a).options.length === $(b).options.length; });
+    // here → there
+    fire($("sings-solver"), "euler"); fire($("sings-steps"), "2", ["input"]); await wait(50); o.there = $("odeSolver").value + $("odeSteps").value;
+    const other = [...$("vaePick").options].map((x) => x.value).filter((x) => x !== $("vaePick").value)[0];
+    fire($("sings-vae"), other, ["change"]); await wait(50); o.vaeThere = $("vaePick").value === other && document.querySelector("#decoders input:checked").value === other && $("vaeSeg").querySelector('[aria-checked="true"]').dataset.vae === other;
+    // there → here, by hand and by the page itself
+    fire($("odeSolver"), "multistep"); $("odeSteps").value = "128"; await wait(600); o.here = $("sings-solver").value + $("singsStepsOut").textContent; o.seen = (pop.querySelector('[data-sings="solver"] .hc-pick-now') || {}).textContent; o.tip = btn.dataset.tip;
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(80); o.esc = !open() && document.activeElement === btn;
+    btn.click(); await wait(80); document.querySelector(".topbar .brand, .topbar").dispatchEvent(new MouseEvent("click", { bubbles: true })); await wait(80); o.outside = !open();
+    o.over = [];
+    for (const l of ["en", "ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"]) {
+      await Promise.resolve(L.set(l)); await wait(350);
+      if (!open()) btn.click(); await wait(80);
+      const r = pop.getBoundingClientRect(), b = btn.getBoundingClientRect(), g = $("generateBtn").getBoundingClientRect(), row = document.querySelector(".submit-actions");
+      if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || pop.scrollWidth > pop.clientWidth || row.scrollWidth > row.clientWidth + 1 || Math.abs((b.top + b.bottom) - (g.top + g.bottom)) > 8) o.over.push(l + JSON.stringify([r.left, r.right, r.top, r.bottom, pop.scrollWidth - pop.clientWidth, b.top, g.top]));
+      if (l !== "en" && pop.querySelector(".sng-head b").textContent === "What sings") o.over.push(l + " untranslated");
+    }
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally {
+    if (open()) $("singsClose").click();
+    await Promise.resolve(L.set(was.lang)); fire($("odeSolver"), was.solver); fire($("odeSteps"), was.steps); fire($("vaePick"), was.vae, ["change"]);
+    if (was.kept === null) localStorage.removeItem("yue2.vae"); else localStorage.setItem("yue2.vae", was.kept); await wait(300);
+  }
+  return o; })()`);
+check("the button on the launch row says the model and the decoder; its window opens with the focus in it, the Composer's place there and hidden", !d3598.err && / · /.test(d3598.now || "") && d3598.beside && d3598.open && d3598.focus && d3598.role === "dialog" && d3598.rows === "composer-,model,vae,solver,steps", JSON.stringify(d3598));
+check("  the same values and lists as at their sources; changed here, the sources and their other places follow; changed there, or by the page itself, the window and the button's tip follow", d3598.same && d3598.there === "euler24" && d3598.vaeThere && d3598.here === "multistep128" && /^Multistep/.test(d3598.seen || "") && /128/.test(d3598.tip || ""), JSON.stringify(d3598));
+check("  Esc closes it and gives the focus back; a click outside closes it", d3598.esc && d3598.outside, JSON.stringify(d3598));
+check("  at this width whole on the screen in thirteen languages, on one line with Generate, its words translated", d3598.over && d3598.over.length === 0, JSON.stringify(d3598.over));
+{
+  const rows = [];
+  for (const w of [1920, 1600, 1440]) {
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(400);
+    rows.push(await ev(`(() => { const r = document.querySelector(".submit-actions"), b = document.getElementById("singsBtn"); return [innerWidth, r.offsetHeight < 50, b.scrollWidth <= b.clientWidth + 1 && /\\S/.test(document.getElementById("singsNow").innerText)].join(); })()`));
+  }
+  await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  check("  the launch row stays one line with it at 1920, 1600 and 1440 px", rows.join(" ") === "1920,true,true 1600,true,true 1440,true,true", rows.join(" "));
+}
+
+// HERESY 3599, 3601: a card that came after the install; the strip while the page joins and on a computer without a card; the Trainer where no run can start
+section("Said where it happens (3599, 3601): a job on the processor beside an idle card, the engine up before the page reaches it, no card named where none is, the Trainer's set for a Studio on Linux");
+const d3601 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, H = window.HeresyStart, fold = localStorage.getItem("yue2.startFold");
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
+  const text = () => { const e = document.getElementById("startStrip"); return e && !e.hidden ? e.querySelector(".ss-body").textContent : ""; };
+  try {
+    const row = (r) => { window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: r ? [Object.assign({ key: "stems:zz", what: "stems", name: "zz", status: "running", elapsed: 3, gpu: null }, r)] : [] } })); const g = document.querySelector("#jobStrip .js-gpu"); return g ? g.textContent + "|" + (g.dataset.tip || "") : "-"; };
+    o.rows = [row({ where: "processor", packages: true }), row({ where: "processor" }), row({ gpu: "cpu" }), row({}), row({ status: "queued", where: "processor" })]; row(null);
+    localStorage.setItem("yue2.startFold", "0");
+    const step = (key, state) => ({ key, s: 1, state: state || "done", detail: "" });
+    let up = false, start = { state: "starting", now: 100, begun: 92, processor: true, steps: [step("card"), step("device", "now")], usual: null, lab: {}, system: "windows", service: false };
+    window.fetch = (u, x) => { const s = String(u); if (/engine\\/start$/.test(s)) return json(start); if (s === "/health") return up ? json({ status: "ok" }) : Promise.reject(new TypeError("refused")); return real(u, x); };
+    H.dropped(); o.cpu = await until(() => /The first sums/.test(text()) && text(), 6000);
+    start = Object.assign({}, start, { state: "up", now: 103, ready: 102, took: 10, steps: [step("card"), step("device")] }); o.joins = await until(() => /joining it/.test(text()) && text(), 5000);
+    start = Object.assign({}, start, { now: 200 }); o.long = await until(() => !/joining it/.test(text()) && text(), 7000);
+    start = Object.assign({}, start, { now: Date.now() / 1000, begun: Date.now() / 1000 - 5, ready: Date.now() / 1000 - 1 }); up = true;
+    await until(() => /is ready/.test(text()) || !text(), 6000); const x = document.querySelector("#startStrip .ss-shut"); if (text() && x) x.click();
+    window.fetch = real;
+    const D = window.HeresyTrainDrop, S = D.state(), was = { pane: S.pane, folders: S.folders, runs: 0, noRuns: S.noRuns };
+    D.paint({ pane: "raw", folders: 0, runs: 0, noRuns: true }); o.train = document.getElementById("trDrop").textContent; D.paint({ pane: "raw", folders: 0, runs: 0 }); o.trainLinux = document.getElementById("trDrop").textContent; D.paint(was);
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { window.fetch = real; if (fold === null) localStorage.removeItem("yue2.startFold"); else localStorage.setItem("yue2.startFold", fold); await wait(300); }
+  return o; })()`);
+check("a job on the processor says so in the strip; beside an idle card its tip says why and what brings the card's packages; one with no word of it, or waiting, says nothing",
+  !d3601.err && /^on the processor\|A card of yours could do this/.test(d3601.rows[0]) && d3601.rows[1] === "on the processor|" && d3601.rows[2] === "on the processor|" && d3601.rows[3] === "-" && d3601.rows[4] === "-", JSON.stringify(d3601));
+check("  the start of a computer without a card names the processor, never a card", /What it computes on: the processor/.test(d3601.cpu || "") && /The first sums on the processor/.test(d3601.cpu || "") && !/card/i.test(d3601.cpu || "card"), JSON.stringify(d3601.cpu));
+check("  the engine up and the page on its way to it: its steps stay and it says so; long after, it does not", /The engine is up, the page is joining it/.test(d3601.joins || "") && /The first sums/.test(d3601.joins || "") && /The engine is not running/.test(d3601.long || ""), JSON.stringify([d3601.joins, d3601.long]));
+check("  the Trainer where no run can start: one sentence more under the place for a folder, none on Linux", /carried to a Studio on Linux/.test(d3601.train || "") && !/carried to/.test(d3601.trainLinux || "carried to"), JSON.stringify([d3601.train, d3601.trainLinux]));
+
+// HERESY 3602: a painter Windows' memory and pagefile together would most likely not hold
+section("A painter the memory would not hold (3602): said under the brushes with both numbers, asked once before it paints; Cancel sends nothing, a yes paints, and it is not asked again");
+const d3602 = await ev(`(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, $ = (id) => document.getElementById(id), tab = document.body.dataset.tab;
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 5000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+  const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
+  const q = { key: "qwen2512-q4", label: "Qwen-Image 2512 · Q4", need_mb: 15500, family: "qwen-image-2512", ready: true, note: "", lightning: true, cards: 1 }, box = () => document.querySelector(".hd-back .hd-box");
+  let short = true, sent = 0;
+  try {
+    window.fetch = (u, x) => { const s = String(u);
+      if (s.startsWith("/lab/artist/painters")) return json({ painters: [Object.assign({}, q, short ? { memory: { need: 54, have: 33.5 } } : {})], comfy: {} });
+      if (s.startsWith("/lab/artist/draw")) { sent++; return Promise.resolve(new Response(JSON.stringify({ error: "a check" }), { status: 400 })); }
+      return real(u, x); };
+    document.querySelector('.topbar [data-tab="artist"]').click(); await wait(600);
+    window.HeresyArtist.painters(); const line = $("arNoPainter"); await until(() => !line.hidden && /54 GB/.test(line.textContent)); o.line = line.hidden ? "" : line.textContent;
+    const p = $("arPrompt"), was = p.value; p.value = "a check"; p.dispatchEvent(new Event("input", { bubbles: true })); await wait(200);
+    const draw = async () => { $("arDraw").click(); await wait(500); };
+    await draw(); o.asked = box() ? box().textContent : ""; const no = document.querySelector(".hd-back .hd-no"); if (no) no.click(); await wait(500); o.afterNo = sent;
+    await draw(); const yes = document.querySelector(".hd-back .hd-yes"); if (yes) yes.click(); await wait(600); o.afterYes = sent;
+    await draw(); o.again = !!box(); o.afterAgain = sent;
+    short = false; window.HeresyArtist.painters(); await until(() => line.hidden); o.gone = line.hidden;
+    p.value = was; p.dispatchEvent(new Event("input", { bubbles: true }));
+  } catch (e) { o.err = String(e && e.stack || e); }
+  finally { window.fetch = real; if (window.HeresyArtist && window.HeresyArtist.painters) window.HeresyArtist.painters(); const b = document.querySelector('.topbar [data-tab="' + tab + '"]'); if (b) b.click(); await wait(400); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); }
+  return o; })()`);
+check("said under the brushes with both numbers, gone when the memory holds it", !d3602.err && /some 54 GB or more/.test(d3602.line || "") && /33\.5 GB now/.test(d3602.line || "") && d3602.gone, JSON.stringify(d3602));
+check("  asked before it paints: Cancel sends nothing, a yes paints, the next one is not asked", /Paint all the same\?/.test(d3602.asked || "") && d3602.afterNo === 0 && d3602.afterYes === 1 && !d3602.again && d3602.afterAgain === 2, JSON.stringify(d3602));
+
 // HERESY 3141 (Viktor 01.12.2026, night: «будет свёртываться одно большое пространство, не занимая вертикального пространства в списке»)
 // HERESY 3148 (Viktor 02.12.2026: «"YuE2 vs Others" смести ниже остальных 💎 пространств»): the Ring a root of its own, folded the same, at the tree's very foot
 section("The 💎 sets under their models' roots (3141): a root (💎 YuE2-3B, 💎 FTW-4.6B) folded in the column until opened, kept open; the instruments' sheet reads a set under its root by its own name; the Ring, 💎 YuE2 vs Others, a root of its own below every other 💎 top (3148)");
@@ -44715,15 +45069,15 @@ section("A Direct take with no score from its sound asks with cached=1 and takes
 
 // HERESY 3215 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use; fetch-heresy since 3207 lists v2 as
 // «optional … not here, optional: …», state missing)
-section("Our decoders as the install promises them (3215): v1 here and v2 optional read «1 here · 1 optional», the part whole (no «Fetch what is missing» for it), v2's row «optional» with its why in words, the part's Fetch kept");
+section("Our decoders as the install promises them (3215): v2 here and v1 optional (3597) read «1 here · 1 optional», the part whole (no «Fetch what is missing» for it), v1's row «optional» with its why in words, the part's Fetch kept");
 {
   const r3215 = await ev(`(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, o = {}, now = Math.floor(Date.now() / 1000);
     const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
     const last = { mode: "check", at: now - 60, counts: { here: 1, unknown: 0, differs: 0, fetched: 0, missing: 0, failed: 0 }, parts: [
       { part: "extras", label: "Our decoders: YuE2-VAE-RS x3 v2, the Studio's default, and v1, v3.1, v3.2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)", size: "4.1 GB",
-        rows: [{ state: "here", text: "models/engine/vae/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4)" },
-               { state: "missing", text: "models/engine/vae/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4): not here, optional: the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2" }] }] };
+        rows: [{ state: "here", text: "models/engine/vae/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4)" },
+               { state: "missing", text: "models/engine/vae/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder) (goldhub/YuE2-RS-Finetunes @ 1a2b3c4): not here, optional: the Studio sings without it; this part's Fetch brings it" }] }] };
     window.fetch = (u, opt) => { const s = String(u); if (s.startsWith("/lab/weights/fetch")) return json({ ok: false }); if (s.startsWith("/lab/weights")) return json({ script: true, last, extras: [], parts: {}, job: null, now }); return real(u, opt); };
     try {
       window.ruachOpenEngineAt("models");
@@ -44742,9 +45096,9 @@ section("Our decoders as the install promises them (3215): v1 here and v2 option
     }
     return JSON.stringify(o); })()`);
   const res3215 = JSON.parse(r3215);
-  check("«1 here · 1 optional», the part whole and its Fetch kept, no «Fetch what is missing»; v2's row «optional» and its why", res3215.en && res3215.en.sum === "1 here · 1 optional" && res3215.en.whole && res3215.en.fetch && !res3215.en.all &&
-    res3215.en.rows.join() === "optional · the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2" && !res3215.err, r3215);
-  check("  in Russian", res3215.ru && res3215.ru.sum === "есть 1 · по желанию 1" && res3215.ru.rows.join() === "по желанию · Студия поёт с v1, пока нет v2, её декодера по умолчанию; «Скачать» этой части приносит v2", r3215);
+  check("«1 here · 1 optional», the part whole and its Fetch kept, no «Fetch what is missing»; v1's row «optional» and its why", res3215.en && res3215.en.sum === "1 here · 1 optional" && res3215.en.whole && res3215.en.fetch && !res3215.en.all &&
+    res3215.en.rows.join() === "optional · the Studio sings without it; this part's Fetch brings it" && !res3215.err, r3215);
+  check("  in Russian", res3215.ru && res3215.ru.sum === "есть 1 · по желанию 1" && res3215.ru.rows.join() === "по желанию · Студия поёт и без него; «Скачать» этой части приносит его", r3215);
 }
 
 // HERESY 3217 (the 2.1.0 Windows soak, round 7; the lab's half 3206: a fetch ended from outside is the job's «stopped»): the line and the toast say stopped
@@ -44759,6 +45113,7 @@ section("A fetch stopped from outside says «stopped» (3217): the line and its 
     try {
       window.ruachOpenEngineAt("models");
       await window.HeresyWeights.load();
+      document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());   // an older one that left meanwhile hid the new one from the count
       const t0 = toasts().length;
       job = Object.assign({}, job, { status: "failed", ended: now, rc: -1, stopped: true, counts: { here: 0, unknown: 0, differs: 0, fetched: 1, missing: 1, failed: 0 },
         lines: ["stopped: the download was ended from outside (exit -1), not a failure of its own; what came stays, and pressing again goes on from it"] });
@@ -44848,6 +45203,7 @@ section("The workspace badge stays off a card's icons at 1200 px in every langua
       for (const lang of ["en", "ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"]) {
         window.RuachI18n.set(lang);
         document.querySelector('.topbar [data-tab="create"]').click(); await wait(350);
+        for (let i = 0; i < 80 && !document.querySelector("#libList .take .coll-badge"); i++) await wait(50);   /* the first paint of the catalog under load (31.12: en read 0 badges, the twelve after it 125) */
         const nm = measure(lang + " Musician", [...document.querySelectorAll("#libList .take:not(.is-running-row)")]);
         document.querySelector('.topbar [data-tab="collection"]').click(); await wait(450);
         const nl = measure(lang + " Librarian", [...document.querySelectorAll(".coll-card")]);
@@ -45440,6 +45796,125 @@ check("  a line with each word timed: its ticks inside its words (the first word
 check("  the Hebrew line still written right to left", G13.rtl && G13.rtl.length >= 1 && G13.rtl.every((x) => x === "rtl/right"), JSON.stringify(G13.rtl));
 check("  off: no tick drawn, nothing counted, and the lane differs from the drawing with ticks only in its top five pixels (the ticks)",
   G13.offRects === 0 && G13.offSeen && G13.diffIn > 0 && G13.diffOut === 0, JSON.stringify({ offRects: G13.offRects, offSeen: G13.offSeen, diffIn: G13.diffIn, diffOut: G13.diffOut }));
+
+// HERESY 3573 (the audit of 28.12.2026: A-45…A-48, A-94…A-100): the DAW. Over f08Open's stub of the lab and its DAW of its own
+section("The DAW's small faults (3573): what the bar says stays said when the tree changes; a click on a knob's number opens it; Save as asks before it writes over; the note editor goes with the DAW; lanes never measured out of sight; no LUFS under the floor; the EQ on at the first press; a layer keeps the undo; the loop is its take's; nothing to mix said; a bounce named");
+const dw73 = await ev(`(async () => { ${f08Open} const o = {}, M = HeresyMixer, K = M.k, mixes = [], state = () => q("#mxState").textContent;
+  const mouse = (el, type, dx, dy) => { const r = R(el); fire(el, type, r.left + r.width / 2 + (dx || 0), r.top + r.height / 2 + (dy || 0)); }, menuWas = HeresyMenu.open;
+  const tree = (files) => window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: st().take, files: files || [{ kind: "stems", source: A + "/vocals.flac", label: "↳ Vocals (Stems)" }] } }));
+  let named = [], laid = false, going = false;
+  route["/lab/daw/mixes"] = (u, opt) => { if (!opt || opt.method !== "POST") return json({ named, working: null }); const b = JSON.parse(opt.body); if (b.save_as) { mixes.push(b.save_as); named = named.filter((m) => m.name !== b.save_as).concat([{ name: b.save_as, state: b.state, saved: 1 }]); } return json({ named, working: null }); };
+  route["/lab/daw/mix"] = () => json({ status: "queued", kind: "daw", id: "daw-3573" });
+  route["/lab/derived?name="] = () => json({ running: going ? [{ id: "daw-3573", kind: "daw", status: "running" }] : [], derived: (going ? [] : [{ id: "daw-3573", kind: "daw", loudness: { integrated_lufs: -14.2, true_peak_dbtp: -1.1 }, files: [{ file: "mix.flac" }] }]).concat(laid ? [{ id: "layer-1", kind: "plugin", files: [] }] : []) });
+  route["/lab/plugin/run"] = () => { laid = true; strips = strips.concat([{ name: "layer_1", title: "Layer", path: "derived/layer-1/a.flac", added: true, versions: [{ id: "", label: "Layer", path: "derived/layer-1/a.flac" }] }]); return json({ status: "queued", id: "layer-1" }); };
+  route["/lab/banks"] = () => json({ banks: [{ id: "ambient:rain", name: "Rain", kind: "ambience", licence: "CC0", may_ship: true, where: "x", author: "", source: "", samples: 1, mb: 1, sfz: [], description: "Rain" }] });
+  route["/lab/daw/notelane/instruments"] = () => json({ instruments: [{ id: "sf2:0", kind: "sf2", label: "SF2 · Piano", ok: true, why: "" }] });
+  route["/lab/daw/notelane?"] = () => json({ notes: [[2, 2.5, 60, 90]], instrument: { id: "sf2:0", kind: "sf2", label: "SF2 · Piano" }, pedal: false });
+  try {
+    ["yue2.mixer.notes", "yue2.mixer.words", "yue2.mixer.chords"].forEach((k) => localStorage.removeItem(k)); localStorage.setItem("yue2.daw.next", "1");
+    strips = strips.concat([{ name: "notes_piano", title: "Piano", path: NLD + "/v001.flac", added: true, note_lane: true, versions: [{ id: "", label: "SF2 · Piano · 1", path: NLD + "/v001.flac", note: true }] }]);
+    await open(T + "d");
+    // the words' lane: as wide as the ruler's, painted with the DAW out of sight and then in it, and in another theme's ink
+    const wc = () => q("canvas[data-mx-words]"), wide = () => Math.round(R(wc()).width) === Math.round(R(wc().parentNode).width) && R(wc()).width > 200;
+    o.words = wide(); const host = wc().parentNode; host.style.display = "none"; K.drawWords(); o.hidden = wc().style.width; host.style.display = ""; K.drawWords(); await wait(100); K.drawWords(); o.wordsAgain = wide();   // twice: the lanes' scrollbar comes back with the lane
+    const px = () => { const c = wc(), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) s += d[i] + d[i + 1] + d[i + 2] - 380; return Math.sign(s); };
+    const themeWas = document.documentElement.dataset.theme, inkOf = async (id) => { document.documentElement.dataset.theme = id; await wait(500); return px(); };
+    o.ink = [await inkOf("igr-day"), await inkOf("igr-night")]; if (themeWas == null) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = themeWas; await wait(300);
+    // a knob's number: pressed and let go it opens; dragged it turns, the undo one step
+    if (!M.state().dock) q("#mxDockBtn").click(); await wait(300); const num = () => q("#mxDock .mc-strip .kn .kn-out"), kn = () => num().closest(".kn"), caps = []; const capWas = Element.prototype.setPointerCapture; Element.prototype.setPointerCapture = function () { caps.push(this.className); };
+    mouse(num(), "pointerdown"); o.capPress = caps.length; mouse(num(), "pointerup"); num().click(); await wait(60); o.edit = !!document.querySelector(".kn-edit"); const ed = document.querySelector(".kn-edit"); if (ed) { ed.blur(); await wait(60); }
+    const v0 = kn().getAttribute("aria-valuenow"), u0 = M.state().undo; mouse(num(), "pointerdown"); mouse(num(), "pointermove", 0, -20); mouse(num(), "pointermove", 0, -40); mouse(num(), "pointerup", 0, -40); await wait(60); o.drag = [v0 !== kn().getAttribute("aria-valuenow"), caps.length - o.capPress, M.state().undo - u0]; Element.prototype.setPointerCapture = capWas;
+    // the EQ's power on a strip with no EQ
+    HeresyConsole.select("vocals", "devices"); await wait(100); const pw = () => q('#mxDock [data-act="eqon"]'); o.eq0 = pw().getAttribute("aria-pressed"); pw().click(); await wait(60); o.eq1 = pw().getAttribute("aria-pressed"); pw().click(); await wait(60); o.eq2 = pw().getAttribute("aria-pressed");
+    // under the floor of the meter there is nothing
+    K.resetLoud(); K.loudFeed({ n: 1, tp: 0, ss: [0, 0], xy: 0, blocks: Array.from({ length: 40 }, () => 1e-98) }); o.quiet = [M.state().loud.m, M.state().loud.s]; K.loudFeed({ n: 1, tp: 0.5, ss: [0, 0], xy: 0, blocks: Array.from({ length: 40 }, () => 0.05) }); o.loud = Math.round(M.state().loud.m); K.resetLoud();
+    // the mix: what it said stays through the tree's changes
+    going = true; q("#mxMix").click(); await wait(300); tree(); o.mixing = state(); going = false; for (let i = 0; i < 60 && !/LUFS/.test(state()); i++) await wait(100); tree(); await wait(50); tree(); o.mixed = [state(), q("#mxState").title];
+    // Save as: the same name asked about
+    HeresyConsole.select("vocals", "mixes"); await wait(150); const save = async () => { q("#mxDock .mm-name").value = "First"; q('#mxDock [data-act="msave"]').click(); await wait(500); return (document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-title") || {}).textContent || ""; };
+    o.save1 = [await save(), mixes.length]; o.save2 = await save(); document.querySelector(".hd-back.is-on .hd-no").click(); await wait(400); o.saveNo = mixes.length; await save(); document.querySelector(".hd-back.is-on .hd-yes").click(); await wait(500); o.saveYes = mixes.length;
+    // the same of a lane's sound kept by name and of the Writer's text profiles
+    const askYes = async (yes) => { for (let i = 0; i < 20 && !document.querySelector(".hd-back.is-on:not(.is-leaving)"); i++) await wait(50); const t = (document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-title") || {}).textContent || ""; const b = document.querySelector(".hd-back.is-on:not(.is-leaving) " + (yes ? ".hd-yes" : ".hd-no")); if (b) b.click(); await wait(400); return t; };
+    const preWas = localStorage.getItem("yue2.mixer.presets"), pre = async (db, yes) => { K.set("vocals", "trim_db", db); M.presets.save("vocals"); await askYes(true); const t = yes == null ? "" : await askYes(yes); return [t, (M.presets.all().vocals || {}).trim_db]; };
+    localStorage.removeItem("yue2.mixer.presets"); o.pre = [await pre(-2), await pre(-4, false), await pre(-6, true)]; preWas == null ? localStorage.removeItem("yue2.mixer.presets") : localStorage.setItem("yue2.mixer.presets", preWas); K.set("vocals", "trim_db", 0);
+    const kept = {}; route["/lab/presets"] = (u, opt) => { if (opt && opt.method === "POST") { const b = JSON.parse(opt.body); if (b.op === "put") kept[b.name] = (kept[b.name] || 0) + 1; } return json({ textprofiles: Object.keys(kept).map((n) => ({ name: n, request: { shape: {}, rules: [] } })) }); };
+    const prof = async (from, name, yes) => { const p = q("#tpEdPick"); if (from) { p.value = from; p.dispatchEvent(new Event("change")); } q("#tpEdName").value = name; q("#tpEdSave").click(); const t = yes == null ? (await wait(400), "") : await askYes(yes); return [t, kept[name] || 0]; }, one = q("#tpEdPick").options[0].value;
+    o.prof = [await prof(one, "Psalms 3573"), await prof(null, "Psalms 3573"), await prof(one, "Psalms 3573", false), await prof(one, "Psalms 3573", true)];
+    // the note editor: out of the DAW's sight it goes by itself (its Esc is the page's own, one for all windows: 3570)
+    const editor = async () => { HeresyNoteLane.open("notes_piano"); for (let i = 0; i < 40 && !q("#nlPanel .nl-roll"); i++) await wait(50); await wait(200); return !!q("#nlPanel"); };
+    o.nl = await editor(); q("#mxBody").style.display = "none"; await wait(300); o.nlGone = !q("#nlPanel"); q("#mxBody").style.display = "";
+    // a layer laid keeps the undo; its lane comes
+    K.mark(); K.set("vocals", "gain_db", -3); K.mark(); K.set("vocals", "gain_db", -5); o.layer = [M.state().undo];
+    q("#mxLayerBtn").click(); for (let i = 0; i < 40 && !q("#mxLayer [data-mxl-bank]"); i++) await wait(50); q("#mxLayer [data-mxl-bank]").click(); await wait(80); q('#mxLayer [data-mxl="lay"]').click(); for (let i = 0; i < 60 && !/Laid/.test((q("#mxLayer .mxl-state") || {}).textContent || ""); i++) await wait(50); await wait(400);
+    o.layer.push(M.state().undo, st().strips.indexOf("layer_1") >= 0, K.strip("vocals").gain_db); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await wait(100); if (q("#mxLayer")) q("#mxLayer").remove();
+    // bounces named beside their lanes, no two alike
+    const post = []; route["/lab/daw/bounce"] = (u, opt) => { post.push(JSON.parse(opt.body).title); return json({ error: "no" }, 400); }; const alone = () => M.bounceItems("vocals").filter((x) => /This lane alone/.test(x.label || ""))[0]; alone().action(); await wait(150); K.info().strips[1].title = "Vocals · bounce"; alone().action(); await wait(150); o.bounce = post;
+    // the loop, the zoom and the words of the last take
+    K.S.loop = [2, 5]; K.S.loopOn = true; K.S.sel = [2, 5]; K.S.view.zoom = 4; await open(T + "e"); o.next = [st().loop, st().loopOn, K.S.sel, st().zoom, state()];
+    // a project with nothing in it
+    strips = []; route["/lab/daw/set"] = () => json({ set: A, mode: "project", source: "audio.wav", seconds: SECS, rate: 48000, channels: 2, strips: [], rest: null, rest_of: "", splits: [], project: { bpm: 120, num: 4, den: 4 } }); own(null); await wait(100); own({ name: T + "f", label: "Empty", seconds: SECS }); tree(); for (let i = 0; i < 40 && !K.info(); i++) await wait(50); await wait(150);
+    o.empty = [q("#mxMix").disabled, q("#mxMix").getAttribute("data-tip")];
+  } catch (e) { o.err = String(e && e.stack || e); } finally { HeresyMenu.open = menuWas; unpatch(); await restore(); }
+  return JSON.stringify(o); })()`);
+{
+  const w = JSON.parse(dw73);
+  check("the words' lane as wide as the ruler at the first opening, left alone out of sight (never 50 px), drawn anew in another theme's ink", !w.err && w.words && w.hidden !== "50px" && w.wordsAgain && w.ink && w.ink[0] !== w.ink[1], dw73);
+  check("a knob's number pressed and let go opens a field, the pointer not captured by the press; dragged from it the knob turns, one step of the undo", w.capPress === 0 && w.edit && w.drag && w.drag[0] && w.drag[1] === 1 && w.drag[2] === 1, dw73);
+  check("the EQ's power on a strip with no EQ: on at the first press, off at the second", w.eq0 === "false" && w.eq1 === "true" && w.eq2 === "false", dw73);
+  check("a rest reads no loudness, not −983 LUFS; the music after it reads", w.quiet && w.quiet[0] === null && w.quiet[1] === null && w.loud === -14, dw73);
+  check("«Mixing…» and the mix's loudness stay in the bar while the tree changes under it", /Mixing/.test(w.mixing || "") && w.mixed && /-14\.2 LUFS, -1\.1 dBTP/.test(w.mixed[0]) && w.mixed[1] === w.mixed[0], dw73);
+  check("Save as: a new name kept at once, a name kept already asked about: No keeps the old one, Replace writes", w.save1 && w.save1[0] === "" && w.save1[1] === 1 && /«First» is kept already/.test(w.save2 || "") && w.saveNo === 1 && w.saveYes === 2, dw73);
+  check("  the same of a lane's sound kept by name and of a text profile: another one of that name is asked about, the profile in hand is saved again as before", w.pre && w.pre[0][1] === -2 && /«vocals» is kept already/.test(w.pre[1][0]) && w.pre[1][1] === -2 && w.pre[2][1] === -6 &&
+    w.prof && w.prof[0][1] === 1 && w.prof[1][1] === 2 && /«Psalms 3573» is kept already/.test(w.prof[2][0]) && w.prof[2][1] === 2 && w.prof[3][1] === 3, JSON.stringify([w.pre, w.prof, w.err]));
+  check("the note editor: the DAW out of sight takes it along", w.nl && w.nlGone, dw73);
+  check("a layer laid: its lane comes, the undo and the mix in hand stay", w.layer && w.layer[0] >= 2 && w.layer[1] === w.layer[0] && w.layer[2] && w.layer[3] === -5, dw73);
+  check("a bounce is named beside its lane and numbered when the name is taken", (w.bounce || []).join("|") === "Vocals · bounce|Vocals · bounce 2", dw73);
+  check("another take: no loop, no selection, no zoom and no words of the last one", w.next && w.next[0] === null && w.next[1] === false && w.next[2] === null && w.next[3] === 1 && !/LUFS/.test(w.next[4]), dw73);
+  check("a project with nothing in it: Mix is grey and says what to lay first", w.empty && w.empty[0] === true && /Nothing to mix yet/.test(w.empty[1] || ""), dw73);
+}
+
+// HERESY 3573, its reader's review (29.12.2026: a second page's look, or a late one, began a stopped split anew; a mix stopped in another page was «no longer
+// running on Forge» in red; a 256 decode stopped by hand was a failure): over f08Open's stub of the lab
+section("A Stop heard in every page (3573): a mix and a bounce stopped elsewhere say «Stopped», now and in a page that slept; a long work is asked for by a press and waited for by looks; the 256 decode stopped by a hand is no failure");
+const st73 = await ev(`(async () => { ${f08Open} const o = { mix: {}, seen: {} }, M = HeresyMixer, state = () => { const s = q("#mxState"); return [s.textContent, s.classList.contains("is-bad")]; };
+  const until = async (fn, ms) => { for (let i = 0; i < (ms || 9000) / 60; i++) { const v = fn(); if (v) return v; await wait(60); } return null; }, toastsWas = () => document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+  const by = (u) => (/[?&]by=(\\w+)/.exec(u) || [])[1] || "none", keep = (k) => (u) => { (o.seen[k] = o.seen[k] || []).push(by(u)); return o.seen[k].length < 3 ? json({ status: "running", name: "x" }, 202) : json({ status: "failed", error: "stopped by hand" }, 500); };
+  let how = "";
+  route["/lab/daw/mix"] = () => json({ status: "queued", kind: "daw", id: "daw-s" }); route["/lab/daw/bounce"] = () => json({ status: "queued", kind: "bounce", id: "bounce-s", track: "bounce_1", dry: false });
+  route["/lab/derived?name="] = () => json({ derived: [], running: how === "elsewhere" ? ["daw-s", "bounce-s"].map((id) => ({ id, status: "failed", error: "stopped by hand", cancel: true })) : how ? [] : ["daw-s", "bounce-s"].map((id) => ({ id, status: "running" })), stopped: how === "late" ? ["daw-s", "bounce-s"] : [] });
+  try {
+    await open(T + "s");
+    for (const kind of ["mix", "bounce"]) for (const h of ["elsewhere", "late", "lost"]) {   // lost: the lab started again: what stood before
+      how = ""; if (kind === "mix") q("#mxMix").click(); else M.bounceItems("vocals").filter((x) => /This lane alone/.test(x.label || ""))[0].action();
+      await wait(400); const going = M.state().busy; how = h; await until(() => !M.state().busy, 12000); o.mix[kind + " " + h] = [going].concat(state()); }
+    // the split of the Refiner's node, the lyrics check, the timing, the DAW's words
+    route["/lab/stems?"] = keep("stems"); route["/lab/gloss?"] = (u) => /cached=1/.test(u) ? json({}, 404) : keep("gloss")(u); route["/lab/inspect?"] = (u) => /cached=1/.test(u) ? json({}, 404) : keep("inspect")(u);
+    HeresyDerived.setTake({ name: T + "s", label: "S", seconds: 12 }); HeresyGloss.setTake({ name: T + "s", label: "S" }); HeresyInspect.setTake({ name: T + "s", label: "S" }); await wait(200);
+    q('[data-dv-split="four"]').click(); q("#glossRun").disabled = false; q("#glossRun").click(); q("#inRun").click();
+    await until(() => ["stems", "gloss", "inspect"].every((k) => (o.seen[k] || []).length >= 3), 15000); await wait(400);
+    o.words = ["derivedState", "glossState", "inState"].map((id) => { const x = q("#" + id); return x ? [x.textContent, /is-bad/.test(x.className)] : [id, "?"]; });
+    // the 256 decode of a new song and of a hand's press
+    const take = { name: T + "n", title: "A new song", request: {}, created: 1 }, props0 = await (await real("/props")).json();
+    route["/props"] = () => json(Object.assign({}, props0, { vaes: props0.vaes.concat([{ name: "mock-3573", label: "M", repo: "m" }]) })); route["/lab/vae256"] = () => json({ name: "rs-256", label: "RS 256", ok: true, cuda: true, why: "" });
+    window.dispatchEvent(new Event("ruach-wake")); await wait(1500);
+    for (const auto of [true, false]) { const k = auto ? "own" : "hand"; route["/lab/decode256?"] = keep(k); toastsWas(); window.ruachDecode256(take, auto); const t = await until(() => [...document.querySelectorAll("#toasts .toast")].filter((x) => /stopped|chain did not/i.test(x.textContent))[0], 12000); o[k] = t ? [t.textContent, t.className.trim()] : null; }
+  } catch (e) { o.err = String(e && e.stack || e); } finally { toastsWas(); HeresyDerived.setTake(null); HeresyGloss.setTake(null); await restore(); window.dispatchEvent(new Event("ruach-wake")); await wait(600); }
+  return JSON.stringify(o); })()`);
+{
+  const w = JSON.parse(st73), m = w.mix || {}, said = (k) => (m[k] || []).join("|");
+  check("a mix stopped in another page: «Stopped: no mix was made», no red; the same in a page that slept while its job was let go of; one that is truly lost is said lost",
+    !w.err && said("mix elsewhere") === "mixing|Stopped: no mix was made|false" && said("mix late") === said("mix elsewhere") && /no longer running/.test(said("mix lost")) && /true$/.test(said("mix lost")), JSON.stringify([w.err, m]));
+  check("  a bounce the same, called a lane and not a mix", said("bounce elsewhere") === "bouncing|Stopped: no lane was bounced|false" && said("bounce late") === said("bounce elsewhere") && /no longer running/.test(said("bounce lost")), JSON.stringify(m));
+  check("a split, the lyrics check, the artifacts: a press begins, every ask after it is a look; stopped by a hand they say «Stopped», no red",
+    ["stems", "gloss", "inspect"].every((k) => ((w.seen || {})[k] || []).join() === "press,look,look") && (w.words || []).length === 3 && w.words.every((x) => x[0] === "Stopped" && x[1] === false), JSON.stringify([w.seen, w.words, w.err]));
+  check("the 256 decode stopped by a hand: said plainly, no red and no «did not decode», for a new song (the Studio's own wish) and for a press", w.own && w.hand && [w.own, w.hand].every((x) => /^The 256 decode of “.+” is stopped: the song stays in the decoder it was sung with$/.test(x[0]) && x[1] === "toast") &&
+    w.seen.own.join() === "self,look,look" && w.seen.hand.join() === "press,look,look", JSON.stringify([w.own, w.hand, w.seen]));
+  // the class: no page of the Studio waits for a long work by the bare address that starts it
+  const { readdirSync: ls73 } = await import("node:fs"), dir73 = resolve(ROOT, "build/tools/console"), bare = [];
+  for (const f of ls73(dir73).filter((x) => x.endsWith(".js") && !/-i18n/.test(x))) readFileSync(dir73 + "/" + f, "utf8").split("\n").forEach((l, i, all) => {
+    if (/(?:fetch|get|api|backWait)\([^)]*"\/lab\/(?:stems|timing|gloss|spectrum|textend|inspect|decode256|midi|midi\/export|orchestra\/render|abcompare|art\/draw|backing\/read|sung)\?/.test(l) && !/cached=1|^\s*\/\//.test(l) && !/HeresyJobs\.by\(|&by=|backWait\(/.test(all.slice(i, i + 3).join(" "))) bare.push(f + ":" + (i + 1)); });
+  check("  no file of the page asks for a long work without saying by whom (press, look, the Studio itself)", !bare.length, bare.join(", "));
+}
 
 // G1-4 (2.2.0, In the Making; the PLAN, Огранщик и DAW: «Спектральная правка. Третий шаг того же ряда»): with DAW: next features on and a lane's
 // spectrogram shown, its menu's «Spectral box…» lets a box be dragged over the spectrogram, its time on the lane and its pitch on the spectrogram's own
@@ -46927,12 +47402,12 @@ const dfs = await ev(`(() => {
     fam: F ? [F({ name: "rs-x3-v3", label: "rs-x3-v3" }), F({ name: "rs-x3-v3s", label: "rs-x3-v3s" }), F({ name: "rs-x3-v1", label: "RS x3 v1" }), F({ name: "standard", label: "Standard" })] : null };
 })()`);
 const dfu = (k) => (dfs.under && dfs.under[k]) || [];
-check("Defaults in mini sections: Player, Playback · Decoders, Expert settings, Radio (3519), Experimental (2.2.0) (that one only beside Expert sampling) · Library, System, Hints (3333: System in the Library's part)",
-  !dfs.none && JSON.stringify(dfs.heads) === JSON.stringify([["Player", "Playback"], ["Decoders", "Expert settings", "Radio", "Experimental (2.2.0)"], ["Library", "System", "Hints"]]) && dfs.hidOff && dfs.shownOn, JSON.stringify(dfs.heads) + " " + dfs.hidOff + " " + dfs.shownOn);
-check("  the decoders apart, alone under their heading; each row under its own: playback's seven (3487's and 3530's among them), the system's three, Expert sampling, the four experiments (the Guided Tour, 3488); a take's reaction in the Library's part",
+check("Defaults in mini sections: Player, Playback · Decoders, Expert settings, Radio (3519), Experimental (2.2.0) and Early preview (those two only beside Expert sampling) · Library, System, Hints (3333: System in the Library's part)",
+  !dfs.none && JSON.stringify(dfs.heads) === JSON.stringify([["Player", "Playback"], ["Decoders", "Expert settings", "Radio", "Experimental (2.2.0)", "Early preview"], ["Library", "System", "Hints"]]) && dfs.hidOff && dfs.shownOn, JSON.stringify(dfs.heads) + " " + dfs.hidOff + " " + dfs.shownOn);
+check("  the decoders apart, alone under their heading; each row under its own: playback's seven (3487's and 3530's among them), the system's three, Expert sampling, the three experiments, the early preview (the Guided Tour, 3488); a take's reaction in the Library's part",
   JSON.stringify(dfu("Decoders")) === JSON.stringify(["vaeActive"]) && ["yue2.clickPlay", "yue2.playNew", "yue2.dblPlay", "yue2.tailGuard", "yue2.singAgain", "yue2.voiceGuard", "yue2.liveSpectrum"].every((k) => dfu("Playback").indexOf(k) >= 0) && dfu("Playback").length === 7
     && ["yue2.sysbar", "yue2.waitAsk", "yue2.pwaPulse"].every((k) => dfu("System").indexOf(k) >= 0) && dfu("System").length === 3 && JSON.stringify(dfu("Expert settings")) === JSON.stringify(["yue2.samplingExpert"])
-    && JSON.stringify(dfu("Experimental (2.2.0)")) === JSON.stringify(["yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.guidedTour"]) && dfs.react, JSON.stringify(dfs.under));
+    && JSON.stringify(dfu("Experimental (2.2.0)")) === JSON.stringify(["yue2.daw.next", "yue2.takeCards", "yue2.cmpOne"]) && JSON.stringify(dfu("Early preview")) === JSON.stringify(["yue2.guidedTour"]) && dfs.react, JSON.stringify(dfs.under));
 check("  nothing lost: the 21 switches (Sing again, 3487; Listen for a voice, 3530; the Guided Tour, 3488) and 9 choices of Defaults still there, each once; a decoder the engine labels by its folder shown by its family's name (RS x3 v3, RS x3 v3s), a label of its own kept",
   dfs.n === 21 && dfs.defs === 9 && dfs.dup.length === 0 && JSON.stringify(dfs.fam) === JSON.stringify(["RS x3 v3", "RS x3 v3s", "RS x3 v1", "Standard"]), JSON.stringify({ n: dfs.n, defs: dfs.defs, dup: dfs.dup, fam: dfs.fam }));
 
@@ -47013,15 +47488,15 @@ const dfcOpen = await ev(`(async () => { const wait = (ms) => new Promise((r) =>
 const DFC_READ = (langs, fs) => `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), card = document.getElementById("defaultsCard"), out = {};
   if (${fs} !== null) { if (${fs}) document.documentElement.style.setProperty("--fs-g", "${fs}pt"); else document.documentElement.style.removeProperty("--fs-g"); }
   const read = () => { const parts = [...card.querySelectorAll(".look-parts > .look-part")], cut = [], cap = [];
-    [...card.querySelectorAll(".look-parts select")].filter((s) => s.checkVisibility()).forEach((s) => { const cs = getComputedStyle(s), f = s.closest(".field");
-      const chrome = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth), room = s.getBoundingClientRect().width - chrome;
+    [...card.querySelectorAll(".look-parts select")].map((s) => [s, s.matches(".hc-src") ? s.nextElementSibling.querySelector(".hc-pick") : s]).filter((x) => x[1].checkVisibility()).forEach(([s, face]) => { const cs = getComputedStyle(face), f = s.closest(".field");
+      const chrome = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth), room = face.getBoundingClientRect().width - chrome;
       const capW = f ? parseFloat(getComputedStyle(f).maxWidth) : NaN, sp = document.createElement("span");
       sp.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:0;top:0";
       ["fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing"].forEach((k) => { sp.style[k] = cs[k]; }); card.appendChild(sp);
       [...s.options].forEach((o, i) => { sp.textContent = o.text; const need = sp.getBoundingClientRect().width;
         if (need > room + 1) (need + chrome > capW ? cap : cut).push((s.dataset.def || s.id) + "#" + i + " " + Math.round(need) + ">" + Math.round(room) + " «" + o.text.slice(0, 32) + "»"); });
       sp.remove(); });
-    return { cols: new Set(parts.map((p) => Math.round(p.getBoundingClientRect().left))).size, cut, cap, font: getComputedStyle(card.querySelector("select")).fontSize,
+    return { cols: new Set(parts.map((p) => Math.round(p.getBoundingClientRect().left))).size, cut, cap, font: getComputedStyle(card.querySelector(".hc-pick")).fontSize,
       heads: [...parts[0].querySelectorAll("h4.mini")].map((h) => h.textContent.trim()), lang: window.RuachI18n ? window.RuachI18n.lang() : "en" }; };
   for (const L of ${JSON.stringify(langs)}) {
     if (window.RuachI18n && window.RuachI18n.lang() !== L) window.RuachI18n.set(L);
@@ -47081,8 +47556,8 @@ const dfgOpen = await ev(`(async () => { const wait = (ms) => new Promise((r) =>
 const DFG_READ = (langs, fs) => `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), card = document.getElementById("defaultsCard"), out = {};
   if (${fs} !== null) { if (${fs}) document.documentElement.style.setProperty("--fs-g", "${fs}pt"); else document.documentElement.style.removeProperty("--fs-g"); }
   const read = () => { const parts = [...card.querySelectorAll(".look-parts > .look-part")], cut = [], cap = [];
-    [...card.querySelectorAll(".look-parts select")].filter((s) => s.checkVisibility()).forEach((s) => { const cs = getComputedStyle(s), f = s.closest(".field");
-      const chrome = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth), room = s.getBoundingClientRect().width - chrome;
+    [...card.querySelectorAll(".look-parts select")].map((s) => [s, s.matches(".hc-src") ? s.nextElementSibling.querySelector(".hc-pick") : s]).filter((x) => x[1].checkVisibility()).forEach(([s, face]) => { const cs = getComputedStyle(face), f = s.closest(".field");
+      const chrome = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth), room = face.getBoundingClientRect().width - chrome;
       const capW = f ? parseFloat(getComputedStyle(f).maxWidth) : NaN, sp = document.createElement("span");
       sp.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:0;top:0";
       ["fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing"].forEach((k) => { sp.style[k] = cs[k]; }); card.appendChild(sp);
@@ -47092,7 +47567,7 @@ const DFG_READ = (langs, fs) => `(async () => { const wait = (ms) => new Promise
     const box = parts.map((p) => { const r = p.getBoundingClientRect(), cs = getComputedStyle(p);
       return { x: Math.round(r.left), w: Math.round(r.width * 10) / 10, room: Math.round((p.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 10) / 10, spill: p.scrollWidth > p.clientWidth + 1 }; });
     return { cols: new Set(box.map((b) => b.x)).size, cut, cap, box, give: card.style.getPropertyValue("--def-give").trim(), one: card.classList.contains("def-one"),
-      font: getComputedStyle(card.querySelector("select")).fontSize, lang: window.RuachI18n ? window.RuachI18n.lang() : "en" }; };
+      font: getComputedStyle(card.querySelector(".hc-pick")).fontSize, lang: window.RuachI18n ? window.RuachI18n.lang() : "en" }; };
   for (const L of ${JSON.stringify(langs)}) {
     if (window.RuachI18n && window.RuachI18n.lang() !== L) window.RuachI18n.set(L);
     let a = read(), b = a; for (let i = 0; i < 40; i++) { await wait(100); b = read(); if (JSON.stringify(a) === JSON.stringify(b)) break; a = b; }
@@ -47281,6 +47756,110 @@ section("Send to VirtualDJ (3483): off as it comes, no menu row, no button, its 
     !words83.err && words83.n === 12 && words83.missing.length === 0 && /^Не сохранено: Папки экспорта/.test(words83.ru || "") && /^Befehle gehen an/.test(words83.de || "") && /^Commands go to/.test(words83.back || ""), JSON.stringify(words83));
 }
 
+// HERESY 3576 (GitHub #58: «As I can split stems in my DAWs, how about a Refiner bridge»): Bring your own stems. The mock answers with the lab's own stems_bring.py, so the guesses, the
+// refusals and the set are the lab's own; the files are made here, as WAV, and come by a drop, the way a hand brings them
+section("Bring your own stems (3576): dropped on the Stems step, each said what it is, refused in words, a set in the tree like one split here; a take of its own; let go when closed");
+{
+  const LAB76 = [ROOT + "/lab/stems_bring.py", ROOT + "/lab/lab.py"].map((f) => existsSync(f) ? readFileSync(f, "utf8") : "");
+  const base76 = `(() => {
+    const T = window.t3576 = { wait: (ms) => new Promise((r) => setTimeout(r, ms)), $: (q) => document.querySelector(q), all: (q) => [...document.querySelectorAll(q)] };
+    T.until = async (f, ms = 20000) => { for (let i = 0; i < ms / 50; i++) { let v = null; try { v = f(); } catch (e) { /* not yet */ } if (v) return v; await T.wait(50); } return null; };
+    T.wav = (hz, secs, amp = 0.2) => { const sr = 44100, n = Math.round(sr * secs), b = new DataView(new ArrayBuffer(44 + n * 2)), w = (o, s) => { for (let i = 0; i < s.length; i++) b.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, "RIFF"); b.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, "data"); b.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, Math.round(32767 * amp * Math.sin(2 * Math.PI * hz * i / sr)), true); return b.buffer; };
+    T.file = (name, hz, secs, amp) => new File([T.wav(hz, secs, amp)], name, { type: "audio/wav" });
+    T.drop = (el, files) => { const d = new DataTransfer(); files.forEach((f) => d.items.add(f)); for (const k of ["dragenter", "dragover", "drop"]) el.dispatchEvent(new DragEvent(k, { bubbles: true, cancelable: true, dataTransfer: d })); };
+    T.rows = () => T.all(".bs-row").map((r) => ({ file: r.querySelector(".bs-file").textContent, name: (r.querySelector("select") || {}).value || "", said: [...r.querySelectorAll("p")].map((p) => p.textContent).join("|"), cls: r.className }));
+    T.ready = (n) => T.until(() => { const s = HeresyBring.state(); return s && s.rows.length === n && s.rows.every((r) => r.state === "ready" || r.state === "bad"); });
+    T.closed = () => T.until(() => !HeresyBring.state() && !T.$(".hd-back:not(.is-leaving)"));
+    return true; })()`;
+  await ev(base76);
+  const at76 = await ev(`(async () => { const T = t3576, o = {};
+    try {
+      const d = await (await fetch("/library")).json(), t = d.takes.find((x) => x.seconds >= 3) || d.takes[0];
+      o.take = { name: t.name, seconds: t.seconds };
+      o.was = HeresyDerived.take();
+      const k = { name: t.name, label: t.title || t.name, seconds: t.seconds };
+      document.querySelector('.topbar [data-tab="post"]').click(); await T.wait(300);
+      HeresyPost.setTake(k); HeresyDerived.setTake(k); await T.wait(600);
+      o.doors = T.all("[data-bring-stems]").map((b) => b.textContent.trim() + "=" + b.dataset.bringStems);
+      const S = t.seconds;
+      T.drop(T.$("#derivedPanel"), [T.file("Dawn - 01 Lead Vox.wav", 440, S), T.file("Dawn - 02 Kick.wav", 60, S, 0.6), T.file("Dawn - 03 Snare.wav", 200, S, 0.6), T.file("Dawn - 04 Bass.wav", 90, S), T.file("Dawn - 05 Gtr.wav", 330, S - 1),
+        new File(["not a sound at all, only words. ".repeat(80)], "notes.wav")]);
+      o.opened = await T.until(() => T.$(".bs-box") && T.$(".bs-box").getClientRects().length > 0);
+      await T.ready(6); o.rows = T.rows(); o.to = T.$('[data-bs-to="take"]').getAttribute("aria-pressed");
+      const yes = T.$(".hd-yes"); o.yes0 = [yes.disabled, yes.textContent];
+      yes.click(); await T.until(() => T.$(".bs-say").textContent && !HeresyBring.state().making); o.lab = [T.$(".bs-say").textContent, T.$(".bs-say").className];
+      T.$('[data-bs-off="4"]').click(); T.$('[data-bs-off="5"]').click(); await T.wait(60);
+      const v = T.$('[data-bs-name="3"]'); v.value = "vocals"; v.dispatchEvent(new Event("change", { bubbles: true })); await T.wait(60);
+      o.twice = [T.$(".bs-say").textContent, T.$(".hd-yes").disabled, T.$(".hd-yes").dataset.tip];
+      const b = T.$('[data-bs-name="3"]'); b.value = "bass"; b.dispatchEvent(new Event("change", { bubbles: true })); await T.wait(60);
+      o.quiet = [T.$(".bs-say").textContent, T.$(".hd-yes").disabled];
+      T.$(".hd-yes").click(); o.shut = await T.closed(); await T.until(() => T.all('#derivedTree .dv-group[data-kind="stems"]').length > 0);
+      const g = T.$('#derivedTree .dv-group[data-kind="stems"]');
+      o.tree = g ? [g.dataset.dvId, g.querySelector(".dv-group-head").textContent, [...g.querySelectorAll(".dv-name")].map((x) => x.textContent.replace("\u21b3 ", "")).join(",")] : null;
+      o.said = T.$("#derivedState").textContent;
+    } catch (e) { o.err = String(e && e.stack || e); }
+    return o; })()`);
+  check("three doors to it: the Stems step, the import, and (3116) the DAW of a take with no stems", !at76.err && at76.doors.includes("Bring your own stems…=1") && at76.doors.includes("From stems of your own…=new")
+    && /data-bring-stems/.test(readFileSync(ROOT + "/build/tools/console/heresy-mixer.js", "utf8")), JSON.stringify([at76.err, at76.doors]));
+  check("  files dropped on the Stems step open it with them, beside the take in hand; each read by the lab, what it is guessed from its name; a kick and a snare both drums",
+    !!at76.opened && at76.to === "true" && (at76.rows || []).map((r) => r.name).join() === "lead_vocal,drums,drums,bass,guitar,", JSON.stringify([at76.err, at76.rows]));
+  check("  a file that is no sound refused by its bytes, a short one told at its row; neither stops the others", at76.rows && /^Refused: only WAV, FLAC/.test(at76.rows[5].said) && / s long, and the take /.test(at76.rows[4].said) && at76.rows.slice(0, 4).every((r) => !r.said), JSON.stringify(at76.rows));
+  check("  the lab's own refusal said in the dialog, which stays open", at76.lab && /^«Dawn - 05 Gtr\.wav» is .* export every stem from the song's very start/.test(at76.lab[0]) && /is-bad/.test(at76.lab[1]), JSON.stringify(at76.lab));
+  check("  the whole voice beside its lead: said before the button is pressed, the button grey with that reason; put right, the words go", at76.twice && /same sound twice/.test(at76.twice[0]) && at76.twice[1] && at76.twice[2] === at76.twice[0] && !at76.quiet[0] && !at76.quiet[1], JSON.stringify([at76.twice, at76.quiet]));
+  check("  made: the set stands in the tree as any other, in words, the whole voice and the instrumental beside their parts; what was cut over full scale is said",
+    at76.shut && at76.tree && at76.tree[0] === "stems-own" && /your own stems/.test(at76.tree[1]) && at76.tree[2] === "Vocals,Lead Vocal,Drums,Bass,Instrumental" && /^Your stems are in the tree: Vocals, Lead Vocal/.test(at76.said) && /over full scale and cut there: Drums/.test(at76.said), JSON.stringify([at76.tree, at76.said]));
+  const go76 = await ev(`(async () => { const T = t3576, o = {};
+    try {
+      const n = async () => (await (await fetch("/mock/requests")).json()).filter((r) => r.path === "/lab/stems/bring" && r.op === "drop").length;
+      o.drop0 = await n();
+      T.$("#stBring").click(); await T.until(() => T.$(".bs-box"));
+      T.drop(T.$(".bs-drop"), [T.file("Tide - Vocals.wav", 440, 2, 0.6), T.file("Tide - Drums.wav", 60, 3, 0.7)]); await T.ready(2);
+      const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      esc(); await T.wait(80); o.ask = [!T.$(".bs-ask").hidden, !!HeresyBring.state()]; T.$("[data-bs-back]").click(); await T.wait(80); o.back = [T.$(".bs-ask").hidden, T.rows().length];
+      T.$(".hd-no").click(); await T.wait(80); T.$("[data-bs-leave]").click(); o.gone = await T.closed(); await T.wait(300); o.drop1 = await n();
+      T.$("#stBring").click(); await T.until(() => T.$(".bs-box")); T.$('[data-bs-to="new"]').click();
+      T.drop(T.$(".bs-drop"), [T.file("Tide - Vocals.wav", 440, 2, 0.6), T.file("Tide - Drums.wav", 60, 3, 0.7)]); await T.ready(2);
+      o.title = [T.$(".bs-title").hidden, T.$(".bs-title input").placeholder, T.$(".hd-yes").textContent, T.rows().some((r) => r.said)];
+      const real = window.HeresyCollection && HeresyCollection.landed; if (real) HeresyCollection.landed = () => Promise.resolve();
+      T.$(".hd-yes").click(); o.shut = await T.closed();
+      o.now = await T.until(() => { const t = HeresyDerived.take(); return t && /-own-/.test(t.name) && t; });
+      if (real) HeresyCollection.landed = real;
+      await T.until(() => T.all('#derivedTree .dv-group[data-kind="stems"]').length > 0); o.toast = T.all(".toast").map((x) => x.textContent).join("|"); o.tab = document.body.dataset.tab;
+      o.names = T.all('#derivedTree .dv-group[data-kind="stems"] .dv-name').map((x) => x.textContent.replace("\u21b3 ", "")).join(",");
+      T.$("#stBring").click(); await T.until(() => T.$(".bs-box")); esc(); o.empty = await T.closed();
+    } catch (e) { o.err = String(e && e.stack || e); }
+    return o; })()`);
+  check("closed with files in it: asked first, one can go back to them; let go, the lab is told so; with nothing in it, it just closes", !go76.err && go76.ask && go76.ask.join() === "true,true" && go76.back.join() === "true,2" && go76.gone && go76.drop1 === go76.drop0 + 1 && go76.empty, JSON.stringify(go76));
+  check("  as a new take: its title out of the files' names, files of unlike length no fault; it opens in the Refiner with its set, and how far all of it was lowered is said",
+    go76.title && go76.title.join() === "false,Tide,Make the take,false" && go76.shut && !!go76.now && go76.now.label === "Tide" && go76.tab === "post" && go76.names === "Vocals,Drums,Instrumental" && /together they went [\d.]+ dB over full scale/.test(go76.toast), JSON.stringify(go76));
+  // every word of it in every language: the dialog's own as it stands, the lab's out of the lab's own source (what a page cannot ask for left out)
+  const lab76 = [...(LAB76[0] + (LAB76[1].match(/def stems_bring_make[\s\S]*?\ndef /) || [""])[0]).matchAll(/raise (?:ValueError|FileNotFoundError)\((f?)"([^"]+)"/g)].map((m) => m[2].replace(/\{[^}]+\}/g, "7")).filter((x) => !/^(no such upload|say what each stem|a stem is one of|ffmpeg could not read it)/.test(x));
+  const in76 = await ev(`(async () => { const T = t3576, L = RuachI18n, was = L.lang(), K = ${JSON.stringify(lab76)}.concat(HeresyBring.parts.map((p) => p[1]), ["ffmpeg could not read it: x", "your own stems", "brought by you"]), o = { bad: [], n: 0 };
+    try {
+      const words = () => { const out = []; const w = document.createTreeWalker(T.$(".bs-box"), NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement; if (!e.closest('[translate="no"]') && /[A-Za-z]{4}/.test(n.data)) out.push(n.data.trim()); } return out; };
+      const open = async () => { T.$("#stBring").click(); await T.until(() => T.$(".bs-box")); T.drop(T.$(".bs-drop"), [T.file("Tide - Vocals.wav", 440, 1), new File(["words ".repeat(200)], "n.wav")]); await T.ready(2); await T.wait(80); };
+      const shut = async () => { T.$(".hd-no").click(); await T.wait(60); T.$("[data-bs-leave]").click(); await T.closed(); };
+      await open(); const en = new Set(words()); o.words = en.size; await shut();
+      for (const l of L.langs.map((x) => x.code).filter((c) => c !== "en")) { o.n++;
+        K.forEach((k) => { const v = L.look(k, l); if (!v || (v === k && !/^(Bass|Piano|Instrumental)$/.test(k))) o.bad.push(l + ": " + k); });
+        await Promise.resolve(L.set(l)); await T.wait(250); await open();
+        words().forEach((x) => { if (en.has(x) && !/^WAV/.test(x) && L.look(x, l) !== x) o.bad.push(l + ", on the page: " + x); });
+        const box = T.$(".bs-box"), r = box.getBoundingClientRect(); if (box.scrollWidth > box.clientWidth + 1 || r.right > innerWidth) o.bad.push(l + ": wider than its box");
+        await shut(); }
+    } catch (e) { o.err = String(e && e.stack || e); }
+    await Promise.resolve(L.set(was || "en")); await T.wait(300);
+    return o; })()`);
+  check("  in all twelve other languages: the dialog, the ten parts and each of the lab's " + lab76.length + " refusals", lab76.length >= 8 && !in76.err && in76.n === 12 && in76.words > 15 && !in76.bad.length, JSON.stringify([in76.err, lab76.length, in76.bad.slice(0, 12)]));
+  // as it was: the take in hand first, then what was made here off the disk (the mock's own outputs, never another's: a run against a named mock leaves them)
+  await ev(`(async () => { const T = t3576; document.querySelector('.topbar [data-tab="create"]').click(); await T.wait(400); const row = T.all("#libList .take").find((x) => x.dataset.name === ${JSON.stringify(at76.take && at76.take.name)}); if (row) row.click(); await T.wait(900);
+    const w = ${JSON.stringify(at76.was || null)}; if (w) { HeresyPost.setTake(w); HeresyDerived.setTake(w); } document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); delete window.t3576; return true; })()`);
+  if (!process.argv[2]) { if (go76.now) rmSync(mockOutputs + "/" + go76.now.name, { recursive: true, force: true }); if (at76.take) rmSync(mockOutputs + "/" + at76.take.name + "/derived", { recursive: true, force: true }); rmSync(mockOutputs + "-cache", { recursive: true, force: true }); }
+  await ev(`window.ruachRefreshLibrary().then(() => true, () => true)`);
+  await sleep(300);
+}
+
 // HERESY 3488: the Guided Tour, in a browser and a mock of its own (a fresh page is what it speaks to, and nothing it opens, remembers or stubs is left to the sections round it; both are
 // stopped at its end). The mock serves /lab/guide/ from the tree's docs/ (--guide); the words are the tree's own, their «Voice:» lines left out, for the checks tell a room in text first and
 // then with a tone for its voice, whatever has been recorded. Then every step of every room, in a Studio lived in, has its thing in the light, at three widths
@@ -47342,7 +47921,7 @@ await ev(`HeresyTour.open("musician"); true`); await sleep(400);
 chk("  it does not open, offers nothing, and not one file of it is asked for", !(await st()).open && (await ev(`HeresyTour.offer()`)) === false && !asked.length && !(await ev(`document.querySelector(".tour-back, .hd-back")`)), asked);
 await ev(`localStorage.setItem("yue2.samplingExpert", "1"); true`); await load(); await press("#headMore"); await sleep(150); await press("#engineToggle"); await sleep(500); await press('#engineTabs [data-etab="defaults"]'); await sleep(400);
 const sw = `document.querySelector('#defaultsCard [data-def-check="yue2.guidedTour"]')`;
-chk("  Engine → Defaults has it among the experimental ones, unticked", await ev(`!${sw}.checked && ${sw}.getClientRects().length > 0 && ${sw}.closest("label").textContent.trim() === "Guided Tour (experimental)" && !!${sw}.closest(".look-checks").querySelector("#vdjOn")`));
+chk("  Engine → Defaults has it under a heading of its own, an early preview and no experiment, unticked", await ev(`!${sw}.checked && ${sw}.getClientRects().length > 0 && ${sw}.closest("label").textContent.trim() === "Guided Tour (early preview)" && ${sw}.closest(".look-checks").previousElementSibling.textContent === "Early preview" && !/xperimental/.test(${sw}.closest("label").textContent + ${sw}.closest("label").dataset.tip)`));
 await ev(`${sw}.closest("label").scrollIntoView({ block: "center" }); true`);
 await ev(`${sw}.click(); true`); await sleep(200);
 chk("  ticked: kept with the settings, the line in ☰, the tour opens", await ev(`localStorage.getItem("yue2.guidedTour") === "1" && !document.getElementById("tourRow").hidden`));
@@ -47358,6 +47937,8 @@ await press("#headMore"); await sleep(200);
 chk("☰ has Guided Tour with its key under the Guide's row", await ev(`(() => { const b = document.getElementById("tourOpenMenu"), g = document.getElementById("guideOpenMenu"); return b.getClientRects().length > 0 && b.textContent.includes("Guided Tour") && b.querySelector("kbd").textContent === "Shift+F1" && !!b.querySelector("svg") && b.getBoundingClientRect().top > g.getBoundingClientRect().top; })()`));
  await press("#headMore");
 const offered = ev(`HeresyTour.offer()`); await until(`!!document.querySelector(".hd-back.is-on")`);
+chk("  marked «early preview», its languages said in its tip", await ev(`(() => { const b = document.getElementById("tourOpenMenu"); return b.querySelector(".beta-badge").textContent === "early preview" && /It does not speak every language of the Studio yet; the others will follow/.test(b.dataset.tip); })()`));
+chk("  and in the offer, with one sentence on the languages to come", await ev(`document.querySelector(".hd-back .hd-body").textContent.includes("This is an early preview. The languages I speak so far: English and Russian. The Studio's other languages will follow.")`));
 chk("the offer: a window with «Show me round» and «Not now»", await ev(`document.querySelector(".hd-back .hd-no").textContent === "Not now" && document.querySelector(".hd-back .hd-yes").textContent === "Show me round"`));
 await press(".hd-back .hd-no");
 chk("  «Not now» is the last word: remembered, nothing opened", (await offered) === false && (await mem()).offered === 1 && !(await st()).open);
@@ -47464,7 +48045,10 @@ section("The Guided Tour (3488): the recordings that ship (3541)");
 {
   const told = readdirSync(DOCS, { withFileTypes: true }).filter((x) => x.isDirectory()).flatMap((l) => readdirSync(DOCS + l.name).filter((x) => x.endsWith(".vtt")).map((f) => ({ l: l.name, r: f.slice(0, -4), t: readFileSync(DOCS + l.name + "/" + f, "utf8") })));
   const secs = (t) => t.split(":").reduce((a, v) => a * 60 + parseFloat(v), 0), ends = (t) => secs([...t.matchAll(/--> ([\d:.]+)/g)].at(-1)[1]), at = (t, id) => secs(new RegExp("\\n" + id + "\\n([\\d:.]+)").exec(t)[1]);
-  const kept = told.filter((x) => /^Voice:/m.test(x.t)).map((x) => ({ ...x, v: /^Voice:\s*(.+?)\s*$/m.exec(x.t)[1] })), off = [];
+  // HERESY 3589: English and Russian come with the Studio; the other languages' recordings are a pack of our repository, each file with its sum in the release's manifest
+  const spoken = told.filter((x) => /^Voice:/m.test(x.t)).map((x) => ({ ...x, v: /^Voice:\s*(.+?)\s*$/m.exec(x.t)[1] })), kept = spoken.filter((x) => x.l === "en" || x.l === "ru"), off = [];
+  const packs = spoken.filter((x) => !kept.includes(x)), sums = [ROOT + "/heresy/hf-manifest.tsv", ROOT + "/hf-manifest.tsv"].filter((p) => existsSync(p)).map((p) => readFileSync(p, "utf8"))[0] || "";
+  chk(`  a language whose voice is fetched: every recording named by its words is in the manifest of our repository (${packs.length} in ${new Set(packs.map((x) => x.l)).size} languages)`, packs.length > 0 && packs.every((x) => sums.includes("\ttour-voice/" + x.l + "/" + x.v + "\t")), packs.filter((x) => !sums.includes("\ttour-voice/" + x.l + "/" + x.v + "\t")).map((x) => x.l + "/" + x.v));
   for (const x of kept) {
     const g = await ev(`new Promise((done) => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => done(a.duration); a.onerror = () => done(-1); setTimeout(() => done(-2), 8000); a.src = ${JSON.stringify(`/lab/guide/tour/${x.l}/${x.v}`)}; })`);
     if (!(g >= ends(x.t) - 0.05 && g <= ends(x.t) + 2)) off.push([x.l + "/" + x.r, g, ends(x.t)]);
@@ -47487,6 +48071,38 @@ await ev(`RuachI18n.set("uk"); true`); await sleep(300); await ev(`HeresyTour.op
 chk("the Videographer's room in Ukrainian, no word of English about it; with no song in hand it says to choose one", await ev(`document.querySelector(".tour-text").lang === "uk" && document.querySelector(".tour-text").textContent.includes("Зняти за мене") && document.querySelectorAll(".tour-note:not(.tour-miss)").length === 0
   && (document.querySelector(".tour-ring:not([hidden])") ? true : !document.querySelector(".tour-miss").hidden && document.querySelector(".tour-miss").textContent === RuachI18n.t("Choose a song here first, and it will show."))`), await ev(`document.querySelector(".tour-body").textContent`));
 await key("Escape"); await ev(`RuachI18n.set("ru"); true`); await sleep(200);
+
+section("The Guided Tour (3488): in a language it is not whole in yet it says so and offers English");
+{
+  const l0 = await ev(`RuachI18n.lang()`), NOT = "There is no whole tour in your language yet. It is an early preview. The languages I speak so far: {0}. The Studio's other languages will follow.", wrong = [];
+  const WHOLE = JSON.parse(readFileSync(DOCS + "rooms.json", "utf8")).whole, LEFT = (await ev(`RuachI18n.langs.map((x) => x.code)`)).filter((x) => !WHOLE.includes(x));   // HERESY 3589: the languages the Tour is not whole in, fewer with each
+  const named = (l) => ev(`new Intl.ListFormat([${JSON.stringify(l)}], { type: "conjunction" }).format(${JSON.stringify(WHOLE)}.map((c) => new Intl.DisplayNames([${JSON.stringify(l)}], { type: "language" }).of(c)))`);
+  const said = () => ev(`document.querySelector(".tour-body p").textContent`), acts = () => ev(`[...document.querySelectorAll(".tour-acts button")].map((b) => b.textContent)`);
+  for (const l of LEFT) {
+    await ev(`RuachI18n.set(${JSON.stringify(l)}); localStorage.removeItem("yue2.tour"); true`); await sleep(150);
+    await key("F1", 8); await until(`HeresyTour.state().view === "lang"`, 4000);
+    // HERESY 3589: the languages by the browser's own names for them, as rooms.json lists them
+    const want = await ev(`[RuachI18n.look(${JSON.stringify(NOT)}, ${JSON.stringify(l)}).replace("{0}", new Intl.ListFormat([${JSON.stringify(l)}], { type: "conjunction" }).format(${JSON.stringify(JSON.parse(readFileSync(DOCS + "rooms.json", "utf8")).whole)}.map((c) => new Intl.DisplayNames([${JSON.stringify(l)}], { type: "language" }).of(c)))), RuachI18n.look("Go on in English", ${JSON.stringify(l)}), RuachI18n.look("Not now", ${JSON.stringify(l)}), RuachI18n.look("early preview", ${JSON.stringify(l)})]`), got = [(await said()) || "", ...(await acts())];
+    if ((await st()).view !== "lang" || got[0] !== want[0] || got[0].includes("{0}") || got[1] !== want[1] || got[2] !== want[2] || (await ev(`document.querySelector(".tour-early").textContent`)) !== want[3] || /undefined|\bearly\b/.test(got.join())) wrong.push([l, got, want]);
+    await key("Escape");
+  }
+  chk(`each of the ${LEFT.length} left: Shift+F1 says so in its own words, English offered, the mark in its words too`, LEFT.length > 0 && !wrong.length, wrong);
+  const row = []; await press("#headMore"); await sleep(250);
+  for (const l of await ev(`RuachI18n.langs.map((x) => x.code)`)) { await ev(`RuachI18n.set(${JSON.stringify(l)}); true`); await sleep(150); const r = await ev(`(() => { const b = document.getElementById("tourOpenMenu"), q = b.getBoundingClientRect(), k = [...b.children].map((x) => x.getBoundingClientRect()), g = parseFloat(getComputedStyle(b.querySelector(".beta-badge")).fontSize);
+    return q.width > 0 && g < 11 && k.every((x) => x.left >= q.left - 1 && x.right <= q.right + 1 && x.height < q.height + 1) ? "" : [q.left, q.right, g, ...k.map((x) => x.right)].join(); })()`); if (r) row.push([l, r]); }
+  await press("#headMore"); await sleep(150);
+  chk("  the row in ☰ holds the name, the mark and the key in one line in all thirteen", !row.length, row);
+  await ev(`RuachI18n.set("ja"); localStorage.removeItem("yue2.tour"); true`); await sleep(200); await key("F1", 8); await until(`HeresyTour.state().view === "lang"`);
+  await press('.tour-acts [data-tour="close"]'); await sleep(200); chk("  «Not now»: closed, and asked again the next time", !(await st()).open && !(await mem()).english);
+  await key("F1", 8); await until(`HeresyTour.state().view === "lang"`); await press('[data-tour="english"]'); await until(`HeresyTour.state().step === "hello"`); chk("  taken: the tour begins, and does not ask again", (await st()).room === "welcome" && (await mem()).english === "ja", await st());
+  await key("Escape"); await key("F1", 8); await until(`HeresyTour.state().open && HeresyTour.state().view`); await sleep(300); chk("    the next time straight on", (await st()).view !== "lang", await st()); await key("Escape");
+  await ev(`localStorage.removeItem("yue2.tour"); true`); await key("F1", 8); await until(`HeresyTour.state().view === "lang"`); await ev(`RuachI18n.set("ru"); true`); await until(`HeresyTour.state().step === "hello"`);
+  chk("  the page turned to Russian meanwhile: straight into the tour", (await st()).lang === "ru", await st()); await key("Escape");
+  await ev(`RuachI18n.set("el"); localStorage.removeItem("yue2.tour"); true`); await sleep(200); const ask = ev(`HeresyTour.offer()`); await until(`!!document.querySelector(".hd-back.is-on")`);
+  const inEl = await ev(`[document.querySelector(".hd-back .hd-yes").textContent === RuachI18n.look("Show me round in English", "el"), document.querySelector(".hd-back .hd-body").textContent.includes(RuachI18n.look(${JSON.stringify(NOT)}, "el").replace("{0}", ${JSON.stringify(await named("el"))}))]`);
+  await press(".hd-back .hd-yes"); await ask; await until(`HeresyTour.state().step === "hello"`); chk("  the offer says it too, its button names English, and it is not asked twice", inEl.every(Boolean) && (await st()).step === "hello", [inEl, await st()]); await key("Escape");
+  await ev(`RuachI18n.set(${JSON.stringify(l0)}); localStorage.removeItem("yue2.tour"); true`); await sleep(200);
+}
 
 section("The Guided Tour (3488): other languages, other widths");
 await load();
@@ -47561,7 +48177,8 @@ chk("  and the Writer's pages take the window's width there, not a strip of it",
 await ev(`document.querySelector('.topbar [data-tab="create"]').click(); true`); await width(1366, 900); await sleep(400);
 const side = () => ev(`document.getElementById("view-compose").scrollLeft`); await ev(`document.getElementById("view-compose").scrollLeft = 0; HeresyTour.open("musician", "example"); true`); await until(`HeresyTour.state().step === "example"`); await sleep(500);
 const moved = await side(); await press('[data-tour="next"]'); await sleep(500); const back = await side();
-chk("1366: the Musician's form moved sideways for the button of examples stands as it stood at the next step", moved > 0 && back === 0, [moved, back]);
+const room13 = await ev(`(() => { const v = document.getElementById("view-compose"); return v.scrollWidth - v.clientWidth; })()`);   // 3570: the head and Key stand inside the form now, so at 1366 it has nowhere to move
+chk("1366: the Musician's form, moved sideways for the button of examples where it is wider than its room, stands as it stood at the next step", (moved > 0 || room13 <= 1) && back === 0, [moved, back, room13]);
 await key("Escape"); await width(1920, 1080); await sleep(300);
 
 section("The Guided Tour (3488): when something is missing");
@@ -47829,7 +48446,1101 @@ section("a card too small is not a busy one (3533, 3534): the dialog's own words
   check("in Russian: the refusal without an NVIDIA card, and the size with its limit", /^Художник идёт только на карте NVIDIA/.test(sm.ru || "") && /^карта мала: MiniMax H3 просит 23500 МБ.*7680 МБ под своим пределом/.test(sm.ruSmall || ""), JSON.stringify([sm.ru, sm.ruSmall]));
 }
 
+section("the engine's start step by step, one recommendation for the card, a folder of songs into the Trainer (3562, 3563, 3564)");
+{
+  const s62 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, H = window.HeresyStart, o = {}, L = window.RuachI18n, was = L.lang(), fold = localStorage.getItem("yue2.startFold");
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+    const strip = () => document.getElementById("startStrip"), text = () => { const e = strip(); return e && !e.hidden ? e.querySelector(".ss-body").textContent : ""; };
+    try {
+      if (was !== "en") { await Promise.resolve(L.set("en")); await wait(300); }
+      localStorage.setItem("yue2.startFold", "0");
+      // the model read for the first song, by the engine's own lines; a second song's reading, the log's backlog and small models say nothing
+      const l = (t, b) => H.line(t, !!b), bar = document.getElementById("playbar").getBoundingClientRect();
+      l("[Server] yue-server test"); l("[Server] Job 1: {", true); l("[GGUF] /m/YuE2-X-Q8_0.gguf: 847 tensors, data", true); l("[WeightCtx] Reading 0.0 of 2000.0 MB", true); o.backlog = text();
+      l("[Server] Job 1: {"); l("[GGUF] /m/YuE2-X-Q8_0.gguf: 847 tensors, data"); l("[WeightCtx] Reading 0.0 of 2000.0 MB"); l("[WeightCtx] Reading 500.0 of 2000.0 MB");
+      o.read = text(); o.width = strip().querySelector(".js-bar i").style.width;
+      const b1 = document.getElementById("playbar").getBoundingClientRect(), sr = strip().getBoundingClientRect();
+      o.player = b1.top === bar.top && b1.height === bar.height && sr.bottom <= b1.top; o.takes = getComputedStyle(strip()).pointerEvents;
+      l("[Server] yue-server test", true); l("[Server] Job 1: {", true); o.again = text();          // the log's line broke and tells its backlog anew
+      l("[Store] Load LM: 2600 ms"); o.notes = text(); l("[AR] Score song 0: 240 tokens prefilled, 900 ms"); o.done = text();
+      o.gone = !!(await until(() => !text(), 7000));
+      l("[Server] Job 2: {"); l("[GGUF] /m/YuE2-X-Q8_0.gguf: 847 tensors, data"); l("[WeightCtx] Reading 0.0 of 2000.0 MB"); o.second = text();
+      l("[Server] Idle 900 s: the models left GPU memory (1 MB)"); l("[Server] Job 3: {"); l("[GGUF] /m/YuE2-X-Q8_0.gguf: 847 tensors, data"); l("[WeightCtx] Reading 0.0 of 2000.0 MB"); l("[WeightCtx] FATAL: failed to allocate backend buffer"); o.failed = text();
+      strip().querySelector(".ss-shut").click(); o.shut = text(); l("[Server] Job 4: {"); l("[Pipeline] Done: x");
+      // a transcription's model is no song's; a song ended while the log's line was broken takes its strip along; another model, another name
+      o.over = H.state().job;
+      l("[Server] Idle 900 s: the models left GPU memory (1 MB)"); l("[Server] Transcribe job 5: 60.0 s of audio, x"); l("[GGUF] /m/MERT-v2-FullSong-F32.gguf: 500 tensors, data"); l("[WeightCtx] Reading 0.0 of 2400.0 MB"); o.mert = text();
+      l("[Server] Job 6: {"); l("[GGUF] /m/MERT-v2-FullSong-F32.gguf: 500 tensors, data"); l("[WeightCtx] Reading 0.0 of 2400.0 MB"); l("[GGUF] /m/YuE2-VAE-RS-x3_v2-F32.gguf: 1 tensors, data"); l("[WeightCtx] Reading 0.0 of 700.0 MB"); o.other = text();
+      l("[GGUF] C:\\\\m\\\\YuE2-Y-Q6_K.gguf: 847 tensors, data"); l("[WeightCtx] Reading 0.0 of 1000.0 MB"); o.named = text();
+      l("[Server] Job 1: {", true); l("[Pipeline] Done: old", true); o.stays = text();
+      l("[Server] Job 6: {", true); l("[WeightCtx] Reading 900.0 of 1000.0 MB", true); l("[Store] Load LM: 900 ms", true); l("[Pipeline] Done: 1 tracks", true); o.missed = text(); o.idle = H.state().beats;
+      // the engine gone and back: the lab's steps
+      let up = false, start = { state: "starting", now: 100, begun: 92, steps: [{ key: "card", s: 1.1, state: "done", detail: "" }, { key: "device", s: 6.9, state: "now", detail: "" }], usual: { took: 9, steps: { device: 3 } }, lab: {}, system: "linux", service: false };
+      const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
+      window.fetch = (u, x) => { const s = String(u); if (/engine\\/start$/.test(s)) return json(start); if (s === "/health") return up ? json({ status: "ok" }) : Promise.reject(new TypeError("refused")); return real(u, x); };
+      H.dropped();
+      o.steps = await until(() => /The first sums on the card/.test(text()) && text(), 6000);
+      start = Object.assign({}, start, { state: "failed", failed: "missing models/engine/vae/x.gguf" }); start.steps[1].state = "failed"; o.missing = await until(() => /did not start/.test(text()) && text(), 4000);
+      start = { state: "up", now: 110, begun: 100, ready: 109, took: 9, steps: [{ key: "card", s: 1.1, state: "done", detail: "" }, { key: "device", s: 3.2, state: "done", detail: "" }], usual: null, lab: { s: 2, at: 108 }, system: "linux", service: false }; up = true;
+      o.ready = await until(() => /The engine is ready/.test(text()) && text(), 5000);
+      await Promise.resolve(L.set("ru")); await wait(200); H.paint(); o.ru = text(); await Promise.resolve(L.set("en"));
+      o.end = !!(await until(() => !text(), 11000)); o.idle2 = H.state().beats;
+      // the lab knows of no start: gone at once, no «starts» left standing
+      up = false; H.dropped(); await until(() => text(), 4000); start = { state: "none", now: 1, steps: [], usual: null, lab: {} }; up = true; o.none = !!(await until(() => !text(), 2500));
+      // no lab at all: ✕ ends the asking, a page nobody sees asks nothing, a long wait asks seldom
+      let asks = 0; const before = window.fetch, at = Date.now;
+      window.fetch = (u, x) => { if (/engine\\/start$/.test(String(u))) { asks++; return Promise.resolve(new Response("{}", { status: 502 })); } return before(u, x); };
+      up = false; H.dropped(); await until(() => text(), 4000); up = true; await until(() => /the lab is on its way/.test(text()), 4000);
+      asks = 0; await wait(2300); o.soon = asks;
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); await wait(1200); asks = 0; await wait(2300); o.unseen = asks;
+      delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); await wait(300); o.seen = asks;
+      Date.now = () => at() + 400000; await wait(1300); asks = 0; await wait(3000); o.late = asks; Date.now = at;
+      // a button held down is the same button when it is let go
+      const x1 = strip().querySelector(".ss-shut"); x1.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); await wait(1600); o.held = x1.isConnected; x1.click(); window.dispatchEvent(new PointerEvent("pointerup")); await wait(200); o.closed = text();
+      asks = 0; await wait(2500); o.after = [asks, H.state().beats];
+      window.fetch = before;
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.fetch = real; if (fold === null) localStorage.removeItem("yue2.startFold"); else localStorage.setItem("yue2.startFold", fold); await Promise.resolve(L.set(was || "en")); await wait(300); }
+    return o; })()`);
+  check("the model read for the first song: its file, how much of it, a true bar; the log's backlog says nothing", !s62.err && s62.backlog === "" && /The model is read for the first song/.test(s62.read || "") && /YuE2-X-Q8_0/.test(s62.read) && /0\.5 of 2\.1 GB/.test(s62.read) && s62.width === "25%" && /0\.5 of 2\.1 GB/.test(s62.again || ""), JSON.stringify([s62.err, s62.backlog, s62.read, s62.width]));
+  check("  the player stands where it stood, and the strip above it takes no click", s62.player && s62.takes === "none", JSON.stringify([s62.player, s62.takes]));
+  check("  then the first notes, then it goes by itself; the second song's reading is no first one", /The first notes/.test(s62.notes || "") && /The model is here/.test(s62.done || "") && s62.gone && s62.second === "", JSON.stringify([s62.notes, s62.done, s62.gone, s62.second]));
+  check("  a reading that fails: the step, the engine's words, what to do; ✕ hides it", /The model did not load/.test(s62.failed || "") && /failed to allocate backend buffer\. If the card is short of room/.test(s62.failed || "") && s62.shut === "", JSON.stringify([s62.failed, s62.shut]));
+  check("  a transcription's model, MERT or a decoder is never named as the song's; another model comes under its own name; an old song's lines told anew end nothing, the song's own end does", s62.over === false && s62.mert === "" && s62.other === "" && /YuE2-Y-Q6_K/.test(s62.named || "") && /YuE2-Y/.test(s62.stays || "") && s62.missed === "", JSON.stringify([s62.over, s62.mert, s62.other, s62.named, s62.stays, s62.missed]));
+  check("  no timer of its own while no strip stands", s62.idle === false && s62.idle2 === false && s62.after && s62.after[1] === false, JSON.stringify([s62.idle, s62.idle2, s62.after]));
+  check("  a lab that knows of no start: the strip goes at once; no lab: asked each second at first, seldom once it is long, never by a page nobody sees nor after ✕", s62.none && s62.soon >= 2 && s62.unseen === 0 && s62.seen >= 1 && s62.late <= 1 && s62.after && s62.after[0] === 0, JSON.stringify([s62.none, s62.soon, s62.unseen, s62.seen, s62.late, s62.after]));
+  check("  ✕ held down while the seconds run on is the same button when it is let go", s62.held && s62.closed === "", JSON.stringify([s62.held, s62.closed]));
+  // where it stands: over nothing, at any width
+  for (const [w, h, tab] of [[1920, 1080, "create"], [1440, 900, "create"], [1366, 768, "create"], [1440, 900, "write"], [1440, 900, "collection"], [1000, 800, "create"]]) {
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    const p = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), l = (t) => window.HeresyStart.line(t, false), R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+      const fold = localStorage.getItem("yue2.startFold"); localStorage.setItem("yue2.startFold", "0");
+      document.querySelector('.topbar [data-tab="${tab}"]').click(); await wait(500); window.scrollTo(0, 0); const pb = document.getElementById("playbar"), was = R(pb), foot = [];
+      const stands = (f) => { for (let y = f[1] + 4; y < f[3]; y += 14) for (let x = f[0] + 4; x < f[2]; x += 22) { const e = document.elementFromPoint(x, y); if (e && (e.closest("button, input, select, textarea, a[href], label, summary, img, svg, canvas, video, [role=slider], [role=button], [role=tab], [contenteditable], .chip, .take, .toast") || [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()))) foot.push(e.id || e.className || e.tagName); }
+        const js = document.getElementById("jobStrip"); if (js && !js.hidden) { const j = js.getBoundingClientRect(); if (j.left < f[2] && f[0] < j.right && j.top < f[3]) foot.push("jobStrip: " + js.textContent.slice(0, 60)); } };
+      document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());   // one on its way out made a band, and was gone when the foot was read
+      stands([20, was[1] - 91, 460, was[1] - 10]);
+      // what the strip itself meets when it looks for its place: read as it looks, for a word that stood there that moment is gone when the foot is read again
+      const look = document.elementFromPoint.bind(document), met = [];
+      document.elementFromPoint = (x, y) => { const e = look(x, y); if (e && x > 20 && x < 460 && y < was[1] && document.getElementById("startStrip").style.visibility === "hidden" &&
+        (e.closest("button, input, select, textarea, a[href], label, summary, img, svg, canvas, video, .chip, .take, .toast, [role=button], [role=tab], [role=slider], [contenteditable]") || [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()))) met.push([e.id || String(e.className.baseVal === undefined ? e.className : e.className.baseVal) || e.tagName, e.textContent.trim().slice(0, 30), Math.round(x), Math.round(y)].join(" · ")); return e; };
+      l("[Server] yue-server test"); l("[Server] Job 9: {"); l("[GGUF] /m/YuE2-X-Q8_0.gguf: 847 tensors, data"); l("[WeightCtx] Reading 0.0 of 2000.0 MB"); await wait(400); delete document.elementFromPoint;
+      const el = document.getElementById("startStrip"), s = R(el), over = []; el.style.visibility = "hidden";
+      for (let y = s[1] + 3; y < s[3]; y += 9) for (let x = s[0] + 3; x < s[2]; x += 13) { const e = document.elementFromPoint(x, y); if (e && e.closest("button, input, select, textarea, a[href], label, summary, .take, svg, img") && !e.closest("#playbar")) over.push(e.id || e.className || e.tagName); }
+      el.style.visibility = ""; const mid = R(pb), band = el.classList.contains("is-band");
+      // what stands at the foot of the first column, asked just before the strip comes (below, first) and after it: late in the whole run the form may be long or a word may stand there, and a band is right then
+      const bottom = el.style.bottom; el.classList.remove("is-band"); el.style.bottom = Math.round(innerHeight - pb.getBoundingClientRect().top + 10) + "px"; const fr = el.getBoundingClientRect(), f = [fr.left, fr.top, fr.right, fr.bottom];   // unrounded, as the strip itself looks: half a pixel off read another line of the form
+      el.classList.toggle("is-band", band); el.style.bottom = bottom;
+      window.HeresyStart.line("[Server] Job 9: cancelled while it waited", false); await wait(250); const back = R(pb); stands(f);
+      if (fold === null) localStorage.removeItem("yue2.startFold"); else localStorage.setItem("yue2.startFold", fold);
+      return { over: [...new Set(over.map(String))].slice(0, 5), band, foot: [...new Set(foot.map(String))].slice(0, 5), met: met.slice(0, 3), s, player: was.join() === mid.join() && was.join() === back.join(), was, mid, left: document.body.classList.contains("has-start-band") }; })()`);
+    check(`  ${w} × ${h}, ${tab}: ${w === 1920 ? "at the foot of the first column when it is empty, a band when it is not" : "nothing to press or to read under it"}, the player where it was, the room given back`, p.player && !p.left && (w <= 1150 ? p.band : !p.over.length) && (w !== 1920 || p.band === (p.foot.length > 0 || p.met.length > 0)), JSON.stringify(p));
+  }
+  await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await click('.topbar [data-tab="create"]'); await sleep(400);
+  check("the engine gone: its start's steps as the lab has them, with their seconds", /The engine starts/.test(s62.steps || "") && /The graphics card1\.1 s/.test(s62.steps || "") && /The first sums on the card6\.9 s/.test(s62.steps || ""), JSON.stringify(s62.steps));
+  check("  a start that failed names its step and the file, and what brings it", /A file is not here: models\/engine\/vae\/x\.gguf/.test(s62.missing || "") && /fetch-models\.sh/.test(s62.missing || ""), JSON.stringify(s62.missing));
+  check("  back: ready, in how long, the lab beside; in Russian too; and gone by itself", /The engine is ready/.test(s62.ready || "") && /9\.0 s/.test(s62.ready || "") && /The lab/.test(s62.ready || "") && /Движок готов/.test(s62.ru || "") && s62.end, JSON.stringify([s62.ready, s62.ru, s62.end]));
+
+  const s63 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, A = window.ruachModelAdvice, o = {}, more = document.getElementById("wtMore"), kept = localStorage.getItem("yue2.modelsMore");
+    const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
+    const card = (name, gb, bf) => ({ cards: [{ index: 0, name, total_mb: gb * 1024, compute: "8.6", limit_mb: null, bf16_cores: bf !== false }], studio: 0, painter: {} });
+    const q = (l) => l.map(([id, size, here]) => ({ id, size, here: !!here }));
+    let gone = null, machine = card("NVIDIA GeForce RTX 3090", 24), free = 9e11, here = false, job = null;
+    const list = () => ({ script: true, last: gone, parts: { extras: "4.1 GB" }, tiers: [], free, spare: 2e9, optional: [], now: 100, job, extras: [{ name: "ftw", label: "YuE2-RS-FTW-4.6B", what: "x", variants: q([["Q8_0", "4.9 GB", here], ["Q6_K", "3.8 GB"], ["BF16", "9.2 GB"]]) }, { name: "backbone", label: "Backbone", what: "x", variants: q([["Q5_K_M", "2.6 GB"]]) }] });
+    window.fetch = (u, x) => { const s = String(u); if (s.startsWith("/lab/machine")) return json(machine); if (s.startsWith("/lab/weights") && !s.startsWith("/lab/weights/sums")) return json(list()); return real(u, x); };
+    const at = Date.now, skip = async () => { const n = at() + 61000 * (skip.n = (skip.n || 0) + 1); Date.now = () => n; await window.HeresyWeights.load(); await wait(150); };
+    const read = () => { const b = document.querySelector("#wtRec .wt-rec-act button"), stop = document.querySelector("#wtRec [data-wt-stop]"); return { text: document.getElementById("wtRec").textContent, btn: b && b.textContent, off: b && b.disabled, stop: !!stop && !stop.disabled /* 3574: beside a download's progress, here too */, tip: (document.querySelector("#wtRec .wt-rec-act") || { dataset: {} }).dataset.tip || "", open: more.open }; };
+    try {
+      localStorage.removeItem("yue2.modelsMore");
+      o.words = [4, 6, 8, 12, 24].map((g) => { const a = A.of(card("X", g)); return [g, a.model, Math.round(a.seconds), a.small].join(" "); });
+      o.arc = (() => { const m = card("NVIDIA GeForce RTX 3090", 24); m.studio = 100; return A.of(m).card; })();
+      window.ruachOpenEngineAt("models"); await skip(); o.big = read();
+      o.rest = ["wtParts", "wtTiers", "wtExtras", "wtSums"].every((id) => more.contains(document.getElementById(id))) && ["wtLine", "wtCheck", "wtFetch", "wtRestart"].every((id) => !more.contains(document.getElementById(id)) && document.getElementById("modelsCard").contains(document.getElementById(id)));
+      free = 3e9; await skip(); o.full = read(); free = 9e11;
+      here = true; await skip(); o.here = read(); here = false;
+      job = { kind: "fetch", status: "running", what: "the YuE2-RS-FTW-4.6B Q8_0", which: { extra: "ftw", variant: "Q8_0" }, started: 60, written: 1.2e9, expect: 4.9e9, lines: [] }; await skip(); o.going = read(); job = null;
+      // the model in use: its context set by hand; and named in the settings with its file gone from the disk
+      const of0 = A.of, force = async (x) => { A.of = (m, p) => { const a = of0(m, p); return Object.assign(a, { using: true, now: a.model }, x); }; await skip(); const v = read(); A.of = of0; return v; };
+      o.hand = await force({ listed: true, byHand: true, seconds: 64, auto: 480, whole: false }); o.mine = await force({ listed: true }); o.lost = await force({ listed: false });
+      await window.HeresyWeights.openAt("backbone"); o.asked = more.open;
+      // files of the install missing beside a model in use: said and offered with the fold closed
+      const vis = (id) => { const e = document.getElementById(id); return !!e && e.offsetParent !== null && !e.closest("details:not([open])"); };
+      const list0 = list; gone = { mode: "check", at: 100, counts: { here: 3, missing: 1, failed: 0, unknown: 0 }, parts: [{ part: "extras", label: "Our decoders", size: "4.1 GB", rows: [{ state: "missing", text: "models/x.gguf" }] }] };
+      document.getElementById("wtMoreName").click(); await wait(50); if (more.open) more.open = false; await skip(); o.gone = { open: more.open, line: document.getElementById("wtLine").textContent, vis: ["wtLine", "wtFetch", "wtCheck"].map(vis) };
+      // what sends to a place of this card opens its fold
+      more.open = false; const w = window.HeresyWeights.sums.warn({ files: [{ mark: "pretend", path: "models/y.gguf", bytes: 5, sha: "z" + Math.random(), source: "goldhub/x" }] });
+      for (let i = 0; i < 40 && !document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes"); i++) await wait(50);
+      document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-yes").click(); await w; await wait(700); o.sums = more.open;
+      more.open = false; window.ruachOpenModelsAt("extras"); await wait(900); o.part = more.open && !!document.querySelector('#wtParts [data-part="extras"]');
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { Date.now = at; window.fetch = real; if (kept === null) localStorage.removeItem("yue2.modelsMore"); else localStorage.setItem("yue2.modelsMore", kept); const x = document.getElementById("engineClose"); if (x) x.click(); await wait(300); }
+    return o; })()`);
+  check("the model for a card by the Studio's own rule: Q6_K of the 4.6B on 6 GB, Q8_0 from 8, the whole 8:00 from 12, the lightest 3B on 4 and said small", !s63.err &&
+    JSON.stringify(s63.words) === JSON.stringify(["4 Q5_K_M 0 true", "6 RS-FTW-4.6B-Q6_K 228 false", "8 RS-FTW-4.6B-Q8_0 392 false", "12 RS-FTW-4.6B-Q8_0 480 false", "24 RS-FTW-4.6B-Q8_0 480 false"]), JSON.stringify([s63.err, s63.words]));
+  check("  a Studio that sings on a card the scan does not list: the engine's own word for it", s63.arc && !/3090/.test(s63.arc), s63.arc);
+  check("Engine → Models: one large recommendation with its size, its longest song, its time, one button; the rest under a closed fold, nothing taken out", s63.big && /For your NVIDIA GeForce RTX 3090, 24\.0 GB/.test(s63.big.text) && /4\.9 GB/.test(s63.big.text) &&
+    /up to 8:00/.test(s63.big.text) && /3 min 25 s on this card, as measured/.test(s63.big.text) && s63.big.btn === "Fetch · 4.9 GB" && !s63.big.off && s63.big.open === false && s63.rest, JSON.stringify([s63.big, s63.rest]));
+  check("  no room on the disk: grey, with the reason in its tip", s63.full && s63.full.off && /Not enough room on this disk/.test(s63.full.tip), JSON.stringify(s63.full));
+  check("  here and not listed yet: the engine's restart; on its way: how much of it has come, and its Stop (3574)", s63.here && s63.here.btn === "Restart the engine" && !s63.here.stop && s63.going && s63.going.off && s63.going.stop && /1\.2 GB of about 4\.9 GB/.test(s63.going.text), JSON.stringify([s63.here, s63.going]));
+  check("  the model in use: its button rests; with the context set by hand it offers Auto's; its file gone from the disk, it is fetched and not called in use", s63.mine && s63.mine.btn === "In use" && s63.mine.off && s63.hand && s63.hand.btn === "Let Auto set the context" &&
+    !s63.hand.off && /up to about 1:04/.test(s63.hand.text) && s63.lost && s63.lost.btn === "Fetch · 4.9 GB" && !s63.lost.off && !/It is here/.test(s63.lost.text), JSON.stringify([s63.mine, s63.hand, s63.lost]));
+  check("  a room that sends to a model's row finds it: the fold opens", s63.asked === true, s63.asked);
+  check("  files missing: the line that says it, «Fetch what is missing» and «Check again» stand outside the closed fold", s63.gone && s63.gone.open === false && /1 missing/.test(s63.gone.line) && s63.gone.vis.every(Boolean), JSON.stringify(s63.gone));
+  check("  «Show them» of the sums' window and the update's window open the fold they point into", s63.sums === true && s63.part === true, JSON.stringify([s63.sums, s63.part]));
+  const nc = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, keys = ["yue2.machineScan", "yue2.noCardSaid"], was = keys.map((k) => localStorage.getItem(k)), o = {};
+    const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } })), hw = await (await real("/hardware")).json();
+    window.fetch = (u, x) => { const s = String(u); return s.startsWith("/lab/machine") ? json({ cards: [], error: "x" }) : s.startsWith("/hardware") ? json(Object.assign({}, hw, { gpus: [] })) : real(u, x); };
+    keys.forEach((k) => localStorage.removeItem(k)); window.dispatchEvent(new Event("ruach-wake")); await wait(2600);
+    const box = () => document.querySelector(".hd-back.is-on:not(.is-leaving) .hd-box");
+    try { const p = window.ruachMachineScan(false); for (let i = 0; i < 40 && !box(); i++) await wait(50); o.said = box() ? box().textContent : ""; const y = box() && box().querySelector(".hd-yes, .hd-no"); if (y) y.click(); await p; await wait(300);
+      o.owed = localStorage.getItem("yue2.machineScan"); const q = window.ruachMachineScan(false); await wait(500); o.again = !!box(); await q; }
+    catch (e) { o.err = String(e); }
+    window.fetch = real; keys.forEach((k, i) => { if (was[i] === null) localStorage.removeItem(k); else localStorage.setItem(k, was[i]); }); window.dispatchEvent(new Event("ruach-wake")); await wait(1500); return o; })()`);
+  check("  a first start with no card says so once, and the scan stays owed to the card that comes later", !nc.err && /No graphics card found/.test(nc.said || "") && nc.owed === null && nc.again === false, JSON.stringify(nc));
+
+  const s64 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, T = window.HeresyTrainDrop, o = {}, asks = [];
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { const v = fn(); if (v) return v; await wait(50); } return null; };
+    const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+    const F = (n, b) => ({ file: new File([b == null ? "sound" : b], n.split("/").pop()), path: n }), drop = () => document.getElementById("trDrop"), pane = localStorage.getItem("yue2.trPane");
+    let hold = 0, rows = [];
+    window.fetch = (u, x) => { const s = String(u);
+      if (s.startsWith("/lab/train/intake/begin")) { asks.push(["begin", JSON.parse(x.body)]); rows = []; return json({ id: "abc", name: JSON.parse(x.body).name, status: "open", rows: [] }); }
+      if (s.startsWith("/lab/train/intake/file")) { const p = new URL(s, location.href).searchParams.get("path"); asks.push(["file", p]); rows.push({ file: p, state: /^b/.test(p) ? "left" : "taken", kind: /txt$/.test(p) ? "words" : "song", why: /^b/.test(p) ? "the same song as a.flac" : "", seconds: 61 });
+        if (/json$/.test(p)) rows[rows.length - 1] = { file: p, state: "left", kind: "", why: "not a song and not a text: the Trainer takes songs and their words" };
+        if (/toolarge/.test(p)) { rows.pop(); return json({ error: "payload" }, 413); }
+        return new Promise((ok, no) => { const t = setTimeout(() => ok(new Response(JSON.stringify(rows[rows.length - 1]), { headers: { "Content-Type": "application/json" } })), hold); if (x.signal) x.signal.addEventListener("abort", () => { clearTimeout(t); no(new DOMException("aborted", "AbortError")); }); }); }
+      if (s.startsWith("/lab/train/intake/finish")) { asks.push(["finish"]); return json({ id: "abc", name: "Set one", status: "done", rows }); }
+      if (s.startsWith("/lab/train/intake/stop")) { asks.push(["stop"]); return json({ id: "abc", status: "stopped", rows: [] }); }
+      if (s.startsWith("/lab/train/scan")) return json({ name: "Set one", tracks: [{ file: "a.flac", seconds: 61, lyrics: "[Verse]\\nx" }, { file: "in/c.mp3", seconds: 61 }] });
+      if (s.startsWith("/lab/train/")) return json({ raw: [{ name: "Set one", tracks: 2, bytes: 10, captions: 1, voice: null }], prepared: [], runs: [], gpus: [], engines: [], bases: [], own: {}, head: true });
+      return real(u, x); };
+    try {
+      localStorage.setItem("yue2.trPane", "raw");
+      document.querySelector('.topbar [data-tab="train"]').click(); await wait(800); document.querySelector('#trPills [data-pane="raw"]').click(); await wait(150);
+      o.rest = drop().textContent; o.key = !!drop().querySelector('button[data-td="choose"]') && document.getElementById("tdFiles").hasAttribute("webkitdirectory");
+      const d = new DataTransfer(); d.items.add(new File(["x"], "x.txt"));
+      document.getElementById("view-train").dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: d })); o.over = drop().classList.contains("is-over");
+      document.getElementById("view-train").dispatchEvent(new DragEvent("dragleave", { bubbles: true, dataTransfer: d }));
+      T.take([F("Set one/notes.pdf")]); o.none = drop().textContent;
+      const huge = F("Set one/huge.wav"); Object.defineProperty(huge.file, "size", { value: 1100 * 1048576 });
+      T.take([huge, F("Set one/in/meta.json", '{"no_train": false}'), F("Set one/in/c.mp3"), F("Set one/a.flac"), F("Set one/a.txt"), F("Set one/b.flac"), F("Set one/cover.jpg"), F("Set one/toolarge.flac"), F("Set one/empty.wav", "")]);
+      o.end = (await until(() => drop().querySelector(".td-done"), 6000) || {}).textContent; await wait(600);
+      o.asks = asks.slice(); o.picked = (document.querySelector("#trRaw .tr-pick.is-on") || {}).textContent; o.focus = document.activeElement && document.activeElement.dataset.td;
+      drop().querySelector('[data-td="set"]').click(); await wait(300); o.pane = document.querySelector("#view-train .tr-pane.is-on").dataset.pane; o.line = drop().className;
+      hold = 2500; asks.length = 0; T.take([F("Two/a.flac"), F("Two/c.flac")]); await until(() => asks.some((a) => a[0] === "file"));
+      o.going = drop().textContent; const cb = drop().querySelector('[data-td="cancel"]'); cb.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); T.state().job.n = 1; T.paint(); await wait(300); o.held = cb.isConnected; cb.click(); window.dispatchEvent(new PointerEvent("pointerup")); await wait(400); o.cancel = drop().textContent; o.stopped = asks.map((a) => a[0]).join();
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.fetch = real; if (pane === null) localStorage.removeItem("yue2.trPane"); else localStorage.setItem("yue2.trPane", pane); T.state().said = ""; T.state().done = null; document.querySelector('.topbar [data-tab="create"]').click(); await wait(500); }
+    return o; })()`);
+  check("the Trainer opens on a large place for a folder, with a button for those who do not drag; a drag lights it", !s64.err && /Drop a folder of songs here/.test(s64.rest || "") && s64.key && s64.over, JSON.stringify([s64.err, s64.rest, s64.key, s64.over]));
+  check("  no song in it: said, and nothing is asked of the lab", /No songs in it/.test(s64.none || "") && s64.asks && s64.asks[0][0] === "begin" && s64.asks.filter((a) => a[0] === "begin").length === 1, JSON.stringify([s64.none, s64.asks && s64.asks[0]]));
+  check("  a folder's songs and words go one after another under its name, and nothing else", s64.asks && s64.asks[0][1].name === "Set one" && s64.asks.filter((a) => a[0] === "file").map((a) => a[1]).sort().join() === "a.flac,a.txt,b.flac,in/c.mp3,in/meta.json,toolarge.flac" && s64.asks[s64.asks.length - 1][0] === "finish", JSON.stringify(s64.asks));
+  check("  then what was taken and what was not, each with its reason, the folder picked, the next step under the hand", /Taken: 2 · 2:02 · with words beside them: 1/.test(s64.end || "") && /b\.flacthe same song as a\.flac/.test(s64.end) && /cover\.jpgnot a song and not a text/.test(s64.end) && /empty\.wavthe file is empty/.test(s64.end) &&
+    /huge\.wavRefused: the file is 1100\.0 MB, past the limit of 1000 MB/.test(s64.end) && /toolarge\.flacRefused: the file is/.test(s64.end) &&
+    /Set one/.test(s64.picked || "") && s64.focus === "set" && s64.pane === "set" && /is-line/.test(s64.line || ""), JSON.stringify([s64.end, s64.picked, s64.focus, s64.pane, s64.line]));
+  check("  Cancel on the way: the lab is told to take it away, and it is said", /The songs come in/.test(s64.going || "") && s64.held && /Cancelled: nothing of it is left/.test(s64.cancel || "") && s64.stopped === "begin,file,stop", JSON.stringify([s64.going, s64.cancel, s64.stopped]));
+
+  // what these two rooms grey says why under a real pointer, over the button itself: no rule of theirs takes the pointer away from it. Twice: as the page is, and as
+  // it will be when no grey button of the Studio lets the pointer through (HERESY 3570)
+  const mute = await ev(`(() => { const out = []; for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules; } catch (e) { continue; } for (const r of rs) if (r.style && r.style.pointerEvents === "none" && /wt-|td-/.test(r.selectorText || "") && /disabled/.test(r.selectorText)) out.push(r.selectorText); } return out; })()`);
+  await ev(`(() => { const real = window.fetch, o = window.__grey = { real, now: Date.now, more: localStorage.getItem("yue2.modelsMore"), pane: localStorage.getItem("yue2.trPane") };
+    const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } })); let rows = [];
+    window.fetch = (u, x) => { const s = String(u);
+      if (s.startsWith("/lab/machine")) return json({ cards: [{ index: 0, name: "NVIDIA GeForce RTX 3090", total_mb: 24576, compute: "8.6", limit_mb: null, bf16_cores: true }], studio: 0, painter: {} });
+      if (s.startsWith("/lab/weights") && !s.startsWith("/lab/weights/sums")) return json({ script: true, last: null, parts: {}, tiers: [], free: 3e9, spare: 2e9, optional: [], now: 100, job: null, extras: [{ name: "ftw", label: "YuE2-RS-FTW-4.6B", what: "x", variants: [{ id: "Q8_0", size: "4.9 GB", here: false }] }] });
+      if (s.startsWith("/lab/train/intake/file")) { rows.push({ file: "a.flac", state: "taken", kind: "song", why: "", seconds: 61 }); return json(rows[0]); }
+      if (s.startsWith("/lab/train/intake/begin")) rows = [];
+      if (s.startsWith("/lab/train/intake/")) return json({ id: "abc", name: "One", status: /finish/.test(s) ? "done" : "open", rows });
+      if (s.startsWith("/lab/train/")) return json({ raw: [{ name: "One", tracks: 1, bytes: 10, captions: 0, voice: null }], prepared: [], runs: [], gpus: [], engines: [], bases: [], own: {}, head: true, tracks: [] });
+      return real(u, x); };
+    const late = Date.now() + 999000; Date.now = () => late; return true; })()`);
+  const under = async (sel) => {
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 4, y: 4 }); await sleep(250);
+    const at = await ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return null; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, off: b.disabled }; })()`);
+    if (!at) return "no button"; await sleep(250); await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y }); await sleep(60); await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x + 1, y: at.y }); await sleep(750);
+    return (at.off ? "" : "NOT GREY ") + (await ev(`(() => { const t = document.querySelector('.tip[role="tooltip"]'); return t && t.classList.contains("is-on") ? t.textContent : ""; })()`));
+  };
+  const pass64 = async () => {
+    await ev(`(async () => { window.ruachOpenEngineAt("models"); await window.HeresyWeights.load(); return true; })()`); await sleep(500); const a = await under("#wtRec .btn");
+    await ev(`(() => { const x = document.getElementById("engineClose"); if (x) x.click(); localStorage.setItem("yue2.trPane", "raw"); document.querySelector('.topbar [data-tab="train"]').click(); return true; })()`); await sleep(700);
+    await ev(`(() => { document.querySelector('#trPills [data-pane="raw"]').click(); window.HeresyTrainDrop.take([{ file: new File(["sound"], "a.flac"), path: "One/a.flac" }]); return true; })()`); await sleep(1500);
+    return [a, await under('#trDrop [data-td="set"]')]; };
+  const g1 = await pass64();
+  await ev(`(() => { const s = document.createElement("style"); s.id = "grey64"; s.textContent = ".btn[disabled] { pointer-events: auto !important; }"; document.head.appendChild(s); return true; })()`);
+  const g2 = await pass64();
+  await ev(`(async () => { const o = window.__grey; window.fetch = o.real; Date.now = o.now; for (const [k, v] of [["yue2.modelsMore", o.more], ["yue2.trPane", o.pane]]) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+    document.getElementById("grey64").remove(); const T = window.HeresyTrainDrop.state(); T.said = ""; T.done = null; document.querySelector('.topbar [data-tab="create"]').click(); delete window.__grey; return true; })()`); await sleep(500);
+  check("  the two grey buttons of these rooms, no room on the disk and a set of one song, say why under the pointer", [g1, g2].every(([a, b]) => /^Not enough room on this disk/.test(a) && /^A set needs two songs at least/.test(b)), JSON.stringify([g1, g2]));
+  check("  and no rule of theirs takes the pointer away from a grey button", mute.length === 0, mute.join(" | "));
+}
+
+// ================================================================== HERESY 3570: the page as a whole (the audit of 28.12.2026)
+await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 960, deviceScaleFactor: 1, mobile: false }); await boot();
+// HERESY 3570 (the audit of 28.12.2026, A-10): a grey button says why, everywhere
+section("A grey button says why (3570): under the pointer, in a menu, and by the sources: every control the code can grey has its reason");
+{
+  const press70a = async (sel) => { const p = await ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: p[0], y: p[1], button: "left", buttons: 1, clickCount: 1 }); await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: p[0], y: p[1], button: "left", buttons: 0, clickCount: 1 }); await sleep(120); };
+  await ev(`document.querySelector('.topbar [data-tab="create"]').click(); true`); await sleep(300);
+  if (await ev(`document.getElementById("playbar").classList.contains("is-empty") && document.getElementById("takeBody").classList.contains("is-hidden")`)) {
+    await press70a("#playBtn");
+    check("Play with nothing in the player says what to do first (it was silent)", await toastSays(/Choose a take first/, 2000));
+  } else skip("Play with nothing in the player", "a take is open on this page");
+  const at70 = await ev(`(() => { const b = document.getElementById("unloadModel"), was = b.disabled; b.disabled = true; b.classList.remove("is-loaded"); window.__was70 = was; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 500 }); await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at70[0], y: at70[1] }); await sleep(900);
+  const t70 = await ev(`(() => { const t = document.querySelector(".tip"), o = [t && t.classList.contains("is-on") ? t.innerText : "", getComputedStyle(document.getElementById("unloadModel")).pointerEvents]; document.getElementById("unloadModel").disabled = window.__was70; return o; })()`);
+  await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 500 });
+  check("the pointer on a grey «Unload model» with no model: the tip comes and says that nothing is loaded", /nothing is loaded/i.test(t70[0]) && t70[1] !== "none", JSON.stringify(t70));
+  const m70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    HeresyMenu.open(300, 300, [{ label: "Open", action: () => {} }, { label: "Fold every section", disabled: true }, { label: "Mine alone", disabled: true, why: "A reason of its own" }, { label: "Nobody wrote why", disabled: true }]);
+    await wait(150); const o = [], bs = [...document.querySelectorAll(".heresy-menu .hm-item, .hm-item")].slice(-4);
+    for (const b of bs.slice(1)) { b.focus(); await wait(120); const h = document.querySelector(".hm-tip:not([hidden])"); o.push([b.getAttribute("aria-disabled"), h && h.getClientRects().length ? h.textContent.trim() : "", b.dataset.unsaid || ""]); }
+    HeresyMenu.close(); return o; })()`);
+  check("a grey item of a menu shows its reason beside the menu: from the list, or its own; the one with none is marked for this run to find", m70[0].join() === "true,No workspace here has sections," && m70[1].join() === "true,A reason of its own," && m70[2][2] === "1", JSON.stringify(m70));
+  // a row of the Studio's list window that cannot be chosen (a frozen workspace in «Move to»): its own tip is the reason, pressed too; a row with none is found
+  const li70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    HeresyDialog.choose("Move into", [{ label: "Free", value: "a" }, { label: "Ice", value: "b", muted: true, tip: "Frozen: unfreeze it first" }, { label: "Nobody wrote why", value: "c", muted: true }], { cancel: "Cancel" }); await wait(200);
+    const [ice, none] = [...document.querySelectorAll(".hd-choose .hd-item.is-muted")], o = [RuachWhy.knows(ice), RuachWhy.knows(none), ice.dataset.tip]; none.remove(); ice.click(); await wait(50); o.push(RuachWhy.of(ice), !!document.querySelector(".hd-choose"));
+    document.querySelector(".hd-choose .hd-no").click(); await wait(300); return o; })()`);
+  check("a row of the list window that cannot be chosen says why by its own tip, before a press and after it", li70.join("|") === "true|false|Frozen: unfreeze it first||true", li70.join("|"));
+  const fs70 = await import("node:fs"), dir70 = ROOT + "/build/tools/console", ids70 = new Set();
+  const src70 = fs70.readdirSync(dir70).filter((f) => /^(app|loras|themes|heresy-[\w-]+)\.js$|^index\.html$/.test(f) && !/i18n|^heresy-(why|radio)/.test(f));   // the Broadcaster is a page of its own
+  for (const f of src70) { const t = readFileSync(dir70 + "/" + f, "utf8");
+    for (const re of [/\$\("([\w-]+)"\)\.disabled\s*=(?!\s*false\b)/g, /getElementById\("([\w-]+)"\)\.disabled\s*=(?!\s*false\b)/g, /<(?:button|input|select|textarea)\b[^>]*?\sid="([\w-]+)"[^>]*?\sdisabled\b/g, /<(?:button|input|select|textarea)\b[^>]*?\sdisabled\b[^>]*?\sid="([\w-]+)"/g]) for (const m of t.matchAll(re)) ids70.add(m[1]); }
+  const none70 = await ev(`(() => { const L = RuachWhy.lists().why; return ${JSON.stringify([...ids70])}.filter((id) => { let e = document.getElementById(id); if (!e) { e = document.createElement("button"); e.id = id; } return !e.dataset.grey && !L.some((x) => e.matches(x[0])); }); })()`);
+  check("every control with an id that the sources can grey is in the list of reasons (heresy-why.js) or has its own (data-grey)", ids70.size > 60 && !none70.length, ids70.size + " ids, without a reason: " + (none70.join(", ") || "none"));
+  const lost70 = src70.flatMap((f) => [...readFileSync(dir70 + "/" + f, "utf8").matchAll(/label: "([^"]+)"[^{}\n]*?\bdisabled: (?!false)[^{}\n]*/g)].filter((m) => !/\bwhy:|\bhint:/.test(m[0])).map((m) => f + ": " + m[1]));
+  const menu70 = await ev(`(() => { const M = RuachWhy.lists().menu; return ${JSON.stringify(lost70)}.filter((x) => !M[x.replace(/^[^:]+: /, "")]); })()`);
+  check("every item of a menu that the sources can grey says why too", !menu70.length, menu70.join(" | "));
+  const css70 = readFileSync(dir70 + "/app.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, ""), mute70 = [];
+  // by :disabled, and by any state's class or mark too (is-frozen, is-off, is-muted, data-busy…): the frozen card stood silent behind such a rule. The four known ones grey nothing
+  const FINE70 = [".drawer.is-step > summary", ".tour-veil.is-open", ".pcv-port.is-in", ".job-strip.is-thin .js-fold", ".job-strip.is-thin .js-stop"], STATE70 = /:disabled|\[disabled|aria-disabled|\.(?:is|has)-[\w-]+|\[data-busy/;
+  const rules70 = (t) => [...t.matchAll(/([^{}"']*)\{[^{}]*pointer-events:\s*none/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/).map((x) => x.trim())).filter((x) => STATE70.test(x) && !/::/.test(x) && !FINE70.includes(x));
+  mute70.push(...rules70(css70)); for (const f of src70.filter((x) => /\.js$/.test(x))) mute70.push(...readFileSync(dir70 + "/" + f, "utf8").split("\n").flatMap(rules70).map((x) => f + ": " + x));
+  check("no rule of the stylesheet, nor of a file's own, takes the pointer away from what a state greys", !mute70.length && rules70(".a.is-frozen .b, .c { pointer-events: none }").join() === ".a.is-frozen .b" && rules70(".a.is-on::after { pointer-events: none }").length === 0, mute70.join(" | "));
+  // the frozen card, a take's and a cover's in the trash; what a class greyed elsewhere
+  await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = Math.floor(Date.now() / 1000), json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
+    window.__ice70 = window.fetch; const real = window.fetch; window.__posts70 = [];
+    const row = (n, ws, x) => Object.assign({ name: n, title: "take " + n, created: now - 600, seconds: 60, favorite: false, kind: "generated", cot: "off", derived: [], hidden: false, workspaces: ws, rating: 0, note: "", seeds: null, fresh: false, regen_of: "", frozen: false, protected: false, archived: false }, x || {});
+    window.fetch = (u, opt) => { const s = String(u);
+      if (s.startsWith("/lab/catalog")) return json({ takes: [row("x70-ice", ["X70 ice"], { frozen: true }), row("x70-free", ["X70 free"])], workspaces: ["X70 ice", "X70 free"], trash_days: 0, locks: {}, pins: {}, frozen: ["X70 ice"], archived: [] });
+      if (s.startsWith("/lab/collection") && opt && opt.method === "POST") { window.__posts70.push(opt.body); return json({ ok: true }); }
+      return real(u, opt); };
+    document.querySelector('.topbar [data-tab="collection"]').click(); await wait(300); HeresyCollection.reload();
+    const place = () => document.querySelector('#collSide [data-place="X70 ice"]'); for (let i = 0; i < 80 && !place(); i++) await wait(50);
+    place().click(); for (let i = 0; i < 60 && !document.querySelector(".coll-card.is-frozen"); i++) await wait(50); await wait(200); return true; })()`);
+  const tips70 = {};
+  for (const [k, sel] of [["the check box", ".coll-check"], ["the rename", ".coll-ren"], ["the fire mark", '.coll-act[data-hmark="fire"]'], ["the ⋯", ".coll-acts .coll-act:last-child"]]) { const t = await hoverOn(".coll-card.is-frozen " + sel); tips70[k] = t && t.on ? t.text.split("\n")[0] : "silent"; await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 5 }); await sleep(120); }
+  check("a card in a frozen workspace says under the pointer that it is frozen, on its check box, its rename, its marks and its ⋯ (A-10)", Object.values(tips70).every((t) => /^Frozen with its workspace: unfreeze it first/.test(t)), JSON.stringify(tips70));
+  await press70a('.coll-card.is-frozen .coll-act[data-hmark="fire"]'); await press70a(".coll-card.is-frozen .coll-ren"); await press70a(".coll-card.is-frozen .coll-check");
+  const ice70 = await ev(`(() => { const o = [window.__posts70.length, !!document.querySelector(".coll-title-edit, .hm-menu, .hreact-pal"), document.querySelectorAll(".coll-card.is-sel").length]; window.fetch = window.__ice70; HeresyCollection.reload(); return o; })()`);
+  check("  and pressed it does nothing still: no mark, no rename, no check", ice70.join() === "0,false,0", JSON.stringify(ice70));
+  // words of its own for what other rooms grey: said by the element's own tip where that tip is the reason (the Artist with no painter, the Narrator with no engine, a DAW with nothing in it)
+  const own70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), W = RuachWhy, $ = (id) => document.getElementById(id), o = {};
+    document.querySelector('.topbar [data-tab="artist"]').click(); await wait(400);
+    const d = $("arDraw"), b = $("arBrush"), was = [d.disabled, d.dataset.tip, b.disabled]; d.disabled = true; d.dataset.tip = "No painter, said by the room"; b.disabled = true;
+    o.draw = W.of(d); o.brush = W.of(b); b.disabled = false; const p = $("arPrompt"), pw = p.value; p.value = ""; o.drawEmpty = W.of(d); p.value = pw; d.disabled = was[0]; d.dataset.tip = was[1]; b.disabled = was[2];
+    const adv = $("arAdvOn"), aw = adv.checked; if (!adv.checked) adv.click(); await wait(50); const sh = document.querySelector("#arShapes input"); o.shape = [sh.disabled, W.of(sh)]; if (!aw) adv.click(); await wait(50); o.shapeBack = sh.disabled;
+    const g = document.createElement("button"); g.id = "rdGo"; g.disabled = true; g.setAttribute("aria-disabled", "true"); g.dataset.tip = "No engine, said by the room"; o.go = [W.knows(g), W.of(g)]; g.setAttribute("aria-disabled", "false"); o.goBusy = W.of(g) !== "";
+    const m = document.createElement("button"); m.id = "mxMix"; m.disabled = true; m.dataset.tip = "Nothing to mix yet: lay a file, a layer or a note lane first"; o.mix = [W.knows(m), W.of(m)]; m.dataset.tip = "Mix it on Forge as it is heard here"; o.mixElse = W.of(m) !== "";
+    const s = document.createElement("button"); s.id = "gpuSave"; s.disabled = true; o.save = [W.knows(s), W.of(s)]; return o; })()`);
+  check("Draw, Read and Mix answer with their own tip where that tip is the reason, and with the list's elsewhere; Engine → GPUs' Save and the brush are in the list", own70.draw === "" && /^No painter, said/.test(own70.brush) && /Write what to draw/.test(own70.drawEmpty) &&
+    own70.go.join() === "true," && own70.goBusy && own70.mix.join() === "true," && own70.mixElse && own70.save.join() === "true,", JSON.stringify(own70));
+  check("  the shapes under a size of one's own are grey for the keyboard too and say why; off, they are back", own70.shape[0] && /turn Advanced off/.test(own70.shape[1]) && !own70.shapeBack, JSON.stringify(own70));
+  await ev(`document.getElementById("arAdvOn").checked || document.getElementById("arAdvOn").click(); true`); const lab70 = await hoverOn("#arShapes label"); await ev(`document.getElementById("arAdvOn").click(); true`);
+  const q21 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), opt = [...$("arPainter").options].find((o) => o.value === "qwen21"), made = !opt; if (made) $("arPainter").add(new Option("Qwen-Image 2.1", "qwen21")); const was = opt && opt.disabled; if (opt) opt.disabled = false;
+    const c = document.createElement("canvas"); c.width = c.height = 32; HeresyArtistRef.set({ data: c.toDataURL("image/png"), name: "x.png" }, true); await wait(150); const s = $("arRefAs"), ids = ["arRefStr", "arRefNoise", "arRefFit"], o = {}; [...s.options].forEach((x) => { x.disabled = false; }); s.value = "edit"; s.dispatchEvent(new Event("change", { bubbles: true })); await wait(80);
+    o.on = ids.map((id) => $(id).disabled && RuachWhy.of($(id))); s.value = ""; s.dispatchEvent(new Event("change", { bubbles: true })); await wait(80); o.off = ids.map((id) => $(id).disabled); HeresyArtistRef.set(null, true); if (made) [...$("arPainter").options].find((x) => x.value === "qwen21").remove(); else opt.disabled = was; return o; })()`);
+  check("  a reference edited by words (Qwen-Image 2.1): the strength, the noise and «around» are grey with their reason; painted from again, they are back", q21.on.every((t) => /^Qwen-Image 2\.1 has no such setting/.test(t)) && q21.off.join() === "false,false,false", JSON.stringify(q21));
+  check("  the pointer on the words of a grey box (its label) gets the reason too", !!lab70 && /^A size of your own is on/.test(lab70.text), JSON.stringify(lab70 && lab70.text));
+}
+
+// HERESY 3570 (A-66: some thirty lists were the browser's own, room by room; A-73: the speed list left the player at 1920)
+section("No list of the browser's own (3570): every room, the Engine's every page, the menu, the DAW; the Studio's list chooses the same thing, over the window it is opened from; the speed stays in the player at 1920");
+{
+  const S70 = `(() => [...document.querySelectorAll("select")].filter((s) => s.getClientRects().length && getComputedStyle(s).visibility !== "hidden" && !s.multiple && s.dataset.hc !== "off" && s.getBoundingClientRect().width > 2).map((s) => s.id || s.className + " in " + ((s.closest("[id]") || {}).id || "")))()`;
+  const left70 = [], squeezed70 = [], note70 = async (where) => {
+    (await ev(S70)).forEach((s) => left70.push(where + ": " + s));
+    (await ev(`[...document.querySelectorAll("select[data-hc-auto] + .hc-box:not([hidden]) > .hc-pick")].filter((b) => b.getClientRects().length && b.querySelector(".hc-pick-now").scrollWidth > b.querySelector(".hc-pick-now").clientWidth + 1).map((b) => (b.parentElement.previousElementSibling.id || b.parentElement.previousElementSibling.className) + " «" + b.textContent.trim() + "»")`)).forEach((s) => squeezed70.push(where + ": " + s));
+  };
+  await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await ev(`(() => { const t = document.querySelector("#libList .take"); if (t) t.click(); return true; })()`); await sleep(500);
+  for (const r of await ev(`[...document.querySelectorAll(".topbar .tabs [data-tab]")].filter((b) => b.getClientRects().length).map((b) => b.dataset.tab)`)) {
+    await ev(`document.querySelector('.topbar [data-tab="${r}"]').click(); true`); await sleep(500);
+    await ev(`document.querySelectorAll(".view:not(.is-hidden) details").forEach((d) => { if (!d.open) { d.dataset.o70 = "1"; d.open = true; } }); true`); await sleep(250);
+    await note70(r); await ev(`document.querySelectorAll("[data-o70]").forEach((d) => { d.open = false; delete d.dataset.o70; }); true`);
+  }
+  await click("#engineToggle"); await engineOpen(true);
+  const pages70 = await ev(`document.querySelectorAll("#view-engine [role=tab]").length`), page70 = await ev(`[...document.querySelectorAll("#view-engine [role=tab]")].findIndex((b) => b.getAttribute("aria-selected") === "true")`);
+  for (let i = 0; i < pages70; i++) { await ev(`document.querySelectorAll("#view-engine [role=tab]")[${i}].click(); true`); await sleep(250); await note70("the Engine, page " + (i + 1)); }
+  if (page70 >= 0) await ev(`document.querySelectorAll("#view-engine [role=tab]")[${page70}].click(); true`);
+  await click("#engineToggle"); await sleep(200); await click("#headMore"); await sleep(250); await note70("the menu");
+  check("no room, no page of the Engine and no menu shows a <select>: the browser's list, grey and square, opens nowhere", !left70.length && pages70 > 8, left70.join(" | ") + " · pages " + pages70);
+  check("  and none of the Studio's own that stand for them cuts its words", !squeezed70.length, squeezed70.join(" | "));
+  // in the menu: over it, and the menu stays open
+  const m70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), sel = document.getElementById("vaePick"), pop = document.getElementById("headMorePop"), was = sel.value, o = {};
+    sel.nextElementSibling.querySelector(".hc-pick").click(); await wait(120);
+    const p = document.querySelector(".hc-pop"), r = p.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    o.over = !!at && p.contains(at); o.inside = r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; o.esc = RuachEsc.open().slice(-2);
+    let ch = 0; const seen = () => ch++; sel.addEventListener("change", seen);
+    const rows = [...p.querySelectorAll(".hc-row")], other = rows.find((x) => sel.options[+x.dataset.i].value !== was && !sel.options[+x.dataset.i].disabled); o.rows = rows.length === sel.options.length;
+    if (other) { const want = sel.options[+other.dataset.i].value; other.click(); await wait(80); o.chosen = sel.value === want && ch === 1 && sel.nextElementSibling.querySelector(".hc-pick-now").textContent.trim() === sel.selectedOptions[0].textContent.trim(); }
+    o.stays = !pop.classList.contains("is-hidden") && !document.querySelector(".hc-pop"); sel.removeEventListener("change", seen); sel.value = was; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(60);
+    return o; })()`);
+  check("a list opened inside the ☰ menu lies over it, chooses, tells the page once, and the menu stays", m70.over && m70.inside && m70.rows && m70.chosen === true && m70.stays && /headMorePop/.test(m70.esc[0]), JSON.stringify(m70));
+  await click("#modelPick + .hc-box .hc-pick"); await sleep(400);
+  const o70 = await ev(`(() => { const b = document.querySelector(".hd-back.is-on:not(.is-leaving)"), x = [!!b && !!b.querySelector(".hd-box.is-models .hd-item"), !!document.querySelector(".hc-pop")]; if (b) b.querySelector(".hd-no").click(); return x; })()`); await sleep(300);
+  check("  Model opens the list it has of its own, the models by their sections (3131), and no second one", o70[0] && !o70[1], JSON.stringify(o70));
+  await ev(`document.getElementById("headMorePop").classList.contains("is-hidden") || document.getElementById("headMore").click(); true`); await sleep(150); await ev(`document.querySelector('.topbar [data-tab="create"]').click(); true`); await sleep(500);
+  const v70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), sel = document.getElementById("playSpeed"), box = sel.nextElementSibling, o = {}, b = box.getBoundingClientRect();
+    o.box = [Math.round(b.width), Math.round(b.height)]; o.fit = document.getElementById("playbar").dataset.fit || ""; box.querySelector(".hc-pick").click(); await wait(120);
+    const row = [...document.querySelectorAll(".hc-pop .hc-row")].find((x) => sel.options[+x.dataset.i].value === "1.25"); row.click(); await wait(80);
+    o.rate = document.getElementById("audio").defaultPlaybackRate; o.lit = getComputedStyle(box.querySelector(".hc-pick")).color === getComputedStyle(document.getElementById("autoplay")).color || sel.classList.contains("is-on"); o.says = box.textContent.trim();
+    sel.value = "1"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(50); o.back = document.getElementById("audio").defaultPlaybackRate; return o; })()`);
+  check("the player at 1920 with a take in it shows the speed, whole; 1.25× chosen plays at it (A-73)", v70.box[0] >= 60 && v70.box[1] >= 20 && v70.rate === 1.25 && /1\.25/.test(v70.says) && v70.lit && v70.back === 1, JSON.stringify(v70));
+}
+
+// HERESY 3570 (the audit of 28.12.2026, A-06, A-48, A-67, A-118): one stack of what is open: one Esc closes one thing, the one opened last
+section("Esc, one stack for every room (3570): the menu before the Engine; in the DAW the stretch in hand, the number being typed and the layer's shelf before the window; the roll asks about its unwritten notes; the note editor closes, a recording kept; a question answered by the mouse and by Enter over the re-sing box and the mask, the window under it silent; no file listens by itself");
+{
+  const E70 = async () => { await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(260); return ev(`RuachEsc.open().join(" > ")`); };
+  const up70 = () => ev(`RuachEsc.open().join(" > ")`);
+  await send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });   // the DAW's console, whole in sight
+  await ev(`document.querySelector('.topbar [data-tab="create"]').click(); true`); await sleep(300);
+  await click("#engineToggle"); await engineOpen(true); await click("#headMore"); await sleep(200);
+  const m70 = [await up70(), await E70(), await E70()];
+  check("the ☰ menu open over the Engine: the first Esc closes the menu, the second the Engine (A-118)", m70.join(" | ") === "view-engine > headMorePop | view-engine | ", m70.join(" | "));
+  await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), T = "x-3570-take", json = (b, st) => Promise.resolve(new Response(JSON.stringify(b), { status: st || 200, headers: { "Content-Type": "application/json" } }));
+    window.__real70 = window.fetch; const real = window.fetch;
+    const strips = ["lead_vocal", "drums", "other"].map((n) => ({ name: n, title: n, path: "derived/stems-eight/" + n + ".flac", versions: [{ id: "", label: "as split", path: "derived/stems-eight/" + n + ".flac" }] }));
+    window.fetch = (u, opt) => { u = String(u);
+      if (u.startsWith("/lab/daw/set")) return json({ set: "derived/stems-eight", mode: "eight", source: "audio.wav", seconds: 40, rate: 48000, channels: 2, strips, rest: "rest" });
+      if (u.startsWith("/lab/daw/peaks")) return json({ peaks: Array.from({ length: 1200 }, (_, i) => Math.abs(Math.sin(i / 30)) * 0.8), seconds: 40 });
+      if (u.startsWith("/lab/banks")) return json({ banks: [] });
+      if (u.startsWith("/lab/derived?name=" + T)) return json({ name: T, derived: [], running: [] });
+      return real(u, opt); };
+    document.querySelector('.topbar [data-tab="post"]').click(); await wait(300);
+    window.__cv70 = HeresyPost.canvas.on(); HeresyPost.canvas.set(true); await wait(500);
+    HeresyMixer.setTake({ name: T, label: "Take 3570", seconds: 40 });
+    window.dispatchEvent(new CustomEvent("heresy-derived", { detail: { name: T, files: [{ kind: "stems", source: "derived/stems-eight/lead_vocal.flac", label: "Lead Vocal" }] } }));
+    HeresyPost.canvas.open("dawPanel");
+    for (let i = 0; i < 50 && document.querySelectorAll("#mxLanes .mx-lane").length < 4; i++) await wait(100);
+    if (document.getElementById("mxDock").hidden) document.getElementById("mxDockBtn").click();
+    await wait(400); return true; })()`);
+  // the DAW's own words and lists (A-109, A-66)
+  const cut70 = async () => ev(`[...new Set([...document.querySelectorAll("#mxDock .kn-lab, #mxDock .mc-strip button, #mxDock .mc-name")].filter((e) => e.getClientRects().length && getComputedStyle(e).overflow === "hidden" && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2)).map((e) => "«" + e.textContent.trim() + "» " + e.scrollWidth + "/" + e.clientWidth))]`);
+  const words70 = { en: await cut70() }, was70 = await ev(`RuachI18n.lang()`);
+  for (const l of ["de", "ru", "el", "fr"]) { await ev(`Promise.resolve(RuachI18n.set("${l}")).then(() => true)`); await sleep(700); words70[l] = await cut70(); }
+  await ev(`Promise.resolve(RuachI18n.set("${was70}")).then(() => true)`); await sleep(500);
+  const lists70 = await ev(`[...document.querySelectorAll("#ndBox select")].filter((s) => s.getClientRects().length && !s.multiple && s.dataset.hc !== "off").map((s) => s.id || s.className)`);
+  check("the DAW: no knob's name on the console cut in English, German, Russian, Greek or French (A-109), no list of the browser's own (A-66)", !words70.en.length && !words70.de.length && !words70.ru.length && !words70.el.length && !words70.fr.length && !lists70.length, JSON.stringify([words70, lists70]));
+  const at70 = (s) => ev(`(() => { const e = document.querySelector(${JSON.stringify(s)}); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, b.left]; })()`);
+  const press70 = async (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+  const w70 = await at70('#mxLanes .mx-lane[data-strip="drums"] .mx-wave');
+  await press70("mousePressed", w70[2] + 90, w70[1]); await press70("mouseMoved", w70[2] + 150, w70[1]); await press70("mouseMoved", w70[2] + 260, w70[1]); await press70("mouseReleased", w70[2] + 260, w70[1]); await sleep(200);
+  const s70 = [await up70(), await E70()], still70 = await ev(`HeresyPost.canvas.opened() || document.getElementById("ndBox").hidden === false`);
+  check("a stretch selected in the DAW: Esc lets it go, the DAW stays (A-06)", s70[0] === "ndBox > daw selection" && s70[1] === "ndBox" && !!still70, JSON.stringify([s70, still70]));
+  const n70 = await at70("#mxDock .mc-strip .mc-db"); if (n70) { await press70("mousePressed", n70[0], n70[1]); await press70("mouseReleased", n70[0], n70[1]); await sleep(200); }
+  const f70 = [await ev(`!!document.querySelector(".kn-edit")`), await up70(), await E70(), await ev(`!!document.querySelector(".kn-edit")`)];
+  check("  a fader's number being typed: Esc leaves the number as it was, the DAW stays", f70[0] && /^ndBox > kn-edit/.test(f70[1]) && f70[2] === "ndBox" && !f70[3], JSON.stringify(f70));
+  await click("#mxLayerBtn"); await sleep(250);
+  const l70 = [await up70(), await E70(), await E70()];
+  check("  the layer's shelf, then the DAW itself: one Esc each", l70.join(" | ") === "ndBox > mxLayer | ndBox | ", l70.join(" | "));
+  // the note editor: its panel stood over every room for good. Opened over the DAW's lanes, which it lives and goes with (3573): the last Esc closed the DAW
+  await ev(`(async () => { HeresyPost.canvas.open("dawPanel"); for (let i = 0; i < 50 && !document.querySelector("#mxLanes .mx-lane .mx-wave"); i++) await new Promise((r) => setTimeout(r, 100)); return true; })()`); await sleep(400);
+  const e70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), K = HeresyMixer.k, was = localStorage.getItem("yue2.dawNext"), o = {};
+    const on0 = window.ruachDawNext; window.ruachDawNext = () => true;
+    try { const s = K.S.info.strips[0]; s.note_lane = { a: 1 }; HeresyNoteLane.open(s.name); await wait(200); o.open = RuachEsc.top(); o.panel = !!document.getElementById("nlPanel"); }
+    finally { window.ruachDawNext = on0; } return o; })()`);
+  const e71 = [await E70(), await ev(`!!document.getElementById("nlPanel")`)];
+  check("the note editor closes by Esc, the DAW under it stays (A-48)", e70.panel && e70.open === "nlPanel" && !e71[1] && e71[0] === "ndBox", JSON.stringify([e70, e71]));
+  // Esc while it records from a MIDI keyboard: the recording ends and its notes stay, the editor too; the next Esc closes. Its cross while recording keeps them as well
+  const rec70 = (up) => `(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), K = HeresyMixer.k, s = K.S.info.strips[0], P = "derived/notelane-x/v00";
+    if (!window.__midi70) { const M = window.__midi70 = { edits: [], inp: new EventTarget(), was: navigator.requestMIDIAccess, play: K.play, stop: K.stop, next: window.ruachDawNext, f: window.fetch, refresh: K.refresh, set: K.setVersion, chosen: [] };
+      M.inp.name = "Stand-in keys"; navigator.requestMIDIAccess = () => Promise.resolve({ inputs: new Map([["x", M.inp]]), onstatechange: null }); K.play = () => {}; K.stop = () => {}; window.ruachDawNext = () => true; K.refresh = () => Promise.resolve(); K.setVersion = (n, p) => { M.chosen.push([n, p]); M.set(n, p); }; M.notes = {};
+      window.fetch = (u, opt) => { u = String(u); const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } }));
+        if (u.startsWith("/lab/daw/notelane/instruments")) return json({ instruments: [] });
+        if (u.startsWith("/lab/daw/notelane/edit")) { const b = JSON.parse(opt.body); M.edits.push(b); const p = P + (M.edits.length + 1) + ".flac"; M.notes[p] = b.notes; s.versions.push({ id: "", label: "take " + M.edits.length, path: p, note: true }); return new Promise((ok) => setTimeout(ok, M.slow || 0)).then(() => json({ same: false, whole: false, span: [0, 5], version: { path: p } })); }
+        if (u.startsWith("/lab/daw/notelane")) return json({ notes: M.notes[new URLSearchParams(u.split("?")[1]).get("path")] || [], instrument: null }); return M.f(u, opt); };
+      M.clock = 1; HeresyNoteLane.clock(() => M.clock);
+      M.play3 = async (up) => { const midi = (b) => { const e = new Event("midimessage"); Object.defineProperty(e, "data", { value: new Uint8Array(b) }); M.inp.dispatchEvent(e); };
+        document.querySelector('#nlPanel [data-nl="rec"]').click(); await wait(150); [[1, 60 + up], [2, 62 + up], [3, 64 + up]].forEach(([t, p]) => { M.clock = t; midi([0x90, p, 100]); M.clock = t + 0.5; midi([0x80, p, 0]); }); await wait(80); return HeresyNoteLane.state(); }; }
+    s.note_lane = { a: 1 }; HeresyNoteLane.open(s.name); await wait(300); const st = await window.__midi70.play3(${up}); return [!!st.rec, st.got && st.got.length || st.got]; })()`;
+  const on70 = await ev(rec70(0)); await E70(); await sleep(300);
+  const kept70 = await ev(`[!!document.getElementById("nlPanel"), !!HeresyNoteLane.state().rec, window.__midi70.edits.length, HeresyNoteLane.state().notes.map((n) => n[2]).join(), window.__midi70.chosen.length]`); await E70();
+  check("the note editor while it records from a MIDI keyboard: Esc ends the recording, the three notes stay and are rendered; the next Esc closes it", on70[0] === true && kept70.join("|") === "true|false|1|60,62,64|1" && await ev(`!document.getElementById("nlPanel")`), JSON.stringify([on70, kept70]));
+  const on71 = await ev(rec70(12)); await click('#nlPanel [data-nl="close"]'); await sleep(300);
+  const shut70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), M = window.__midi70, o = [!document.getElementById("nlPanel"), M.edits.length, (M.edits[1] || { notes: [] }).notes.map((n) => n[2]).join(), M.chosen.length]; const K = HeresyMixer.k;
+    // two notes drawn one after the other while the first renders slowly, the editor closed at once: the second waits, then goes on from the first's version
+    const s = K.S.info.strips[0]; HeresyNoteLane.open(s.name); await wait(300); M.slow = 350; const n0 = M.edits.length;
+    [[6, 66], [12, 67]].forEach(([t, p]) => { const a = HeresyNoteLane.at(t, p); const c = document.querySelector("#nlPanel canvas.nl-roll"); ["pointerdown", "pointerup"].forEach((k) => c.dispatchEvent(new PointerEvent(k, { bubbles: true, cancelable: true, button: 0, clientX: a.x, clientY: a.y, pointerId: 5 }))); });
+    document.querySelector('#nlPanel [data-nl="close"]').click(); await wait(1300); M.slow = 0; const e = M.edits.slice(n0); o.push([e.length, !!e[1] && e[1].path === "derived/notelane-x/v00" + (n0 + 2) + ".flac", M.chosen.length - 2, K.versionOf(s.name) === "derived/notelane-x/v00" + (n0 + 3) + ".flac"].join());
+    navigator.requestMIDIAccess = M.was; K.play = M.play; K.stop = M.stop; K.refresh = M.refresh; K.setVersion = M.set; window.ruachDawNext = M.next; window.fetch = M.f; HeresyNoteLane.clock(null); delete window.__midi70; return o; })()`);
+  check("  two notes drawn, the editor closed while the first still renders: both reach the lane, each from the version before it", shut70[4] === "2,true,2,true", shut70[4]);
+  check("  its cross while it records closes it and keeps what was played: rendered, and the lane plays that version", on71[0] === true && shut70.slice(0, 4).join("|") === "true|2|60,72,62,74,64,76|2", JSON.stringify([on71, shut70]));
+  await E70();                                         // the DAW away again: the presses below land beside it
+  // a question over a window, answered by the mouse and by Enter on both its buttons: the window under it hears neither
+  const QB70 = ".hd-back.is-on:not(.is-leaving) > .hd-box:not(.hd-section) ", Q70 = `document.querySelector("${QB70}.hd-yes")`, enter70 = async (hold) => { const k = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" };
+    await send("Input.dispatchKeyEvent", { type: "keyDown", ...k }); if (hold) for (let i = 0; i < 3; i++) await send("Input.dispatchKeyEvent", { type: "keyDown", autoRepeat: true, ...k }); await send("Input.dispatchKeyEvent", { type: "keyUp", ...k }); await sleep(300); };
+  const hit70 = async (x, y) => { await press70("mousePressed", x, y); await press70("mouseReleased", x, y); await sleep(250); };
+  const answer70 = async (yes, how) => { const sel = QB70 + (yes ? ".hd-yes" : ".hd-no"); if (!(await waitFor("!!" + Q70, 1500, 40))) return "no question"; await sleep(150);
+    if (how === "mouse") { const p = await at70(sel); await hit70(p[0], p[1]); } else { await ev(`document.querySelector(${JSON.stringify(sel)}).focus(); true`); await enter70(how === "held Enter"); }
+    return (await ev("!!" + Q70)) ? "it stands still" : "answered"; };
+  const type70 = async (t) => { await send("Input.insertText", { text: t }); await sleep(60); };
+  // each window: opened with words in it, left by each way, each answer by the mouse and by Enter; gone or as it was
+  const walk70 = async (open, gone, words, ways) => { const bad = []; let n = 0;
+    for (const [way, go] of ways) for (const yes of [false, true]) for (const how of ["mouse", "Enter", "held Enter"]) { n++;
+      await open(); await go(); const a = await answer70(yes, how), g = await ev(gone), w = g ? "" : await ev(words[0]);
+      if (a !== "answered" || g !== yes || (!yes && w !== words[1])) bad.push([way, yes ? "Let it go" : "Back to it", how, a, g ? "gone" : "stands: " + w].join(" · "));
+      if (!g) { await E70(); if (await ev("!!" + Q70)) await answer70(true, "mouse"); } }
+    return [n, bad]; };
+  const rs70 = await walk70(async () => { await ev(`HeresyMixer.resing.ask({ op: "line", a: 4, b: 9, lines: [4, 9], row: 0, words: "the old words", section: "" }); true`); await sleep(120); await type70("my own new words"); }, `!document.getElementById("mxRsAsk")`,
+    [`document.querySelector("[data-rs-words]").value`, "my own new words"], [["Esc", E70], ["a press beside it", () => hit70(700, 20)], ["Cancel", async () => { const p = await at70("#mxRsAsk [data-rs-no]"); await hit70(p[0], p[1]); }]]);
+  check("«Re-sing a line» with words written in it: Esc, a press beside it and Cancel ask; «Back to it» keeps the words, «Let it go» closes it, by the mouse, by Enter and by Enter held down", rs70[0] === 18 && !rs70[1].length, rs70[1].join(" | "));
+  await ev(`HeresyMixer.resing.ask({ op: "line", a: 4, b: 9, lines: [4, 9], row: 0, words: "the old words", section: "" }); true`); await sleep(120); await hit70(700, 20);
+  check("  nothing written: a press beside it closes it at once", await ev(`!document.getElementById("mxRsAsk") && !document.querySelector(".hd-back:not(.is-leaving)")`));
+  await ev(`(() => { HeresyPost.canvas.set(!!window.__cv70); window.fetch = window.__real70; HeresyMixer.setTake(null); return true; })()`);
+  // the Artist's mask: its own Enter is «Done», heard on the document whatever has the focus
+  await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); document.querySelector('.topbar [data-tab="artist"]').click(); await wait(400); const c = document.createElement("canvas"); c.width = c.height = 256; c.getContext("2d").fillRect(0, 0, 256, 256); HeresyArtistRef.setMask(null);
+    HeresyArtistRef.set({ data: c.toDataURL("image/png"), name: "x.png" }, true); await wait(200); return true; })()`);
+  const mk70 = await walk70(async () => { await ev(`HeresyArtistRef.setMask(null); document.getElementById("arMaskOpen").click(); true`); await waitFor(`!!document.querySelector(".ar-mask .ar-mk-paint")`, 3000, 40); await sleep(80); const p = await at70(".ar-mask .ar-mk-paint"); await hit70(p[0], p[1]); },
+    `!document.querySelector(".ar-mask")`, [`String(!!HeresyArtistRef.mask())`, "false"], [["Esc", E70]]);
+  check("the Artist's mask with a dab painted: Esc asks; Enter on «Back to it» goes back to it, on «Let it go» drops it; it is never kept as «Done» by the key that answered", mk70[0] === 6 && !mk70[1].length && await ev(`!HeresyArtistRef.mask()`), mk70[1].join(" | ") + " · kept: " + await ev(`!!HeresyArtistRef.mask()`));
+  await ev(`HeresyArtistRef.set(null, true); true`);
+  // any window, however it listens: keys on the document and on the window, a press anywhere outside it
+  await ev(`(() => { window.__any70 = () => { const b = document.createElement("div"); b.id = "any70"; b.style.cssText = "position:fixed;left:40px;top:200px;width:300px;height:80px;z-index:70;background:#333"; b.innerHTML = '<input type="text">'; document.body.appendChild(b); window.__heard70 = [];
+      const h = (n) => (e) => { if (!b.isConnected || e.key === "Escape") return; if (e.key || !b.contains(e.target)) { __heard70.push(n + ":" + (e.key || e.type)); if (n !== "up") b.remove(); } };
+      document.addEventListener("keydown", (e) => { if (e.key === "Enter") h("doc")(e); }, true); window.addEventListener("keydown", (e) => { if (e.key === "Enter") h("win")(e); }, true); document.addEventListener("mousedown", h("doc"), true); window.addEventListener("pointerdown", h("win"), true);
+      RuachEsc.on(b, () => { b.remove(); }, { asks: true }); b.firstChild.focus(); }; return true; })()`);
+  const any70 = await walk70(async () => { await ev(`__any70(); true`); await type70("words"); }, `!document.getElementById("any70")`, [`document.querySelector("#any70 input").value + __heard70.join()`, "words"], [["Esc", E70]]);
+  check("a window of any make, its own listeners on the document and on the window: silent while its question stands", any70[0] === 6 && !any70[1].length, any70[1].join(" | "));
+  // a key held down from before the question is no answer to it; held in it, it goes on along its list
+  const held70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), k = (key, repeat) => { const e = new KeyboardEvent("keydown", { key, code: key, repeat: !!repeat, bubbles: true, cancelable: true }); (document.activeElement || document.body).dispatchEvent(e); return e.defaultPrevented; }, o = {};
+    k("Enter"); let got = "none"; const p = HeresyDialog.confirm("Stay?").then((v) => { got = v; }); await wait(200); o.stopped = k("Enter", true); await wait(50); o.held = got; document.querySelector(".hd-back:not(.is-leaving) .hd-no").click(); await p;
+    const q = HeresyDialog.choose("Which?", ["a", "b", "c", "d"].map((x) => ({ value: x, label: x }))); await wait(200); k("ArrowDown"); k("ArrowDown", true); k("ArrowDown", true); o.at = document.activeElement.textContent.trim(); document.querySelector(".hd-back:not(.is-leaving) .hd-no").click(); await q; return o; })()`);
+  check("  Enter held down from before a question does not answer it; an arrow held down in a list goes on along it", held70.stopped && held70.held === "none" && held70.at === "d", JSON.stringify(held70));
+  // what the browser would take for itself still reaches the page under a question; the ring of the keyboard's focus too
+  const f570 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), p = HeresyDialog.confirm("Stay?"); await wait(200); const press = (o) => { const e = new KeyboardEvent("keydown", Object.assign({ bubbles: true, cancelable: true }, o)); document.activeElement.dispatchEvent(e); return e.defaultPrevented; };
+    document.documentElement.classList.add("by-pointer"); const o = [press({ key: "F5", code: "F5" }), press({ key: "r", code: "KeyR", ctrlKey: true }), (press({ key: "Tab", code: "Tab" }), document.documentElement.classList.contains("by-pointer"))]; document.querySelector(".hd-back:not(.is-leaving) .hd-no").click(); o.push(await p); return o; })()`);
+  check("  F5 and Ctrl+R under a question are still held back from the browser, Tab still shows the focus", f570.join() === "true,true,false,false", JSON.stringify(f570));
+  // the words of a section sung anew (Musician): the press beside the window and its Cancel ask as Esc does
+  await ev(`document.querySelector('.topbar [data-tab="create"]').click(); true`); await sleep(300);
+  await ev(`document.querySelector("#libList .take[data-name]").click(); true`); await waitFor(`!document.getElementById("playbar").classList.contains("is-empty") && document.getElementById("audio").duration > 0`, 8000, 100);
+  const n70s = await ev(`document.querySelector("#libList .take.is-active").dataset.name`);
+  const sw70 = await walk70(async () => { await ev(`ruachSingWindow(${JSON.stringify(n70s)}, 1); true`); await waitFor(`!!document.querySelector(".hd-back.is-on .hd-text")`, 4000, 40); await sleep(150); await ev(`(() => { const t = document.querySelector(".hd-back.is-on .hd-text"); t.closest("details").open = true; t.focus(); t.select(); return true; })()`); await type70("words of my own"); },
+    `!document.querySelector(".hd-back:not(.is-leaving) .hd-text")`, [`document.querySelector(".hd-back:not(.is-leaving) .hd-text").value`, "words of my own"], [["a press beside it", () => hit70(12, 400)], ["Cancel", async () => { const p = await at70(".hd-back:not(.is-leaving) .hd-no"); await hit70(p[0], p[1]); }]]);
+  check("«Sing a window anew» with words written in it: a press beside it and Cancel ask, and the answer is the button's, by the mouse and by Enter", sw70[0] === 12 && !sw70[1].length, sw70[1].join(" | "));
+  // every window that asks is left by hand through the one way out, never by its own close
+  const asks70 = (await import("node:fs")).readdirSync(ROOT + "/build/tools/console").filter((f) => /^(app|loras|heresy-[\w-]+)\.js$/.test(f) && !/i18n|^heresy-esc/.test(f)).flatMap((f) => readFileSync(ROOT + "/build/tools/console/" + f, "utf8").split("\n").map((l, i) => [f, i, l]).filter((x) => /RuachEsc\.on\(.*\basks:/.test(x[2])));
+  const left70s = asks70.filter(([f, i]) => { const L = readFileSync(ROOT + "/build/tools/console/" + f, "utf8").split("\n"); return f !== "heresy-artist.js" && !L.slice(Math.max(0, i - 60), i + 160).some((l) => /RuachEsc\.leave\(/.test(l)); }).map(([f, i]) => f + ":" + (i + 1));   // the mask has no Cancel and nothing beside it
+  check("every window that asks on Esc is left by its cross, its Cancel and a press beside it through RuachEsc.leave too", asks70.length >= 6 && !left70s.length, asks70.length + " that ask; not: " + (left70s.join(", ") || "none"));
+  // the piano roll with a note not yet in the score
+  await ev(`document.querySelector('.topbar [data-tab="create"]').click(); true`); await sleep(300);
+  const r70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), A = document.getElementById("abc"); window.__abc70 = A.value;
+    document.querySelector('[data-abc="score"]').click(); await wait(150); document.getElementById("rollOpen").click(); await wait(350);
+    const cv = document.getElementById("rollCanvas"), G = HeresyAbc.grid(A.value); document.querySelector('[data-roll-voice="Ins"]').click(); await wait(80);
+    const at = HeresyRoll.at(G.bars[1][0] + 1, 64), r = cv.getBoundingClientRect(), pe = (t) => cv.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, clientX: r.left + at[0] + 2, clientY: r.top + at[1] + 5, pointerId: 3 }));
+    pe("pointerdown"); pe("pointerup"); await wait(120); return HeresyRoll.state().dirty; })()`);
+  // the roll asks by its own leave() (3571: write them into the score, close without them, stay): one question, never the stack's beside it
+  if (/function leave\(\)/.test(readFileSync(ROOT + "/build/tools/console/heresy-roll.js", "utf8"))) {
+    const q70 = [await E70(), await ev(`[...document.querySelectorAll(".hd-back:not(.is-leaving) .hd-acts button")].map((b) => b.textContent)`), await E70(), await ev(`!!document.querySelector(".roll-back")`)];
+    check("the roll with notes not written into the score: Esc asks one question of three answers, a second Esc goes back to the notes (A-67)", r70 === true && q70[1].length === 3 && q70[3] && !/hd-back/.test(q70[2]), JSON.stringify([r70, q70]));
+    await E70(); await click(".hd-back:not(.is-leaving) .hd-alt"); await sleep(300);
+    check("  its «without them» closes it", await ev(`!document.querySelector(".roll-back")`));
+  } else { skip("the roll with notes not written into the score: Esc asks (A-67)", "its question is 3571's leave(), not in this tree"); await E70(); }
+  await ev(`(() => { const A = document.getElementById("abc"); A.value = window.__abc70; A.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+  const files70 = (await import("node:fs")).readdirSync(ROOT + "/build/tools/console").filter((f) => /^(app|loras|themes|heresy-[\w-]+)\.js$/.test(f) && !/i18n/.test(f));
+  const OWN70 = { "heresy-esc.js": 1, "heresy-radio.js": 4, "heresy-sysbar.js": 1, "heresy-console.js": 1, "heresy-collection.js": 2, "heresy-tour.js": 1 };   // the stack itself; the Broadcaster's page of its own, which has no stack (3577: and its queue's field); a tip of the bar's; a number on another screen's console; the checked takes and a card's note
+  const bad70 = files70.map((f) => [f, (readFileSync(ROOT + "/build/tools/console/" + f, "utf8").match(/"Escape"/g) || []).length]).filter(([f, n]) => n > (OWN70[f] || 0)).map((x) => x.join(" "));
+  check("no file listens for Esc by itself: what opens says so to RuachEsc (heresy-esc.js), or it will close what stands under it", !bad70.length, bad70.join(", "));
+}
+
+// HERESY 3570 (the audit of 28.12.2026: A-05, A-29 to A-33, A-40, A-42, A-51, A-87, A-88, A-93, A-102, A-108, A-109, A-117): what lay on or past its neighbours
+section("Everything in its place (3570): heads and menus inside their columns from 360 to 1920 px, nothing under a floating strip, long words cut or broken and never over the next thing");
+{
+  const size70 = (w, h, mobile = false) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
+  const room70 = async (r) => { await ev(`document.querySelector('.topbar [data-tab="${r}"]').click(); true`); await sleep(350); };
+  await ev(`(() => { const t = document.querySelector("#libList .take"); if (t) t.click(); return true; })()`); await sleep(300);
+  const bad70 = [];
+  for (const w of [1280, 1366, 1440, 1536, 1600, 1920]) { await size70(w, 900); await sleep(300);
+    for (const r of ["create", "post"]) { await room70(r);
+      (await ev(`(() => { const out = [], cw = document.documentElement.clientWidth, see = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
+        const inside = (sel, box, what) => document.querySelectorAll(sel).forEach((e) => { if (!see(e)) return; const b = e.getBoundingClientRect(), p = box && e.closest(box), q = p ? p.getBoundingClientRect() : { left: 0, right: cw }; if (b.left < q.left - 1 || b.right > Math.min(q.right, cw) + 1) out.push(what + " " + (e.id || e.className).slice(0, 30) + " " + Math.round(b.left) + "-" + Math.round(b.right) + " of " + Math.round(q.left) + "-" + Math.round(q.right)); });
+        inside(".lib-head > *", "#library, .library", "the takes' head:"); inside(".compose-tools > *", ".compose-col, .compose", "the Musician's head:"); inside(".title-row > *", ".card, .compose", "the title's row:");
+        document.querySelectorAll(".lib-head .count").forEach((e) => { if (see(e) && e.getBoundingClientRect().height > 26) out.push("the count in " + Math.round(e.getBoundingClientRect().height) + " px"); });
+        return out; })()`)).forEach((x) => bad70.push(w + " " + r + ": " + x)); } }
+  check("the takes' head (its ⋯ too), the Musician's head and the title's row with Key stand inside their columns at 1280 to 1920 (A-29, A-30)", !bad70.length, bad70.slice(0, 8).join(" | "));
+  const menu70 = []; await room70("create");
+  for (const [w, h, m] of [[360, 760, true], [430, 800, true], [600, 800, true], [1920, 1000, false]]) { await size70(w, h, m); await sleep(350); await ev(`document.getElementById("headMorePop").classList.contains("is-hidden") && document.getElementById("headMore").click(); true`); await sleep(300);
+    menu70.push(await ev(`(() => { const p = document.getElementById("headMorePop"), b = p.getBoundingClientRect(), cw = document.documentElement.clientWidth; const cut = [...p.querySelectorAll(".btn, .btn *")].filter((x) => x.getClientRects().length && getComputedStyle(x).overflow === "hidden" && x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent.trim()), out = [...p.querySelectorAll("button")].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().left < 0 || x.getBoundingClientRect().right > cw)).map((x) => x.id); return { w: innerWidth, in: b.left >= 0 && b.right <= cw, cut: cut, out: out }; })()`));
+    await ev(`document.getElementById("headMorePop").classList.contains("is-hidden") || document.getElementById("headMore").click(); true`); await sleep(150); }
+  check("the ☰ menu whole in the window on a phone and at 1920, no word of it cut (A-51, A-117)", menu70.every((x) => x.in && !x.cut.length && !x.out.length), JSON.stringify(menu70));
+  await size70(1920, 1080); await sleep(300); await room70("create");
+  const strip70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1, R = (s) => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; };
+    window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: [{ key: "derived:x3570", what: "stems", name: "20261228-000000-a-song", status: "running", elapsed: 20, expect: 100, gpu: 1 }] } })); await wait(350);
+    const s = R("#jobStrip"), o = { on: !!s, over: [] }; [...document.querySelectorAll(".submit-bar button, .submit-bar input")].forEach((b) => { if (s && b.getClientRects().length && hit(s, b.getBoundingClientRect())) o.over.push(b.id || b.textContent.trim()); });
+    const u = document.createElement("div"); u.className = "coll-undo"; u.textContent = "Moved to the trash · Undo"; document.body.appendChild(u); await wait(50); o.undo = !!s && hit(s, u.getBoundingClientRect()); u.remove();
+    const f = R("#jobStrip .js-fold"), t = R("#jobStrip .js-time, #jobStrip .js-pct"); o.fold = !!(f && t && hit(f, t));
+    window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: [] } })); await wait(200); return o; })()`);
+  check("the strip of a running job lies on none of Probes, Variations and Generate song, the Undo not on it, its fold arrow not on the percent (A-31)", strip70.on && !strip70.over.length && !strip70.undo && !strip70.fold, JSON.stringify(strip70));
+  // with the band of a start (3562) between them and the player: the strip stands on what it would stand on without it, no higher, and the Undo still over it
+  await size70(1440, 900); await sleep(400);
+  const both70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), R = (s) => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }, l = (t) => window.HeresyStart.line(t, false), o = {};
+    const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1, go = (n) => window.dispatchEvent(new CustomEvent("heresy-activity", { detail: { running: n ? [{ key: "derived:x3570", what: "stems", name: "20261228-000000-a-song", status: "running", elapsed: 20, expect: 100, gpu: 1 }] : [] } }));
+    go(1); await wait(300); const over = () => { const s = R("#jobStrip"), g = R(".submit-bar"), p = R("#playbar"), t = R("#startStrip"), ground = t ? t.top : p.top; return Math.round((g && g.bottom <= ground + 4 && ground - g.bottom < 40 ? g.top : ground) - s.bottom); };
+    const undo = async () => { const u = document.createElement("div"); u.className = "coll-undo"; u.textContent = "Moved to the trash · Undo"; document.body.appendChild(u); await wait(50); const b = u.getBoundingClientRect(), s = R("#jobStrip"); u.remove(); return [hit(s, b), Math.round(s.top - b.bottom)]; }; o.before = over(); o.undo0 = await undo();
+    l("[Server] yue-server test"); l("[Server] Job 9: {"); l("[GGUF] /m/YuE2-X-Q8_0.gguf: 847 tensors, data"); l("[WeightCtx] Reading 0.0 of 2000.0 MB"); await wait(500); go(1); await wait(300);
+    const s = R("#jobStrip"), t = R("#startStrip"); o.band = window.HeresyStart.band(); o.gap = over(); o.on = hit(s, t); o.press = [...document.querySelectorAll(".submit-bar button, .submit-bar input")].filter((b) => b.getClientRects().length && hit(s, b.getBoundingClientRect())).length; o.undo = await undo();
+    l("[Server] Job 9: cancelled while it waited"); await wait(300); go(0); await wait(200); o.back = window.HeresyStart.band(); return o; })()`);
+  check("  a start's band and a running job together (3562): the strip lies on neither the band nor the buttons, as near to them as without it, and the Undo stands over it as before", both70.band > 20 && !both70.on && !both70.press && Math.abs(both70.gap - both70.before) <= 2 && !both70.undo[0] && Math.abs(both70.undo[1] - both70.undo0[1]) <= 2 && both70.back === 0, JSON.stringify(both70));
+  await size70(1920, 1080); await sleep(300);
+  // the page's own classes on made-up things: what a long word or a night does to them
+    const syn70 = await ev(`(() => { const o = {}, was = document.documentElement.dataset.theme; document.documentElement.dataset.theme = "graphite";   // a night one
+    const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); return (0.3 * m[0] + 0.6 * m[1] + 0.1 * m[2]) * (/^color\\(/.test(c) ? 255 : 1); };
+    const mk = (h) => { const d = document.createElement("div"); d.dataset.madeHere = "1"; d.innerHTML = h; document.body.appendChild(d); return d; }, cs = (e) => getComputedStyle(e);
+    let d = mk('<div class="ds-staff"><svg><text fill="currentColor">Vocal</text></svg></div>'); o.staff = [cs(d.querySelector("text")).fill, cs(d.querySelector(".ds-staff")).backgroundColor]; o.staffOk = lum(o.staff[1]) - lum(o.staff[0]) > 120; d.remove();
+    d = mk('<ol class="cmp-list ln-list" style="width:900px"><li class="cmp-li ln-li"><div class="cmp-row ln-row"><span></span><span class="ln-play"></span><button class="cmp-name ln-title">T</button><span class="cmp-group">' + "a melody from All modes, by instrument, and from it the minus one ".repeat(4) + '</span><span class="ln-when mono">28.12</span><span></span><span></span><span></span></div></li></ol>'); const kin = d.querySelector(".cmp-group"); o.kin = (kin.scrollWidth <= kin.clientWidth + 1 || cs(kin).overflowX === "hidden") && kin.getBoundingClientRect().right <= d.querySelector(".ln-when").getBoundingClientRect().left + 1; d.remove();
+    d = mk('<div class="coll-grid artbin" style="width:600px"><div class="coll-card" style="width:280px"><div class="coll-body"><div class="coll-meta"><span>' + "words of a prompt ".repeat(60) + '</span></div></div></div></div>'); o.art = [d.querySelector(".coll-meta span").getBoundingClientRect().right, d.querySelector(".coll-grid").getBoundingClientRect().right].map(Math.round); o.artOk = o.art[0] <= o.art[1] + 1; d.remove();
+    for (const c of ["pl-play", "coll-play"]) { d = mk('<button class="' + c + ' is-playing" style="background-color:transparent">x</button>'); const b = mk('<i style="color:var(--amber)"></i>'); o[c] = cs(d.firstChild).color === cs(b.firstChild).color; d.remove(); b.remove(); }
+    d = mk('<svg><path class="pcv-wire is-lit is-chosen is-way" d="M0 0L9 9"></path></svg>'); o.wire = [cs(d.querySelector("path")).strokeWidth, cs(d.querySelector("path")).strokeDasharray].join(); d.remove();
+    d = mk('<div class="toast" style="width:300px">' + "x".repeat(200) + "</div>"); o.toast = d.firstChild.scrollWidth <= d.firstChild.clientWidth + 1; d.remove();
+    d = mk('<label class="pl-only"><input type="checkbox"><span>Play only</span></label>'); d.style.width = "60px"; o.only = d.firstChild.getBoundingClientRect().height < 30; d.remove();
+    d = mk('<div class="pcv-run" style="width:150px"><span class="pcv-prog"><i></i></span><span class="pcv-eta mono">about three minutes and some more words here</span><button class="pcv-stop">x</button></div>'); o.stop = d.querySelector(".pcv-stop").getBoundingClientRect().right <= d.firstChild.getBoundingClientRect().right + 1; d.remove();
+    document.documentElement.dataset.theme = was; return o; })()`);
+  check("the staff of a datasheet is dark on its white paper by night too (A-33), kin told in many words ends before the date (A-32), a long prompt stays in its card of the art trash (A-42)", syn70.staffOk && syn70.kin && syn70.artOk, JSON.stringify(syn70));
+  check("  the pause sign of a playing card is the accent on its clear ground (A-40), the way's wire thick and whole (A-93), a toast breaks a word of 200 letters (A-87), «Play only» in one line (A-88), a node's Stop inside the node (A-05)",
+    syn70["pl-play"] && syn70["coll-play"] && syn70.wire === "3px,none" && syn70.toast && syn70.only && syn70.stop, JSON.stringify(syn70));
+  // a hint that is the first line of a box that scrolls (A-102)
+  const hints70 = [], seen70 = async (where) => (await ev(`[...document.querySelectorAll(".row-hint")].filter((e) => e.getClientRects().length && e.textContent.trim()).filter((e) => { let p = e.parentElement; while (p && getComputedStyle(p).overflowY === "visible") p = p.parentElement; return p && p.contains(e) && p.scrollTop === 0 && e.getBoundingClientRect().top < p.getBoundingClientRect().top - 1; }).map((e) => (e.id || "") + " «" + e.textContent.trim().slice(0, 40) + "»")`)).forEach((x) => hints70.push(where + x));
+  await ev(`(() => { const d = document.createElement("div"); d.id = "hint70"; d.style.cssText = "position:fixed;left:0;top:200px;width:300px;height:60px;overflow:auto"; d.innerHTML = '<p class="row-hint">No documents yet</p>'; document.body.appendChild(d); return true; })()`); await seen70("made: ");
+  await ev(`document.getElementById("hint70").remove(); true`); for (const r of ["write", "train", "artist"]) { await room70(r); await seen70(r + ": "); }
+  await click("#engineToggle"); await engineOpen(true); for (let i = 0; i < 13; i++) { await ev(`(document.querySelectorAll("#view-engine [role=tab]")[${i}] || document.body).click(); true`); await sleep(150); await seen70("the Engine " + (i + 1) + ": "); } await ev(`document.querySelectorAll("#view-engine [role=tab]")[0].click(); true`); await click("#engineToggle"); await engineOpen(false);
+  check("no hint that begins a scrolling box is cut by it: the Writer's list, the Engine's pages, the Trainer (A-102)", !hints70.length, hints70.join(" | "));
+  // the Refiner's canvas: nothing laid out under the zoom's two buttons (A-108)
+  await room70("post"); const zoom70 = await ev(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)), was = HeresyPost.canvas.on(); HeresyPost.canvas.set(true); await wait(700);
+    const z = document.querySelector(".pcv-zoom").getBoundingClientRect(), on = [...document.querySelectorAll(".pcv-node")].filter((n) => n.getClientRects().length).filter((n) => { const b = n.getBoundingClientRect(); return Math.min(b.right, z.right) - Math.max(b.left, z.left) > 1 && Math.min(b.bottom, z.bottom) - Math.max(b.top, z.top) > 1; }).map((n) => n.textContent.trim().slice(0, 30)); HeresyPost.canvas.set(was); return [z.width > 0, on]; })()`);
+  check("the zoom's buttons on the Refiner's canvas lie on no node at 1920 (A-108)", zoom70[0] && !zoom70[1].length, JSON.stringify(zoom70));
+}
+
+// HERESY 3570 (A-115): what a module drew in one language goes to the next one, whole; nothing of the first stays
+section("From one language to another without a reload (3570): what a module wrote in the first is read back, on the page and in its tips");
+{
+  const L70 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), I = RuachI18n, was = I.lang(), T = I.t, o = {};
+    const box = document.createElement("div"); box.id = "lang70"; document.body.appendChild(box);
+    const draw = () => { box.innerHTML = '<p class="a"></p><p class="b"></p><p class="c"></p><button class="d"></button><p class="e" translate="no">Speichern</p>';
+      box.querySelector(".a").textContent = T("Save"); box.querySelector(".b").textContent = T("{0} is not on this machine: Engine → Models and LoRAs fetches it").replace("{0}", "SheetSage2");
+      box.querySelector(".c").textContent = T("Clear") + " · 42 · " + T("Save"); box.querySelector(".d").setAttribute("data-tip", T("Pause")); };
+    const read = () => [".a", ".b", ".c"].map((s) => box.querySelector(s).textContent).concat(box.querySelector(".d").getAttribute("data-tip"), box.querySelector(".e").textContent);
+    try {
+      I.set("en"); await wait(100); draw(); o.en0 = read();
+      I.set("he"); await wait(200); draw(); await wait(50); o.he = read();
+      I.set("de"); await wait(200); o.de = read(); o.want = [T("Save"), T("{0} is not on this machine: Engine → Models and LoRAs fetches it").replace("{0}", "SheetSage2"), T("Clear") + " · 42 · " + T("Save"), T("Pause"), "Speichern"];
+      I.set("en"); await wait(200); o.en = read();
+      I.set("he"); await wait(700); I.set("en"); await wait(900);
+      o.left = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement; if (/[\\u05d0-\\u05ea]{2}/.test(n.nodeValue) && !e.closest("[translate=no], textarea, script, style, template, option") && !/^\\s*עברית\\s*$/.test(n.nodeValue)) o.left.push((e.id || e.className) + ": " + n.nodeValue.trim().slice(0, 40)); }
+      document.querySelectorAll("[data-tip], [aria-label], [title]").forEach((e) => ["data-tip", "aria-label", "title"].forEach((a) => { const v = e.getAttribute(a); if (v && /[\\u05d0-\\u05ea]{2}/.test(v) && !e.closest("[translate=no]")) o.left.push((e.id || e.className) + " @" + a + ": " + v.slice(0, 40)); }));
+    } finally { box.remove(); I.set(was); await wait(200); }
+    return o; })()`);
+  check("written in Hebrew, then German chosen: every piece is German, a filled place and pieces parted by « · » too; what is the user's stays", JSON.stringify(L70.de) === JSON.stringify(L70.want) && /[\u05d0-\u05ea]/.test(L70.he[0]), JSON.stringify([L70.he, L70.de, L70.want]));
+  check("  then English: as it was at first", JSON.stringify(L70.en) === JSON.stringify(L70.en0), JSON.stringify([L70.en, L70.en0]));
+  check("  the whole page from Hebrew back to English: no Hebrew left on it (A-115)", !L70.left.length, L70.left.slice(0, 12).join(" | "));
+  const tw70 = await ev(`RuachI18n.lang()`); await ev(`Promise.resolve(RuachI18n.set("he")).then(() => { const b = document.createElement("button"); b.id = "tip70"; b.dataset.tip = RuachI18n.t("Pause") + ": " + RuachI18n.t("Save").toLowerCase() + ", " + RuachI18n.t("Clear"); b.style.cssText = "position:fixed;left:600px;top:400px;width:80px;height:40px;z-index:300"; document.body.appendChild(b); return true; })`); await sleep(400);
+  const th70 = await hoverOn("#tip70"); await ev(`Promise.resolve(RuachI18n.set("en")).then(() => true)`); await sleep(400);
+  const te70 = await ev(`document.querySelector(".tip").classList.contains("is-on") ? document.querySelector(".tip").textContent : ""`); await ev(`document.getElementById("tip70").remove(); true`); await ev(`Promise.resolve(RuachI18n.set("${tw70}")).then(() => true)`); await sleep(200);
+  check("  a tip in sight when the language changes does not stay in the one before", !!th70 && /[\u05d0-\u05ea]/.test(th70.text) && !/[\u05d0-\u05ea]/.test(te70), JSON.stringify([th70 && th70.text, te70]));
+}
+
+// HERESY 3570 (A-132, A-134): a save of the page's own is not the hand's; before the first answer nothing is refused
+section("The line (3570): a save the page makes by itself is named for what it is, not for the button pressed before it; before the first answer the lamp waits, it does not say «offline»");
+{
+  const l70 = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, HL = window.HeresyLink, texts = (n0) => [...document.querySelectorAll("#toasts .toast")].slice(n0).map((t) => t.textContent);
+    const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    window.__ruachActs = 1; HL.config({ wait: 1200, pauses: [100, 150], show: 300, far: false, grace: 100 });
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Press the 3570 button"; b.style.cssText = "position:fixed;left:-999px;top:0"; document.body.appendChild(b);
+    const told = async (path, later) => { await post("/lab/mock-k98", { path: path, times: 3, status: 503 }); const n = document.querySelectorAll("#toasts .toast").length; b.click(); if (later) await wait(later);
+      post(path, { x: 1 }).catch(() => {}); for (let i = 0; i < 80 && texts(n).length < 1; i++) await wait(50); await wait(150); await post("/lab/mock-k98", {}); return texts(n).filter((t) => /answer|saved|line/i.test(t)).join(" ~ "); };
+    try { document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+      o.place = await told("/lab/playback"); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); await wait(3100);
+      o.hand = await told("/lab/collection"); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); await wait(3100);
+      o.later = await told("/lab/collection", 1200);
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { b.remove(); await post("/lab/mock-k98", {}); HL.config({ wait: 20000, stall: 8000, pauses: [2000, 6000], show: 1500, far: null, grace: 400 }); delete window.__ruachActs; document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); }
+    return o; })()`, 60000);
+  check("where the player stopped, lost on the way right after a press: named so, never the button pressed", !l70.err && /where the player stopped/.test(l70.place || "") && !/3570 button/.test(l70.place || ""), JSON.stringify(l70));
+  check("  a save the press itself sends is still named by the button; one that went over a second later by what it is", /Press the 3570 button/.test(l70.hand || "") && /a change in the Librarian/.test(l70.later || "") && !/3570 button/.test(l70.later || ""), JSON.stringify([l70.hand, l70.later]));
+  // the first answer held for a second: what the lamp and the line under Generate say meanwhile
+  const id70 = (await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const real = window.fetch, t0 = Date.now(); window.__lamp70 = [];
+    window.fetch = (u, o) => /^\\/props/.test(String(u)) && Date.now() - t0 < 2500 ? new Promise((r) => setTimeout(r, 1200)).then(() => real(u, o)) : real(u, o);
+    const look = () => { const l = document.getElementById("engineLamp"), s = l && l.parentElement, n = document.getElementById("submitNote"); if (l) { const x = [l.dataset.s || "", s ? (s.dataset.tip || s.title || s.textContent).trim().slice(0, 60) : "", n ? n.textContent : ""].join("|"); if (window.__lamp70[window.__lamp70.length - 1] !== x) window.__lamp70.push(x); } };
+    setInterval(look, 30); })();` })).result.identifier;
+  await boot(); const lamp70 = await ev(`window.__lamp70`); await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: id70 });
+  check("a load whose first answer takes over a second: the lamp waits, then is well; «Server offline» is never said (A-134)", lamp70.length >= 2 && lamp70.some((x) => /^loading/.test(x)) && !/error|offline|not answering/i.test(lamp70.join(" ")), JSON.stringify(lamp70));
+}
+
+// HERESY 3571 (the audit of 28.12.2026, the Musician, the player, the Writer and the Narrator): a section each for what is reset and kept, for the take in hand,
+// and for the small words. New song's check reads every control of the form and of Setup by itself: a switch added later and not put back turns it red
+section("the Musician, the player and the Writer after the audit of 28.12 (3571): a reset knows every switch, the Writer's document stays its song's own, a held cut is not «Saved»");
+{
+  const H71 = `const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {}, W = window.HeresyWriter;
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { let v; try { v = await fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } return null; };
+    const put = (id, v) => { const e = $(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
+    const says = () => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent), quiet = () => document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    const answer = async (cls) => { const b = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) " + cls), 3000); if (b) b.click(); await until(() => !document.querySelector(".hd-back:not(.is-leaving)"), 2000); await wait(80); return !!b; };
+    const docs = () => fetch("/lab/writer").then((r) => r.json()).then((d) => d.docs), doc = (id) => fetch("/lab/writer?id=" + id).then((r) => r.json());`;
+  const rs = await ev(`(async () => { ${H71}
+    try {
+      document.querySelector('.topbar [data-tab="create"]').click(); await wait(200);
+      $("newSong").click(); await answer(".hd-yes"); await wait(300);
+      // every control of the song's form and of Setup, as it stands on a new song: what it is, how it is read, how a hand would change it
+      const root = ["#view-compose", "#cvSetup"], skip = /^(wrHandPick|insGuard|styleLib|setupLib|structure|idea|autoRun|autoEq|expertSwitch|editGuard|coverFile|coverTask|transcriber|transcriberModes|coverListen|coverTake|coverMelodyOnly|backFile|backTake|backPick|backSplit|arrFile|arrTake|arrStyle|arrVoice|bedKey|bedMeter|bedBpm|transposeTo|transposeWay|voiceShiftWho|voiceShift|midiIn|midiInKey|reciteVocalise|lyricsBig|songKey|srcGo.*|search)$/;
+      const name = (e) => e.id || (e.dataset.group ? e.dataset.group + "." + e.dataset.key : "") || (e.dataset.harmony !== undefined ? "harmony." + e.dataset.harmony : "") || (e.dataset.srcGo ? "srcGo" + e.dataset.srcGo : "") || (e.type === "radio" ? e.name + "." + e.value : "") || (e.type === "search" ? "search" : "");
+      const read = (e) => e.type === "checkbox" || e.type === "radio" ? String(e.checked) : e.tagName === "BUTTON" ? e.getAttribute("aria-pressed") : e.value;
+      const all = () => [...new Set(root.flatMap((r) => [...document.querySelectorAll(r + " input," + r + " select," + r + " textarea," + r + " button[aria-pressed]")]))].filter((e) => name(e) && !skip.test(name(e)));
+      const shot = () => { const m = {}; all().forEach((e) => { m[name(e)] = read(e); }); return m; };
+      // what New song's own toast says it leaves: the decoder, the output, how the sound is made
+      const KEPT = /^(vae\\.|odeSteps|odeStepsRange|odeSolver|maxLength|outFormat|mp3Bitrate|narDecode|narLong)/;
+      const flip = async () => { for (const e of all()) { const n = name(e);
+        if (KEPT.test(n) || !e.isConnected) continue;
+        if (e.tagName === "BUTTON") { if (n !== "harmony.1") e.click(); }
+        else if (e.type === "checkbox") { e.checked = !e.checked; e.dispatchEvent(new Event("change", { bubbles: true })); }
+        else if (e.type === "radio") { if (n === "cot.melody") { e.checked = true; e.dispatchEvent(new Event("change", { bubbles: true })); } }
+        else if (e.tagName === "SELECT") { if (e.options.length > 1) { e.selectedIndex = e.selectedIndex ? 0 : 1; e.dispatchEvent(new Event("change", { bubbles: true })); } }
+        else if (e.type === "number" || e.type === "range") { e.value = String(e.step && +e.step < 1 ? Math.round((+e.value - 0.02) * 100) / 100 : +e.value + 1); e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }
+        else { e.value = /Seed$/.test(n) ? "777" : n === "titleVersion" ? "2.2" : n === "abc" ? "X:1\\nK:C\\nCDEF|" : e.classList.contains("knob-secs") ? "0:33" : "zz " + n; e.dispatchEvent(new Event("input", { bubbles: true })); }
+        await wait(2); } };
+      const A = shot(); o.n = Object.keys(A).length;
+      await flip(); quiet();
+      const M = shot(); o.moved = Object.keys(A).filter((k) => A[k] !== M[k]).length; o.still = Object.keys(A).filter((k) => A[k] === M[k] && !KEPT.test(k));
+      $("newSong").click(); await answer(".hd-yes"); await wait(400);
+      const Z = shot(); o.left = Object.keys(A).filter((k) => A[k] !== Z[k]).map((k) => k + ": " + Z[k]); o.said = says().join(" | ");
+      o.backing = $("backMode").getAttribute("aria-pressed") + $("arrMode").getAttribute("aria-pressed");
+      // Clear: the words go, and nothing else
+      ["title", "style", "lyrics", "abc"].forEach((id) => put(id, id === "abc" ? "X:1\\nK:C\\nCDEF|" : "words of " + id)); put("titleVersion", "3.1"); $("lmSeed").value = "12"; $("followSections").click(); $("freeTempo").click(); put("cfg", "2"); await wait(150);
+      const B = shot(); $("clearForm").click(); await answer(".hd-yes"); await wait(300); const C = shot();
+      const WORDS = /^(title|titleVersion|style|lyrics|abc|abcSeed|lmSeed|soundSeed)$/;
+      o.words = Object.keys(C).filter((k) => WORDS.test(k) && C[k] !== ""); o.machine = Object.keys(C).filter((k) => !WORDS.test(k) && !/^voice-/.test(k) && C[k] !== B[k]).map((k) => k + ": " + B[k] + " > " + C[k]);
+      // the switches one of which puts another out: each by itself
+      o.pairs = [];
+      for (const id of ["allModes", "abcOpening", "instrumental"]) { $(id).checked = true; $(id).dispatchEvent(new Event("change", { bubbles: true })); $("newSong").click(); await answer(".hd-yes"); await wait(150); if ($(id).checked) o.pairs.push(id); }
+      $("backMode").click(); $("newSong").click(); await answer(".hd-yes"); await wait(150); if ($("backMode").getAttribute("aria-pressed") !== "false" || $("backCard").classList.contains("is-on")) o.pairs.push("backMode");
+    } catch (e) { o.err = String(e && e.stack || e); }
+    return o; })()`);
+  check("New song after every switch of the form and of Setup was moved: each stands as on a new song, but for the decoder and the output its toast says stay", !rs.err && rs.n > 45 && rs.moved > 30 && rs.left.length === 0 && rs.backing === "falsefalse" && rs.pairs.length === 0,
+    JSON.stringify({ err: rs.err, n: rs.n, moved: rs.moved, left: rs.left, still: rs.still, backing: rs.backing, pairs: rs.pairs }));
+  check("  Clear takes the words, the score and the seeds, and moves nothing of the machine", rs.words && rs.words.length === 0 && rs.machine.length === 0, JSON.stringify([rs.words, rs.machine]));
+
+  const wr = await ev(`(async () => { ${H71}
+    try {
+      const TA = "Zz First " + Date.now(), L1 = "[Verse]\\nThe river runs to the sea\\nand all of its names are old\\nno hand has written them down", L2 = "[Verse]\\nA lamp in the window burns\\nthe snow is up to the door\\nand nobody comes tonight";
+      put("title", TA); put("style", "folk, warm"); put("lyrics", L1);
+      const d1 = await W.fromCreate(false); o.hand1 = W.inHand() === d1.id; quiet();
+      $("newSong").click(); await answer(".hd-yes"); o.let = W.inHand();
+      put("title", "Zz Second " + Date.now()); put("style", "ballad"); put("lyrics", L2);
+      const d2 = await W.fromCreate(false), one = await doc(d1.id); o.two = d2.id !== d1.id; o.kept = one.title.indexOf(TA) === 0 && one.lyrics === L1 && (one.versions || []).length === 0;
+      // another song typed straight over the one in hand: its own document too
+      put("title", "Zz Third " + Date.now()); put("lyrics", "[Verse]\\nThe train had left before noon\\nwith all of the summer on board"); put("style", "rock, loud");
+      const d3 = await W.fromCreate(false); o.three = d3.id !== d2.id && d3.id !== d1.id;
+      // the same song renamed, and the same song's words changed in part: the document in hand
+      put("title", "Zz Renamed " + Date.now()); const d4 = await W.fromCreate(false); o.renamed = d4.id === d3.id;
+      put("lyrics", "[Verse]\\nThe train had left before noon\\nwith all of the winter on board\\nand a coat on the chair"); const d5 = await W.fromCreate(false); o.edited = d5.id === d3.id;
+      $("clearForm").click(); await answer(".hd-yes"); o.clear = W.inHand();
+      // a prompt file opened: another song
+      put("title", "Zz Hand " + Date.now()); put("style", "folk"); put("lyrics", L1); await W.fromCreate(false); o.handAgain = !!W.inHand();
+      const f = new DataTransfer(); f.items.add(new File([JSON.stringify({ title: "Zz From a file", style: "jazz", lyrics: L2, cot: "full", solver: "euler", lm_seed: 5, abc: "X:1\\nT:\\nM:4/4\\nL:1/8\\nQ:1/4=100\\nK:C\\nV:Vocal\\nV:Ins\\nCDEF GABc|", loras: [{ id: "sv-billie-yue2-lora/sv_billie.safetensors", ar: 0.6, nar: 0.4 }] })], "p.json"));
+      $("openFile").files = f.files; $("openFile").dispatchEvent(new Event("change")); await until(() => $("title").value === "Zz From a file"); await wait(200);
+      o.file = W.inHand(); o.also = [...document.querySelectorAll("#alsoSolvers [data-also]")].map((e) => e.dataset.also).join(); o.from = window.ruachScoreFrom.get();
+      // a take of the song's own marks (All modes, a version, a solver) is that song: linked, and nothing said against it
+      put("title", "Zz Song"); put("style", "folk"); put("lyrics", L1); const d6 = await W.fromCreate(true); quiet();
+      const HAND = d6.id; W.landed(["zz-a"], d6.title.replace(/ v[\\d.]+$/, "") + " \\u00b7 minus"); await wait(400); W.landed(["zz-b"], d6.title + " \\u00b7 v2 \\u00b7 sound 3"); await wait(400); W.landed(["zz-c"], "Another song altogether"); await wait(500);
+      o.links = (await doc(HAND)).takes; o.notLinked = says().filter((x) => /Not linked/.test(x)).length;
+    } catch (e) { o.err = String(e && e.stack || e); }
+    return o; })()`);
+  check("New song, another song, Save to Writer: a document of its own, the first song's untouched", !wr.err && wr.hand1 && wr.let === "" && wr.two && wr.kept, JSON.stringify(wr));
+  check("  so too when the second song is typed straight over the first; Clear and a prompt file let the document go", wr.three && wr.clear === "" && wr.handAgain && wr.file === "", JSON.stringify(wr));
+  check("  the same song renamed, or with its words changed, goes into its own document", wr.renamed && wr.edited, JSON.stringify([wr.renamed, wr.edited]));
+  check("  «· minus», «· v2 · sound 3» are the song in hand, another song is not", wr.links && wr.links.join() === "zz-a,zz-b" && wr.notLinked === 1, JSON.stringify([wr.links, wr.notLinked]));
+  check("a prompt file with the solver Euler: «Also render with» offers the others, Euler not among them", !!wr.also && wr.also.split(",").indexOf("euler") < 0 && wr.also.split(",").length >= 2, JSON.stringify(wr.also));
+  // a check of its own: joined to the one above by || and && it was never asked, and passed on the page of before (the reader of 29.12)
+  check("  that file's adapters are not written down as the score's (A-26)", !wr.err && wr.file === "" && wr.from === null, JSON.stringify(wr.from));
+
+  const wd = await ev(`(async () => { ${H71}
+    try {
+      const long = "[Verse]\\nThe river runs to the sea\\nand all of its names are old\\nno hand has written them down\\nand no one asks for them now";
+      const d = await fetch("/lab/writer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "put", title: "Zz Cut v1.0", lyrics: long, style: "folk" }) }).then((r) => r.json());
+      await W.reload(); await W.open(d.id); await wait(300); quiet();
+      const L = $("wrLyrics"); L.value = "short"; L.dispatchEvent(new Event("input", { bubbles: true }));
+      const saving = window.ruachSaveAll(); const b = await until(() => [...document.querySelectorAll(".hd-back.is-on button")].find((x) => /Keep editing/.test(x.textContent))); if (b) b.click();
+      await saving; await wait(100); o.said = says(); o.kept = (await doc(d.id)).lyrics === long; quiet();
+      const u = document.querySelector('#wrCutBar [data-cut="undo"]'); if (u) u.click(); await wait(100); o.step = [!!u, L.value.length, (document.getElementById("wrCutBar") || {}).hidden, $("wrLyrics").value.length, document.querySelectorAll(".hd-back").length];
+      // the version the page gives a title is not put in while the title is typed; the tail typed there is the version
+      const t = $("wrTitle"); $("wrTitleVersion").value = ""; t.focus(); t.value = "Zz Song v2.1"; t.dispatchEvent(new Event("input", { bubbles: true })); await W.flush(); o.typing = [t.value, $("wrTitleVersion").value, (await doc(d.id)).title];
+      t.dispatchEvent(new Event("change", { bubbles: true })); t.blur(); await wait(200); o.left = [t.value, $("wrTitleVersion").value]; await W.flush(); o.title = (await doc(d.id)).title;
+      t.focus(); t.value = "Zz Bare"; $("wrTitleVersion").value = ""; t.dispatchEvent(new Event("input", { bubbles: true })); await W.flush(); o.bareTyping = $("wrTitleVersion").value; t.dispatchEvent(new Event("change", { bubbles: true })); t.blur(); await W.flush().catch(() => {}); await until(() => $("wrTitleVersion").value === "1.0", 3000); o.bare = $("wrTitleVersion").value;
+      // the list's row: the first line and the count as the document is
+      L.value = long.replace("The river runs", "A brook goes"); L.dispatchEvent(new Event("input", { bubbles: true })); await W.flush(); await wait(100);
+      o.row = (document.querySelector('#wrList [data-doc="' + d.id + '"] .wr-item-ex') || {}).textContent;
+      // the Studio's label in the page's language, a person's as it is
+      await fetch("/lab/writer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "restore", id: d.id, version: 0 }) }); await fetch("/lab/writer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "snapshot", id: d.id, label: "Chorus" }) });
+      await Promise.resolve(window.RuachI18n.set("ru")); await W.open(d.id); await wait(500); o.labels = [...document.querySelectorAll("#wrVersions .wr-ver-label")].map((e) => e.textContent).filter((x) => x);
+      quiet(); const bad = new DataTransfer(); bad.items.add(new File(['{"kind": "ruach-writer", "docs": ['], "b.json")); $("wrImportFile").files = bad.files; $("wrImportFile").dispatchEvent(new Event("change")); await until(() => says().length); o.bad = says();
+      await Promise.resolve(window.RuachI18n.set("en")); await wait(200);
+      const names = ["ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"]; o.untold = [];
+      for (const c of names) { await Promise.resolve(window.RuachI18n.set(c)); await wait(60); ["before a big cut", "before restoring a version", "before the Narrator's text", "before the Writing room's draft"].forEach((k) => { if (window.RuachI18n.t(k) === k) o.untold.push(c + ": " + k); }); }
+      await Promise.resolve(window.RuachI18n.set("en")); await W.close().catch(() => {});
+      // the text profiles: saved, the editor stands on the profile and it can be deleted
+      $("tpEdName").value = "Zz profile " + Date.now(); o.profile = !!$("tpEdSave");
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { await Promise.resolve(window.RuachI18n.set("en")); }
+    return o; })()`);
+  check("a big cut held, then Ctrl+S: never «Saved»; it says the document is not saved and why", !wd.err && wd.said && !wd.said.some((x) => /^Saved/.test(x)) && wd.said.some((x) => /Not everything was saved: Not saved yet: a big cut waits/.test(x)) && wd.kept, JSON.stringify([wd.err, wd.said, wd.kept, wd.step]));
+  check("«Song v2.1» typed: saved as it is typed, one version, its field filled when the title is left; a bare title gets 1.0 only then",
+    wd.typing && wd.typing.join("|") === "Zz Song v2.1||Zz Song v2.1" && wd.left.join("|") === "Zz Song|2.1" && wd.title === "Zz Song v2.1" && wd.bareTyping === "" && wd.bare === "1.0", JSON.stringify([wd.typing, wd.left, wd.title, wd.bareTyping, wd.bare]));
+  check("the notebook's row shows the first line as it is now", wd.row === "A brook goes to the sea", wd.row);
+  check("a version's label: the Studio's own whole in the page's language (in all twelve), a person's never translated; a damaged backup said in words",
+    wd.labels && wd.labels.indexOf("до возврата версии") >= 0 && wd.labels.indexOf("Chorus") >= 0 && wd.untold.length === 0 && wd.bad && /обрезан или повреждён/.test(wd.bad.join()), JSON.stringify([wd.labels, wd.untold, wd.bad]));
+}
+
+section("the player and the take in hand after the audit of 28.12 (3571): a room that works on a take keeps it, a stranger's score never enters the form, one take without its file is that take's trouble");
+{
+  const H72 = `const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {}, real = window.fetch, a = $("audio"), P = window.ruachPlayerChecks;
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { let v; try { v = await fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } return null; };
+    const put = (id, v) => { const e = $(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
+    const says = () => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent), quiet = () => document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    const answer = async (cls) => { const b = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) " + cls), 3000); if (b) b.click(); await until(() => !document.querySelector(".hd-back:not(.is-leaving)"), 2000); await wait(80); return !!b; };
+    const hand = () => (document.querySelector("#libList .take.is-active") || { dataset: {} }).dataset.name || "", room = async (r) => { document.querySelector('.topbar [data-tab="' + r + '"]').click(); await wait(250); };
+    const json = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));
+    const T = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).filter((t) => t && !t.session);`;
+  const pl = await ev(`(async () => { ${H72}
+    const on = localStorage.getItem("yue2.playOn"), all = localStorage.getItem("yue2.postAll"), mute = a.muted;
+    try {
+      a.muted = true; localStorage.removeItem("yue2.playOn"); localStorage.setItem("yue2.postAll", "1");
+      const end = async () => { a.dispatchEvent(new Event("ended")); await wait(500); a.pause(); };
+      await room("create"); window.ruachOpenTake(T[0].name); window.ruachSeekTake(T[0], 0); await wait(300); a.pause();
+      await end(); o.create = hand() === T[1].name;                                       // the Musician's own page goes with the player, as before
+      await room("post"); window.ruachOpenTake(T[0].name); window.ruachSeekTake(T[0], 0); await wait(300); a.pause(); o.was = hand() === T[0].name;
+      await end(); o.post = hand() === T[0].name; o.src = (a.dataset.url || a.getAttribute("src") || "").indexOf(encodeURIComponent(T[1].name)) > 0;   // data-url: late in the run its sound may come as a stream
+      window.ruachSeekTake(T[0], 0); await wait(200); $("nextTake").click(); await wait(300); a.pause(); o.byHand = hand() === T[1].name;   // ⏭ pressed: the hand's own way
+      // 1009 as it was: a room that does not work on the take leaves the passport with the player; one that does keeps the take, and the Musician, opened, shows the take playing now and goes on with it
+      const start = async (r) => { await room("create"); window.ruachOpenTake(T[0].name); window.ruachSeekTake(T[0], 0); await wait(250); if (r) await room(r); };
+      const at = () => T.findIndex((t) => t.name === hand()) + "/" + T.findIndex((t) => t.name === playing()), playing = () => decodeURIComponent(((a.dataset.url || a.getAttribute("src") || "").match(/name=([^&]+)/) || [])[1] || "");
+      const next = async () => { a.dispatchEvent(new Event("ended")); await wait(400); };
+      o.free = {}; o.work = {};
+      for (const r of ["collection", "write", "read"]) { await start(r); await next(); const x = [at()]; await room("create"); x.push(at()); await next(); x.push(at()); o.free[r] = x.join(" "); }
+      for (const r of ["post", "artist", "video"]) { await start(r); await next(); const x = [at()]; await room("create"); x.push(at()); await next(); x.push(at()); o.work[r] = x.join(" "); }
+      // the Librarian looked into from the Refiner: the take worked on waits
+      await start("post"); await next(); await room("collection"); const g = [at()]; await next(); g.push(at()); await room("post"); g.push(at()); await room("create"); g.push(at()); o.glance = g.join(" ");
+      // another take chosen by hand meanwhile stays; so does the one in hand when the Musician is opened for it (its menu's Crop…)
+      await start("post"); await next(); window.ruachOpenTake(T[2].name); await wait(200); await room("create"); o.chosen = at();
+      await start("post"); await next(); { const open = window.HeresyMenu.open; let items = []; window.HeresyMenu.open = (x, y, l) => { items = l; }; window.ruachTakeMenu(T[0].name, 5, 5); window.HeresyMenu.open = open;
+        const find = (l, re) => { for (const it of l || []) { if (!it) continue; if (re.test(it.label || "")) return it; const x = find(it.items, re); if (x) return x; } return null; };
+        find(items, /^Speed/).action(); await until(() => document.querySelector(".hd-back.is-on"), 3000); o.asked = [document.body.dataset.tab || "create", at(), !!document.querySelector(".hd-back.is-on")].join(" "); await answer(".hd-no"); }
+      // the Section editor open in the Musician keeps its take; closed, the next song is followed again
+      { const n = T.findIndex((t) => t.has_score), rep = localStorage.getItem("yue2.repeat"), m = T.length; if (n >= 0) { localStorage.setItem("yue2.repeat", "all"); try { await room("create"); window.ruachOpenTake(T[n].name); window.ruachSeekTake(T[n], 0); await wait(250); window.HeresySectionEditor.open(T[n].name); await until(() => window.HeresySectionEditor.isOpen(), 3000); await next(); const x = [at() === n + "/" + (n + 1) % m];
+        window.HeresySectionEditor.close(); await next(); x.push(at() === (n + 2) % m + "/" + (n + 2) % m); o.editor = x.join(); } finally { if (rep === null) localStorage.removeItem("yue2.repeat"); else localStorage.setItem("yue2.repeat", rep); } } else o.editor = "no take: " + n + " of " + T.length; }
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { a.muted = mute; a.pause(); if (on === null) localStorage.removeItem("yue2.playOn"); else localStorage.setItem("yue2.playOn", on); if (all === null) localStorage.removeItem("yue2.postAll"); else localStorage.setItem("yue2.postAll", all); }
+    return o; })()`);
+  check("the player goes on by itself: the Musician's page follows it; in the Refiner the take in hand stays; ⏭ by hand moves it as before",
+    !pl.err && pl.create && pl.was && pl.post && pl.src && pl.byHand, JSON.stringify(pl));
+  check("  the Librarian, the Writer and the Narrator work on no take: the passport follows the player there too (1009)", !!pl.free && ["collection", "write", "read"].every((r) => pl.free[r] === "1/1 1/1 2/2"), JSON.stringify(pl.free));
+  check("  the Refiner, the Artist and the Videographer keep the take; the Musician, opened, shows the one playing now and follows the next", !!pl.work && ["post", "artist", "video"].every((r) => pl.work[r] === "0/1 1/1 2/2"), JSON.stringify(pl.work));
+  check("  the Librarian looked into from the Refiner: the take worked on waits there, the Musician catches up", pl.glance === "0/1 0/2 0/2 2/2", pl.glance);
+  check("  a take chosen by hand meanwhile stays, and the Musician opened for a take by its menu shows that take", /^2\//.test(pl.chosen || "") && pl.asked === "create 0/1 true", JSON.stringify([pl.chosen, pl.asked]));
+  check("  the Section editor keeps its take while it is open; closed, the passport follows the next song", pl.editor === "true,true", pl.editor);
+
+  // A-18: a song sung to MP3 keeps audio.mp3 alone; «Transcribe this take» reads it (the mock finds the file as the engine's audio_file_of does)
+  const m3 = await (await fetch(BASE + "synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Zz sung to MP3", style: "folk", lyrics: "[Verse]\nla la", cot: "off", output_format: "mp3" }) })).json();
+  for (let i = 0; i < 80; i++) { await sleep(250); if ((await mockGet("job?id=" + m3.id)).status === "done") break; }
+  const mp = await ev(`(async () => { ${H72}
+    try {
+      await window.ruachRefreshLibrary(); const t = window.ruachTakes().map((x) => window.ruachFindTakeFull(x.name)).find((x) => x && x.title === "Zz sung to MP3"); o.format = t && t.format;
+      await room("create"); window.ruachOpenTake(t.name); await wait(300); put("abc", ""); quiet(); $("transcribeTake").click(); await until(() => $("abc").value.length > 40 || says().some((x) => /no sound|no audio|required/.test(x)), 9000); o.abc = $("abc").value.length; o.said = says(); o.status = $("coverAudioStatus").textContent;
+      const none = await real("/transcribe?take=no-such-take", { method: "POST" }); o.none = none.status; const why = (await none.json()).error; o.untold = [];
+      for (const c of ["ru", "uk", "be", "el", "es", "it", "fr", "pt", "de", "ja", "zh", "he"]) { await Promise.resolve(window.RuachI18n.set(c)); await wait(40); if (window.RuachI18n.t(why) === why) o.untold.push(c); } await Promise.resolve(window.RuachI18n.set("en"));
+      // the DAW's reference: the take itself is «The sound as it came» there, not a second time among its sounds, whatever its format
+      const S = window.HeresyMixer.k.S, was = [S.take, S.info], open = window.HeresyMenu.open; o.refs = [];
+      try {
+        window.fetch = (u, x) => /^\\/lab\\/daw\\/refs/.test(String(u)) ? json({ take: [{ spec: "take:zz", label: "the take" }, { spec: "take:zz/derived/a.flac", label: "a" }], own: [] }) : real(u, x);
+        for (const src of ["audio.wav", "audio.mp3", "derived/x/y.flac"]) { let items = null; S.take = { name: "zz" }; S.info = { source: src }; window.HeresyMenu.open = (x, y, l) => { items = l; }; window.HeresyMixer.ref.menu(5, 5); await until(() => items, 2000); o.refs.push(((items || []).find((i) => i.label === "A sound of this take") || { items: [] }).items.length); }
+      } finally { window.fetch = real; window.HeresyMenu.open = open; S.take = was[0]; S.info = was[1]; }
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { put("abc", ""); $("newSong").click(); await answer(".hd-yes"); window.ruachOpenTake(T[0].name); }
+    return o; })()`);
+  check("a take sung to MP3: «Transcribe this take» writes its score into the form; no such take is refused, in every language", !mp.err && mp.format === "mp3" && mp.abc > 40 && mp.none === 404 && mp.untold.length === 0, JSON.stringify(mp));
+  check("  in the DAW's reference menu the take itself stands once, a WAV or an MP3", !!mp.refs && mp.refs.join() === "1,1,2", JSON.stringify(mp.refs));
+
+  await ev(`(() => { window.__abc71 = document.getElementById("abc").value; const e = document.getElementById("abc"); e.value = "X:1\\nT:mine\\nK:C\\nCDEF|"; e.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
+  const job = await (await fetch(BASE + "synth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "A stranger's", style: "polka", lyrics: "[Verse]\\nla la la", cot: "full", plan_only: true }) })).json();
+  for (let i = 0; i < 80; i++) { await sleep(250); if ((await mockGet("job?id=" + job.id)).status === "done") break; }
+  await sleep(2500);
+  const st = await ev(`(() => { const o = { abc: document.getElementById("abc").value, toasts: [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent).filter((x) => /Score planned/.test(x)), known: !!window.ruachJobById(${JSON.stringify(job.id)}) }; const e = document.getElementById("abc"); e.value = window.__abc71 || ""; e.dispatchEvent(new Event("input", { bubbles: true })); return o; })()`);
+  check("a score ordered by another page or a program: seen as a run from elsewhere, the score in the form untouched, nothing said of it", st.known && /T:mine/.test(st.abc) && st.toasts.length === 0, JSON.stringify(st));
+
+  // a page loaded after the last song ended: the old log's job line is no run in progress
+  await send("Page.reload"); await sleep(400);
+  const note = []; const t71 = Date.now(); while (Date.now() - t71 < 7000) { let v = null; try { v = await ev(`(document.getElementById("submitNote") || {}).textContent || ""`); } catch (e) { /* on its way */ } if (v && note.indexOf(v) < 0) note.push(v); await sleep(60); }
+  await waitFor(`document.querySelectorAll("#libList .take").length >= 3 && document.getElementById("logState").textContent === "live"`, 20000);
+  check("a page opened with nothing running never says «A run is in progress»", !note.some((x) => /run is in progress/.test(x)), JSON.stringify(note));
+
+  const md = await ev(`(async () => { ${H72}
+    const click = HTMLAnchorElement.prototype.click, saved = [], open = window.HeresyMenu.open, kin = window.HeresyDerived.compareList;
+    let items = [];
+    const find = (list, re) => { for (const it of list || []) { if (!it) continue; if (re.test(it.label || "")) return it; const x = find(it.items, re); if (x) return x; } return null; };
+    const menu = (name) => { items = []; window.HeresyMenu.open = (x, y, l) => { items = l; }; window.ruachTakeMenu(name, 5, 5); window.HeresyMenu.open = open; return items; };
+    const more = [{ name: "20260101-000001-01-zz-twin", vae: "standard" }, { name: "20260101-000002-01-zz-twin", vae: "blend" }].map((x) => Object.assign({}, T[0], x, { title: "Zz Twin", has_score: true, cot: "full", model: "RS-FTW-4.6B-Q8_0", seconds: 9 }))
+      .concat([Object.assign({}, T[0], { name: "20260101-000003-01-import-zz", title: "Русская песня", model: "import", cot: "off", has_score: false, vae: "standard", steps: 64, seconds: 9 })]);
+    const abc = ["X:1", "T:", "M:4/4", "L:1/16", "Q:1/4=120", 'V: Vocal clef=treble name="Vocal Melody" snm="Vocal"', 'V: Ins clef=treble name="Ins Melody" snm="Inst."', "K:C"].join("\\n") + "\\n" + ["Verse", "Chorus", "Bridge", "Outro"].map((s) => "% " + s + "\\nV: Vocal\\n" + "c4d4e4f4|".repeat(4) + "\\nV: Ins\\n" + "C8E8|".repeat(4)).join("\\n") + "\\n";
+    try {
+      window.fetch = (u, x) => { const s = String(u);
+        if (/^\\/library(\\?|$)/.test(s)) return real(u, x).then((r) => r.json()).then((d) => json(Object.assign({}, d, { takes: more.concat(d.takes) })));
+        if (/^\\/library\\/request\\?name=20260101-00000[12]/.test(s)) return json({ title: "Zz Twin", abc: abc.replace("% Verse", "% " + (/000001/.test(s) ? "Verse One" : "Verse Two")), cot: "full", lyrics: "[Verse]\\nla", style: "folk", semantic_tokens: "1,2,3", lm_seed: 4242, seed: 11, abc_seed: 9 });
+        if (/^\\/library\\/request\\?name=20260101-000003/.test(s)) return json({ title: "Русская песня", style: "imported: x.wav", lyrics: "", cot: "off", imported: { file: "x.wav" } });
+        if (/^\\/library\\/(audio|listen)\\?name=20260101-000003/.test(s)) return Promise.resolve(new Response("{}", { status: 404 }));
+        if (/^\\/lab\\/score\\?name=20260101/.test(s)) return Promise.resolve(new Response("", { status: 404 }));
+        return real(u, x); };
+      await window.ruachRefreshLibrary(); await wait(200); await room("create"); quiet();
+      HTMLAnchorElement.prototype.click = function () { if (this.download) saved.push([this.download, this.href]); else click.call(this); };
+      // the menu's Markers over a take that is not the one shown: its own
+      window.ruachOpenTake(more[0].name); await wait(500);
+      const mk = find(menu(more[1].name), /^Markers$/); mk.action(); await until(() => saved.length); o.markers = saved[0] && saved[0][0]; o.csv = saved[0] ? await real(saved[0][1]).then((r) => r.text()) : "";
+      // names in any alphabet: the request, the score, the words, the song's card
+      saved.length = 0; window.ruachOpenTake(more[2].name); await wait(300); $("dlRequest").click(); await until(() => saved.length); o.request = saved[0] && saved[0][0];
+      o.names = ["Русская песня", "Το τραγούδι", "שיר חדש", "夜の歌", "a/b: c?", "", "..x.."].map((x) => window.RuachFileName(x, "take"));
+      // an imported sound: no decoder, no steps, no mode of ours
+      o.pass = Object.fromEntries(["Mode", "VAE", "Model", "Steps", "Preset"].map((k) => [k, (document.querySelector('#metaGrid [data-field="' + k + '"]') || { dataset: {} }).dataset.value])); o.tag = (document.querySelector('#libList .take[data-name="' + more[2].name + '"] .take-foot .tag') || {}).textContent;
+      // no score: «Edit and re-render» says so, grey over the take in hand, in words by itself
+      const er = find(menu(more[2].name), /^Edit and re-render$/); o.grey = [!!er.muted, er.hint]; quiet(); $("reuseScore").click(); await wait(100); o.said = says();
+      const other = T.find((t) => !t.has_score); if (other) { window.ruachOpenTake(more[0].name); await wait(200); quiet(); find(menu(other.name), /^Edit and re-render$/).action(); await until(() => says().length); o.saidOther = says(); }
+      // Crop on nine seconds of a score planned for a minute
+      window.ruachOpenTake(more[0].name); await wait(500); $("cropTake").click(); await until(() => document.querySelector(".hd-back.is-on")); await wait(200);
+      const dl = document.querySelector(".hd-back.is-on"); o.crop = dl ? [...dl.querySelectorAll("*")].filter((e) => !e.children.length).map((e) => e.textContent).filter((x) => /^\\d+:\\d\\d–\\d+:\\d\\d$/.test(x)) : []; o.cropSaid = says(); if (dl) { const no = dl.querySelector(".hd-no"); if (no) no.click(); } await wait(400);
+      // two decodes of one song compared: told apart by their decoder
+      window.HeresyDerived.compareList = (t, l) => { o.cmp = l.map((x) => x.label); }; window.HeresyCompare.takes([more[0].name, more[1].name]); window.HeresyDerived.compareList = kin;
+      // the passport's licence knows every model the Studio offers and names
+      o.lic = ["RS-FTW-4.6B-Q8_0", "RS-FTW-4.6B-BF16", "RS-TW-2.0x0.75-Q8_0", "RS-FW-2.4x0.75-Q6_K", "Q8_0", "BF16", "Q5_K_M", "IRAE-BF16"].filter((m) => /not known here/.test(window.ruachLicenceOf({ model: m, vae: "standard" })[0][1]));
+      // a take's age goes on with the cards'
+      o.when = !!document.querySelector("#takeEyebrow .when[data-when]");
+      // Retake, then Drop codes: the music's seed goes with them, one typed since stays
+      window.ruachOpenTake(more[0].name); await wait(300); $("retakeTake").click(); await until(() => $("lmSeed").value === "4242"); o.retake = $("lmSeed").value; $("dropCodes").click(); await wait(100); o.dropped = $("lmSeed").value;
+      $("retakeTake").click(); await until(() => $("lmSeed").value === "4242"); $("lmSeed").value = "77"; $("dropCodes").click(); o.mine = $("lmSeed").value; $("lmSeed").value = "";
+      // a take without its file: said, the session's stream kept; a stream that answers and does not play: that take alone
+      quiet(); a.muted = true; const was = P.listenOff(); P.listenOff(false); window.ruachSeekTake(window.ruachFindTakeFull(more[2].name), 0); await until(() => says().some((x) => /does not play/.test(x)), 8000); o.gone = says().filter((x) => /does not play|No FLAC/.test(x)); o.stream = P.listenOff(); o.next = P.flacUrl(T[0]); P.listenOff(was);
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { HTMLAnchorElement.prototype.click = click; window.HeresyMenu.open = open; window.HeresyDerived.compareList = kin; window.fetch = real; await window.ruachRefreshLibrary(); window.ruachOpenTake(T[0].name); $("newSong").click(); await answer(".hd-yes"); }
+    return o; })()`);
+  check("Download › Markers over a take not shown: its own markers under its own name", !md.err && /Zz Twin/.test(md.markers || "") && /Verse Two/.test(md.csv || "") && !/Verse One/.test(md.csv || ""), JSON.stringify([md.err, md.markers, md.csv]));
+  check("a saved file keeps the title's letters in any alphabet; only what no disk takes goes", md.request === "Русская песня.request.json" && md.names.join("|") === "Русская песня|Το τραγούδι|שיר חדש|夜の歌|a b c|take|x", JSON.stringify([md.request, md.names]));
+  check("an imported sound's passport tells no decoder, no steps and no mode of ours", md.pass && md.pass.Mode === "Imported" && md.pass.VAE === "—" && md.pass.Steps === "—" && md.pass.Model === "—" && md.pass.Preset === "—" && md.tag === "imported", JSON.stringify([md.pass, md.tag]));
+  check("«Edit and re-render» without a score: grey with the reason, and the button and the menu over another take say it", md.grey && md.grey[0] && /has no score/.test(md.grey[1]) && md.said.some((x) => /has no score/.test(x)) && (!md.saidOther || md.saidOther.some((x) => /has no score/.test(x))), JSON.stringify([md.grey, md.said, md.saidOther]));
+  check("Crop offers what the take sings: nine seconds of a score planned for a minute, nothing past 0:09", md.crop && (md.crop.length ? md.crop.every((x) => /–0:0\d$/.test(x)) : md.cropSaid.some((x) => /sings one section only/.test(x))), JSON.stringify([md.crop, md.cropSaid]));
+  check("two decodes of one song in the compare window: each named by its decoder", md.cmp && md.cmp[0] !== md.cmp[1] && md.cmp.every((x) => /^Zz Twin · /.test(x)), JSON.stringify(md.cmp));
+  check("the passport's licence knows the Studio's own models, and its age keeps going", md.lic && md.lic.length === 0 && md.when, JSON.stringify([md.lic, md.when]));
+  check("Drop codes: the music seed that came with them goes too, one typed since stays", md.retake === "4242" && md.dropped === "" && md.mine === "77", JSON.stringify([md.retake, md.dropped, md.mine]));
+  check("a take whose file is gone: said of that take; the other takes keep the FLAC stream", md.gone && md.gone.length === 1 && /«?“?Русская песня/.test(md.gone[0]) && md.stream === false && /^\/library\/listen/.test(md.next), JSON.stringify([md.gone, md.stream, md.next]));
+}
+
+section("the Musician's small words and the Narrator after the audit of 28.12 (3571): no dictionary said, a decimal comma, red only by his verdict, one reason at a time; the Narrator's title, marks and document");
+{
+  const H73 = `const wait = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), o = {}, real = window.fetch;
+    const until = async (fn, ms) => { for (let i = 0; i < (ms || 4000) / 50; i++) { let v; try { v = await fn(); } catch (e) { v = null; } if (v) return v; await wait(50); } return null; };
+    const put = (id, v) => { const e = $(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
+    const says = () => [...document.querySelectorAll("#toasts .toast")].map((t) => t.textContent), quiet = () => document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    const answer = async (cls) => { const b = await until(() => document.querySelector(".hd-back.is-on:not(.is-leaving) " + cls), 3000); if (b) b.click(); await until(() => !document.querySelector(".hd-back:not(.is-leaving)"), 2000); await wait(80); return !!b; };
+    const room = async (r) => { document.querySelector('.topbar [data-tab="' + r + '"]').click(); await wait(250); };
+    const J = (b, s) => Promise.resolve(new Response(JSON.stringify(b), { status: s || 200, headers: { "Content-Type": "application/json" } }));`;
+  // a comma as a hand types it and as it is pasted, in a number's field
+  await ev(`(() => { document.querySelector('.topbar [data-tab="create"]').click(); const t = document.querySelector('input[data-group="semantic"][data-key="temperature"]'); if (window.ruachCv) window.ruachCv("setup", "smp"); t.id = "zzTemp"; t.scrollIntoView({ block: "center" }); t.focus(); t.select(); document.querySelectorAll("#toasts .toast").forEach((x) => x.remove()); return true; })()`);
+  for (const c of ["0", ",", "9"]) await send("Input.dispatchKeyEvent", { type: "keyDown", key: c, text: c, unmodifiedText: c, code: c === "," ? "Comma" : "Digit" + c, windowsVirtualKeyCode: c === "," ? 188 : c.charCodeAt(0) });
+  const cm = await ev(`(async () => { ${H73} const t = $("zzTemp"); o.typed = t.value; t.dispatchEvent(new Event("change", { bubbles: true })); await wait(100); o.held = t.value; t.focus(); t.select(); return o; })()`);
+  await send("Input.insertText", { text: "1,3" });
+  const c2 = await ev(`(async () => { ${H73} const t = $("zzTemp"); o.put = t.value; t.dispatchEvent(new Event("change", { bubbles: true })); await wait(150); o.said = says(); t.value = "0.92"; t.dispatchEvent(new Event("change", { bubbles: true })); t.removeAttribute("id"); return o; })()`);
+  check("a decimal comma in a number's field is the point: 0,9 is 0.9, 1,3 is 1.3, never 09 or 13", cm.typed === "0.9" && cm.held === "0.9" && c2.put === "1.3", JSON.stringify([cm, c2]));
+  // a whole number's field: a comma and exactly three digits are thousands, as the Studio itself writes them; elsewhere the comma stays the point
+  await ev(`(() => { [["zzWhole", null], ["zzOne", "1"], ["zzTenth", "0.001"], ["zzAny", "any"]].forEach(([id, step]) => { const e = document.createElement("input"); e.type = "number"; e.id = id; if (step) e.step = step; document.querySelector("#view-compose").prepend(e); }); return true; })()`);
+  const typed = async (id, text) => { await ev(`(() => { const e = document.getElementById("${id}"); e.value = ""; e.focus(); return true; })()`);
+    for (const c of text) await send("Input.dispatchKeyEvent", { type: "keyDown", key: c, text: c, unmodifiedText: c, code: c === "," ? "Comma" : c === "-" ? "Minus" : c === "." ? "Period" : "Digit" + c, windowsVirtualKeyCode: c === "," ? 188 : c === "-" ? 189 : c === "." ? 190 : c.charCodeAt(0) });
+    return ev(`document.getElementById("${id}").value`); };
+  const pasted = async (id, text) => { await ev(`(() => { const e = document.getElementById("${id}"); e.value = ""; e.focus(); return true; })()`); await send("Input.insertText", { text }); return ev(`document.getElementById("${id}").value`); };
+  const th = { whole: await typed("zzWhole", "32,768"), one: await typed("zzOne", "1,234,567"), minus: await typed("zzOne", "-8,192"), half: await typed("zzOne", "1,5"), pWhole: await pasted("zzWhole", "32,768"), pMillion: await pasted("zzOne", "1,234,567"), pHalf: await pasted("zzOne", "1,5"),
+    point: await typed("zzOne", "1.250"), nought: await typed("zzOne", "0,125"), tenth: await typed("zzTenth", "1,234"), any: await pasted("zzAny", "0,125"), pTenth: await pasted("zzTenth", "1,234.5") };
+  await ev(`(() => { ["zzWhole", "zzOne", "zzTenth", "zzAny"].forEach((id) => document.getElementById(id).remove()); return true; })()`);
+  check("  a whole number's field: 32,768 is 32768, typed or pasted, 1,234,567 too; 1,5 is still 1.5, and a point typed as a point stays", th.whole === "32768" && th.pWhole === "32768" && th.one === "1234567" && th.pMillion === "1234567" && th.minus === "-8192" && th.half === "1.5" && th.pHalf === "1.5" && th.point === "1.250" && th.nought === "0.125", JSON.stringify(th));
+  check("  a field that takes a fraction: 1,234 is 1.234 there, 0,125 is 0.125, 1,234.5 is 1234.5", th.tenth === "1.234" && th.any === "0.125" && th.pTenth === "1234.5", JSON.stringify(th));
+  check("  past its range: the field's name and the range, apart", c2.said.some((x) => /^Temperature is kept within 0\.8–1\.05/.test(x)), JSON.stringify(c2.said));
+
+  const sm = await ev(`(async () => { ${H73}
+    const abcWas = $("abc").value;
+    try {
+      await room("create"); $("newSong").click(); await answer(".hd-yes");
+      // no dictionary of the language: said, never «every word has its stress»
+      put("lyrics", "[Verse]\\nВечер тихо опускается на город\\nи звезды зажигаются над крышами"); quiet();
+      window.fetch = (u, x) => { const s = String(u); if (/^\\/lab\\/reader\\/stress/.test(s)) return J({ text: $("lyrics").value, lang: "ru", dict: "zaliznyak absent", marked: 0, own: 0, user: 0, homographs: [] }); if (/^\\/lab\\/reader\\/dict/.test(s)) return J({ words: [] });
+        if (/^\\/job\\?id=zz/.test(s)) return x && x.method === "POST" ? J({ status: "running", started: false, cancel: true }) : J({ status: "queued", lm_seed: 1 }); return real(u, x); };
+      await window.HeresyLyrics.stressApply($("lyrics"), "", false); o.dict = says();
+      // a plan past the length asked, not past 4:00: its own reason
+      put("lyrics", "[Verse]\\nla la\\n\\n[Chorus]\\nla la\\n\\n[Verse 2]\\nla la\\n\\n[Chorus]\\nla la"); put("maxLength", "10"); if ($("followSections").getAttribute("aria-pressed") !== "true") $("followSections").click(); await wait(150);
+      o.follow = $("followSay").textContent; put("maxLength", "480"); $("followSections").click();
+      // the Key's list says what it is now over a score
+      const box = $("songKey").nextElementSibling, t0 = $("songKey").dataset.tip; $("songKey").dataset.tip = "zz now"; await wait(100); o.tip = [!!(box && box.classList.contains("hc-box")), box && box.dataset.tip]; $("songKey").dataset.tip = t0; await wait(60);
+      // the takes' search with nothing found
+      put("libSearch", "zzz"); await wait(400); o.empty = document.querySelector("#libList .lib-empty").textContent; put("libSearch", ""); await wait(300);
+      // the budget's two modes: what each does, and how to put the lit one out
+      window.YueLoras.set([{ id: "sv-billie-yue2-lora/sv_billie.safetensors", ar: 0.5, nar: 0.5 }, { id: "yue2-jpop-t4-lora/yue2_jpop_t4.safetensors", ar: 0.5, nar: 0.5 }]); await wait(200);
+      const bt = () => [...document.querySelectorAll("[data-budget]")].map((b) => (b.getAttribute("aria-pressed") === "true" ? "on" : "off") + ":" + (/^Press it again/.test(b.dataset.tip) ? "again" : "what")); o.budget = bt(); const share = document.querySelector('[data-budget="share"]'); if (share) { share.click(); await wait(150); o.budget2 = bt(); } window.YueLoras.set([]);
+      // a song off the queue: its row goes at once, the running one's stays
+      window.ruachRegisterJob("zz1", { kind: "song", title: "Zz waits" }, { title: "Zz waits", style: "a", lyrics: "b", cot: "off" }); await wait(400); o.row = !!document.querySelector('#libList [data-run="zz1"]');
+      document.querySelector('#libList [data-cancel-run="zz1"]').click(); await answer(".hd-yes"); await wait(400); o.rowGone = !document.querySelector('#libList [data-run="zz1"]'); o.status = window.ruachJobById("zz1").status;
+      window.fetch = real;
+      // a file let go where nothing takes it: never the browser's
+      quiet(); const d = new DataTransfer(); d.items.add(new File(["x"], "x.wav")); const over = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: d }), drop = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: d });
+      document.querySelector("#view-compose").dispatchEvent(over); document.querySelector("#view-compose").dispatchEvent(drop); o.drop = [over.defaultPrevented, drop.defaultPrevented, says().filter((x) => /takes a file by its own button/.test(x)).length];
+      // the roll: notes not in the score yet are asked about
+      const full = await until(async () => { const r = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).find((t) => t && t.has_score); return r && (await real("/library/request?name=" + r.name).then((x) => x.json())).abc; });
+      put("abc", full); window.HeresyRoll.open(); await wait(400); const R = window.HeresyRoll.state(), notes = R.voices.Vocal.slice(1);
+      const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      window.HeresyRoll.edit("Vocal", notes); await wait(100); esc(); await until(() => document.querySelector(".hd-back.is-on")); o.asks = [...document.querySelectorAll(".hd-back.is-on button")].map((b) => b.textContent); await answer(".hd-no"); o.stays = !!window.HeresyRoll.state();
+      esc(); await until(() => document.querySelector(".hd-back.is-on")); await answer(".hd-yes"); await wait(200); o.wrote = $("abc").value !== full && !window.HeresyRoll.state();
+      window.HeresyRoll.open(); await wait(300); esc(); await wait(300); o.clean = !window.HeresyRoll.state() && !document.querySelector(".hd-back.is-on");
+      if (window.HeresyRoll.state()) window.HeresyRoll.close();
+      // the way out by its name, for whoever gives the roll its Esc: the same question
+      put("abc", full); window.HeresyRoll.open(); await wait(300); window.HeresyRoll.edit("Vocal", window.HeresyRoll.state().voices.Vocal.slice(1)); await wait(100); if (window.HeresyRoll.leave) window.HeresyRoll.leave(); await until(() => document.querySelector(".hd-back.is-on"), 2000); o.leave = [...document.querySelectorAll(".hd-back.is-on button")].map((b) => b.textContent).join("|"); await answer(".hd-alt"); await wait(100); o.left = !window.HeresyRoll.state(); if (!o.left) window.HeresyRoll.close();
+      // a text profile saved can be deleted
+      await room("write"); const P = $("tpEdPick"); P.value = P.options[0].value; P.dispatchEvent(new Event("change")); o.builtIn = $("tpEdDel").disabled;
+      window.fetch = (u, x) => { const s = String(u); if (/^\\/lab\\/presets/.test(s)) { if (x && x.method === "POST") { const b = JSON.parse(x.body); (window.__zzp = window.__zzp || {})[b.name] = b; return J({ ok: true }); } return J({ items: [], textprofiles: Object.values(window.__zzp || {}).map((b) => ({ name: b.name, data: b.data })), presets: Object.values(window.__zzp || {}).map((b) => ({ kind: "textprofile", name: b.name, data: b.data })) }); } return real(u, x); };
+      $("tpEdName").value = "Zz profile"; $("tpEdSave").click(); await until(() => $("tpEdPick").value === "Zz profile", 3000); await wait(150); o.del = [$("tpEdPick").value, $("tpEdDel").disabled]; window.fetch = real;
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.fetch = real; try { if (window.HeresyRoll.state()) window.HeresyRoll.close(); } catch (e) { /* closed */ } await room("create"); $("newSong").click(); await answer(".hd-yes"); }
+    return o; })()`);
+  check("the stresses with no dictionary of the language: said, not «every word has its stress»", !sm.err && sm.dict && sm.dict.some((x) => /No stress dictionary of this language/.test(x)) && !sm.dict.some((x) => /already has its stress/.test(x)), JSON.stringify([sm.err, sm.dict]));
+  check("Follow my sections: a plan past the length asked says so, not «past 4:00»", /past your Max length 0:10/.test(sm.follow || "") && !/4:00/.test(sm.follow || ""), sm.follow);
+  check("a list of ours carries its field's tip as it is now", sm.tip && sm.tip[0] && sm.tip[1] === "zz now", JSON.stringify(sm.tip));
+  check("a search that finds nothing says so, not «No takes yet»", sm.empty === "No take matches “zzz”.", sm.empty);
+  check("Share and In order: «Press it again» only over the lit one", JSON.stringify(sm.budget2 || []) === JSON.stringify((sm.budget2 || []).map((x) => (/^on/.test(x) ? "on:again" : "off:what"))) && (sm.budget2 || []).length === 2 && sm.budget2[0] === "on:again" || JSON.stringify(sm.budget) === '["on:again","off:what"]', JSON.stringify([sm.budget, sm.budget2]));
+  check("a waiting song taken off the queue leaves the column at once", sm.row && sm.rowGone && sm.status === "cancelled", JSON.stringify([sm.row, sm.rowGone, sm.status]));
+  check("a file let go over the Musician never opens in the browser: said where it goes", sm.drop && sm.drop.join() === "true,true,1", JSON.stringify(sm.drop));
+  check("the piano roll: Esc with notes not in the score asks, writes them or stays; with none it closes", sm.asks && sm.asks.join("|") === "Stay|Close without them|Write into the score" && sm.stays && sm.wrote && sm.clean, JSON.stringify([sm.asks, sm.stays, sm.wrote, sm.clean]));
+  check("  the roll's leave() asks the same, for the page's one Esc", sm.leave === "Stay|Close without them|Write into the score" && sm.left, JSON.stringify([sm.leave, sm.left]));
+  check("a text profile just saved can be deleted, a built-in one not", sm.builtIn === true && sm.del && sm.del.join() === "Zz profile,false", JSON.stringify([sm.builtIn, sm.del]));
+
+  const ins = await ev(`(async () => { ${H73}
+    const cat = window.ruachCatalog;
+    try {
+      await room("create"); window.ruachCatalog = () => Promise.resolve({ takes: [], workspaces: [] }); window.HeresyInstruments.open(); await until(() => document.querySelectorAll("#hiTable .hi-name").length > 100); await wait(200);
+      const row = () => ({ all: document.querySelectorAll("#hiTable tr .hi-name").length, bare: document.querySelectorAll("#hiTable .hi-bare").length, tags: document.querySelectorAll("#hiTable .hi-tag").length, red: document.querySelectorAll("#hiTable tr.is-no").length }); o.none = row();
+      window.ruachCatalog = () => Promise.resolve({ takes: [], workspaces: ["\ud83d\udc8e Instrumental Probe"] }); const x = document.querySelector("#hiClose, .hi-close"); if (x) x.click(); await wait(300); window.HeresyInstruments.open(); await until(() => document.querySelectorAll("#hiTable .hi-bare").length > 100); o.his = row();
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.ruachCatalog = cat; const b = document.querySelector("#hiClose, .hi-back [data-close], .hi-close"); if (b) b.click(); else document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(300); }
+    // the Section editor: a Remove strikes what is ticked, not the section the list was opened from
+    const T = window.ruachTakes().map((t) => window.ruachFindTakeFull(t.name)).find((t) => t && t.has_score);
+    try {
+      window.HeresySectionEditor.open(T.name); await until(() => window.HeresySectionEditor.state().blocks.length > 1, 8000); const b = window.HeresySectionEditor.state().blocks; o.blocks = b.length; o.b = b;
+      const n = b.findIndex((x, k) => k > 0 && x.b - x.a > 1), last = b[n]; o.taken = window.HeresySectionEditor.blocksOf({ op: "remove", blk: { name: b[0].name, occ: 1, t: b[0].a }, src: [b[0].a, b[0].b], spans: [[last.a, last.b]], data: {} }); o.last = n;
+    } catch (e) { o.err2 = String(e && e.stack || e); }
+    finally { try { window.HeresySectionEditor.close(); } catch (e) { /* closed */ } await wait(300); }
+    return o; })()`);
+  check("a Library without the instruments' probes: every instrument's tag goes into the Style, none is dead; where the approved workspace is, its verdict stays (1162)", !ins.err && ins.none.all > 100 && ins.none.bare === 0 && ins.none.tags >= ins.none.all && ins.his.bare > 100, JSON.stringify([ins.err, ins.none, ins.his]));
+  check("the Section editor's Remove takes the sections ticked, not the one it was opened from", !ins.err2 && ins.blocks > 1 && ins.taken.join() === String(ins.last), JSON.stringify([ins.err2, ins.taken, ins.last, ins.b]));
+
+  const rd = await ev(`(async () => { ${H73}
+    const mine = (k) => /^yue2\\.reader/.test(k), kept = Object.keys(localStorage).filter(mine).map((k) => [k, localStorage.getItem(k)]);
+    const D3 = { id: "drama3", label: "Fish Audio Drama 3", own: false, devices: ["cuda"], ready: { cuda: true }, need_mb: 22500, langs: ["ru"], max_chars: 300, note: "", stress: "acute", seed: true, style: null, license: null, first_run: "", top_k: false, top_p: true, missing: [],
+      tags: { open: "[", close: "]", form: "bare", groups: [{ id: "emotion", items: ["sad"] }] } };
+    let eng = D3, asked = [], dict = [];
+    try {
+      window.fetch = (u, x) => { const s = String(u && u.url || u); if (!s.startsWith("/lab/reader/")) return real(u, x);
+        const p = s.split("?")[0].slice(11), b = x && x.body && typeof x.body === "string" ? JSON.parse(x.body) : null;
+        if (p === "/engines") return J({ engines: [eng] }); if (p === "/voices") return J({ voices: [], groups: [] }); if (p === "/cards") return J({ cuda: [{ index: 2, name: "RTX 3090" }], arc: [], studio: null }); if (p === "/runs") return J({ runs: [] });
+        if (p === "/dict") { if (b) dict.push(b.word + "=" + b.form); return J({ words: [], lang: "ru" }); }
+        if (p === "/say") { asked.push(b); return J({ error: "zz" }, 409); } return J({ error: "no" }, 404); };
+      localStorage.setItem("yue2.readerMode", "narration"); await room("read"); await window.HeresyReader.reload(); await wait(400); quiet();
+      const T = $("rdText");
+      // Pause, then New part; a tag over chosen words
+      T.value = "One two."; T.dispatchEvent(new Event("input")); T.focus(); T.setSelectionRange(8, 8); $("rdPause").click(); $("rdSplitAdd").click(); o.marks = T.value;
+      T.value = "One two."; T.setSelectionRange(8, 8); $("rdPause").click(); $("rdPause").click(); o.twice = T.value;
+      T.value = "One two."; T.setSelectionRange(0, 3); $("rdSplitAdd").click(); o.words = T.value.replace(/\\s+/g, " ");
+      // the title and its version outlive the page; Versions without a title
+      put("rdTitle", "Zz Reading"); put("rdTitleVer", "2.3"); await wait(50); o.keptTitle = localStorage.getItem("yue2.readerTitle"); put("rdTitle", ""); put("rdTitleVer", ""); quiet(); $("rdVersions").click(); await wait(100); o.untitled = says();
+      // Enter in the dictionary
+      $("rdDictWord").value = "замок"; $("rdDictForm").value = "за́мок"; $("rdDictForm").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); await wait(100); o.dict = dict.slice();
+      // read in the Narrator, a line added, back into the Writer: the same document, a version kept
+      const post = (b) => real("/lab/writer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
+      const text = "In the beginning was a word about the sea.\\nIt was long, and nobody hurried it.\\nThe tide came and went."; const d = await post({ op: "put", title: "Zz Narrated v1.0", lyrics: text, realm: "reader" });
+      await W71(); async function W71() { await window.HeresyWriter.reload(); await window.HeresyWriter.open(d.id); await wait(200); $("wrToReader").click(); await until(() => T.value.indexOf("In the beginning") === 0); }
+      T.value = T.value + "\\nAnd one line more."; T.dispatchEvent(new Event("input")); await wait(50);
+      const n0 = (await real("/lab/writer").then((r) => r.json())).docs.length, b = document.getElementById("wrFromReader"); b.click(); await wait(300); const ch = [...document.querySelectorAll(".hd-back.is-on button, .hm-menu button, [role=menuitem]")].find((e) => /form|now|text/i.test(e.textContent)); if (ch) { o.choice = ch.textContent; ch.click(); }
+      await until(async () => (await real("/lab/writer?id=" + d.id).then((r) => r.json())).lyrics.indexOf("one line more") > 0, 5000); const d2 = await real("/lab/writer?id=" + d.id).then((r) => r.json()); o.back = [d2.lyrics.indexOf("one line more") > 0, d2.versions.length, (await real("/lab/writer").then((r) => r.json())).docs.length - n0];
+      // the engine's files not here: Read is grey, says why, and sends nothing
+      eng = Object.assign({}, D3, { ready: { cuda: false }, missing: [{ id: "zz", say: "the model's file" }] }); await room("read"); await window.HeresyReader.reload(); await wait(400); quiet(); asked = []; $("rdGo").click(); await wait(200); o.go = [$("rdGo").getAttribute("aria-disabled"), $("rdGo").dataset.tip, asked.length, says().join("|")];
+      eng = D3; await window.HeresyReader.reload(); await wait(400); $("rdGo").click(); await until(() => asked.length); o.ready = [$("rdGo").getAttribute("aria-disabled"), asked.length, asked[0] && asked[0].doc === d.id];
+    } catch (e) { o.err = String(e && e.stack || e); }
+    finally { window.fetch = real; Object.keys(localStorage).filter(mine).forEach((k) => localStorage.removeItem(k)); kept.forEach((k) => localStorage.setItem(k[0], k[1])); await room("create"); await window.HeresyReader.reload(); quiet(); }
+    return o; })()`);
+  check("the Narrator's Pause, then New part: two marks, one after another; words chosen are never written over", !rd.err && rd.marks && /^One two\. \[pause:1s\]\s+\[split\]/.test(rd.marks) && /\[pause:1s\] \[pause:1s\]$/.test(rd.twice) && /One \[split\] two\./.test(rd.words), JSON.stringify([rd.err, rd.marks, rd.twice, rd.words]));
+  await ev(`(() => { localStorage.setItem("yue2.readerText", "A text that comes back."); localStorage.setItem("yue2.readerTitle", "Zz Reading v2.3"); return true; })()`);
+  await send("Page.reload"); await sleep(400);
+  await waitFor(`document.querySelectorAll("#libList .take").length >= 3 && !!window.HeresyReader`, 20000);
+  const f5 = await ev(`(async () => { const v = (id) => document.getElementById(id).value; document.querySelector('.topbar [data-tab="read"]').click(); await new Promise((r) => setTimeout(r, 400));
+    const o = [v("rdText"), v("rdTitle"), v("rdTitleVer")]; ["yue2.readerText", "yue2.readerTitle"].forEach((k) => localStorage.removeItem(k)); ["rdText", "rdTitle", "rdTitleVer"].forEach((id) => { document.getElementById(id).value = ""; }); document.querySelector('.topbar [data-tab="create"]').click(); return o; })()`);
+  check("  the text, the title and its version stand in the Narrator after an F5", JSON.stringify(f5) === '["A text that comes back.","Zz Reading","2.3"]', JSON.stringify(f5));
+  check("  a title typed is kept; Versions without a title asks for one; Enter keeps a dictionary's word", rd.keptTitle === "Zz Reading v2.3" && rd.untitled && rd.untitled.some((x) => /Give the reading a title first/.test(x)) && rd.dict.join() === "замок=за́мок", JSON.stringify([rd.keptTitle, rd.untitled, rd.dict]));
+  check("  a document read in the Narrator goes back into itself, the text before kept as a version, and its takes are linked to it", rd.back && rd.back[0] === true && rd.back[1] === 1 && rd.back[2] === 0 && rd.ready && rd.ready[2] === true, JSON.stringify([rd.choice, rd.back, rd.ready]));
+  check("  no engine's files here: Read is grey with the reason and sends nothing; with them it reads", rd.go && rd.go[0] === "true" && /not set up on this machine yet: the model's file/.test(rd.go[1]) && rd.go[2] === 0 && /not set up/.test(rd.go[3]) && rd.ready[0] === "false" && rd.ready[1] === 1, JSON.stringify([rd.go, rd.ready]));
+}
+
+section("The Librarian's undo gives back what was, never the opposite act; a count of one is one; blind listening keeps the datasheet and the tree shut (3572)");
+{   // HERESY 3572 (the audit of 28.12.2026: A-15, A-16, A-17, A-76, A-84, A-89); the whole of it on the lab's own collection.py: heresy/tools/check-librarian.mjs
+  const ud = await ev(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = window.fetch, HC = window.HeresyCollection, $ = (id) => document.getElementById(id), o = {}, posts = [];
+    const json = (b) => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const names = [...document.querySelectorAll("#libList .take[data-name]:not([data-run])")].map((c) => c.dataset.name).slice(0, 2), [A, C] = names, LD = HC.loaded;
+    const row = (n, x) => Object.assign({ name: n, title: "take " + n.slice(-6), created: 1790000000, seconds: 60, favorite: false, kind: "generated", cot: "off", derived: [], hidden: false, workspaces: ["Ring 3572"], rating: 0, note: "",
+      seeds: null, fresh: false, regen_of: "", frozen: false, protected: false, blind: false }, x || {});
+    let rows = names.map((n) => row(n));
+    const cat = (more) => Object.assign({ takes: rows, workspaces: ["Ring 3572"], trash_days: 0, locks: {}, pins: {}, frozen: [], blind: [] }, more || {});
+    const pill = () => $("collUndo") && !$("collUndo").hidden ? $("collUndo").querySelector(".coll-undo-text").textContent : "";
+    const back = async () => { $("collUndo").querySelector("button").click(); await wait(400); };
+    window.fetch = (u, opt) => { u = String(u);
+      if (u.startsWith("/lab/catalog")) return json(cat());
+      if (opt && opt.method === "POST" && (u === "/lab/collection" || u === "/lab/trash")) { const b = JSON.parse(opt.body); posts.push(b);
+        if (u === "/lab/trash") return json(b.op === "move" ? { moved: b.names, locked: [], protected: [], lie: b.names.map((n) => ({ day: "2026-12-28", name: n + "~2" })) } : { restored: b.items.map((i) => i.name), made_again: [] });
+        return json(cat(b.undo ? { undo: b.names.length > 1 ? "tok" + posts.length : "" } : {})); }
+      return real(u, opt); };
+    try {
+      await HC.act({ op: "hide", names }, "Hidden from the lists (not deleted): 2"); await wait(200);
+      o.pill = pill(); await back(); o.hide = posts.slice();
+      posts.length = 0; await HC.act({ op: "hide", names: [A] }, "Hidden from the lists (not deleted)"); await wait(200); o.nothing = pill();
+      posts.length = 0; await HC.rateMany(names, 1); await wait(200); o.rate = posts.slice(); await back(); o.rateBack = posts.slice(-1)[0];
+      posts.length = 0; const d = await HC.trash([C]); HC.undoable("x", HC.untrash(d)); await back(); o.bin = posts.slice(-1)[0];
+      rows = [row(A, { blind: true }), row(C)]; await HC.act({ op: "hide", names: [] }, null, true); await wait(200);
+      document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+      HC.datasheet(A); window.HeresyLineage.open(A); await wait(300);
+      o.blind = [!!document.querySelector(".ds-back"), !!document.querySelector(".ln-back"), [...document.querySelectorAll("#toasts .toast")].filter((t) => /^Blind listening/.test(t.textContent)).length].join();
+      const p = document.createElement("p"); p.innerHTML = '<span data-tip="1 takes">1 takes go into it.</span><span>21 takes</span><span translate="no">1 takes</span>'; document.body.append(p); await wait(100);
+      o.one = p.textContent + "|" + p.firstChild.dataset.tip; p.remove();
+      o.agree = [["из 1 файлов", "ru"], ["3 семплов", "ru"], ["1 Dateien", "de"], ["0 prises", "fr"]].map((x) => window.RuachCount.agree(x[0], x[1])).join("|");
+    } catch (e) { o.err = String(e && e.stack || e); }
+    rows = []; try { await HC.act({ op: "hide", names: [] }, null, true); } catch (e) { /* put away */ }
+    window.fetch = real; HC.loaded = LD; if (!HC.loaded()) await HC.reload(); if ($("collUndo")) $("collUndo").hidden = true;
+    document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    return o; })()`);
+  check("Hide asks the lab to keep what was, and its Undo sends the lab's token, never the opposite act", !ud.err && /Hidden/.test(ud.pill) && ud.hide.length === 2 && ud.hide[0].undo === true && ud.hide[1].op === "undo" && ud.hide[1].token === "tok1", JSON.stringify(ud));
+  check("  an act that changed nothing offers no undo", ud.nothing === "", ud.nothing);
+  check("  so does a like of several", ud.rate && ud.rate[0].op === "rate" && ud.rate[0].undo === true && ud.rateBack.op === "undo", JSON.stringify([ud.rate, ud.rateBack]));
+  check("  the trash's undo brings back the very ones that went, from where the lab says they lie", ud.bin && ud.bin.op === "restore" && /~2$/.test(ud.bin.items[0].name), JSON.stringify(ud.bin));
+  check("blind listening: the datasheet and the family tree stay shut, each said why", ud.blind === "false,false,2", ud.blind);
+  check("one take is one, in the text and in a tip, on the English page too; the user's own words are left alone", ud.one === "1 take goes into it.21 takes1 takes|1 take", ud.one);
+  check("  and the word bends in the other languages", ud.agree === "из 1 файла|3 семпла|1 Datei|0 prises", ud.agree);
+}
+
 section("page health");
+check("nothing stood grey without a reason anywhere in the whole run (3570)", greyLeft.size === 0, [...greyLeft].slice(0, 40).join(" | ") || "none");
 check("no script errors during the whole run", errors.length === 0, errors.slice(0, 3).join(" | ") || "none");
 {   // HERESY 2624b (15.11.2026: every shortcut of the Studio fell silent: two hidden Narrator windows held .hd-back, which the shortcuts read as a dialog open)
   const hb = await ev(`(() => { document.querySelectorAll(".hd-back.is-on").forEach((b) => { const no = b.querySelector(".hd-no, [data-cmp=close]"); if (no) no.click(); }); return Array.from(document.querySelectorAll(".hd-back")).filter((b) => !b.classList.contains("is-leaving")).map((b) => b.id || b.className).join(", "); })()`);

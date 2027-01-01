@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 
+import failwords
 import audio_io
 import lamp
 import winx
@@ -128,7 +129,7 @@ def _run(j, op, p, user_dir, python, label, eta):
                 try:
                     r = json.loads(out.strip().splitlines()[-1])
                 except (ValueError, IndexError):
-                    raise RuntimeError((err.strip().splitlines() or ["no answer"])[-1][-300:])
+                    raise RuntimeError(failwords.cause(err, "no answer", code=pr.returncode))
                 if r.get("error"):
                     j["code"], j["facts"] = r.get("code"), r.get("facts")
                     raise RuntimeError(r["error"])

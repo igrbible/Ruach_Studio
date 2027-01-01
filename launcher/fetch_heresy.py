@@ -269,25 +269,29 @@ def plan(argv, root=ROOT):
 
     if ON_WIN and want("programs"):                 # HERESY 2989: what the Windows package brings beside the Studio, for an install without it
         S += [head("part", "programs", win_tools.TITLE)] + [{"op": "runtime", "name": n} for n in win_tools.PINS]
+    # HERESY 3597: x3 v2 is what every install brings and what decodes the songs; for a Studio installed before 2.2.4, by itself (0.8 GB): the part «decoder»
+    x3v2 = into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder)", FT, ["VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"])
+    if want("decoder") and not want("extras"):
+        S += [head("part", "decoder", "The Studio's decoder: YuE2-VAE-RS x3 v2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"), x3v2]
     if want("extras"):
         # HERESY 3207 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use): every install brings v1
         # alone, and the check held v1 and v2 as one row; v1 a row of its own, what the install promises; v2 its own, fetched with the part as before,
         # and in a check said as optional: listed, not counted missing (fetch-heresy.sh's OPTIONAL)
-        # HERESY 3537: x3 v2 is the Studio's default since 3449, v1 what every install brings: the names say which is which (the page's catalogs hold these lines whole)
+        # HERESY 3537, 3597: x3 v2 is the Studio's default and what every install brings, v1 the optional one: the names say which is which (the page's catalogs hold these lines whole)
         S += [head("part", "extras", "Our decoders: YuE2-VAE-RS x3 v2, the Studio's default, and v1, v3.1, v3.2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"),
-              into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder)", FT, ["VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"]),
-              dict(into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder)", FT, ["VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"]),
-                   optional="the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2")]
+              x3v2,
+              dict(into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder)", FT, ["VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"]),
+                   optional="the Studio sings without it; this part's Fetch brings it")]
         # HERESY 3326: x3_v3.1 and x3_v3.2, a row each, optional as v2, from their own pin (FT#vae-v3; the repo's other files keep theirs)
         xrev = _pin_line(root / "heresy" / "hf-revisions.txt", FT + "#vae-v3")
         if xrev:
             S += [dict(into(f"{R.ENGINE_VAE}/YuE2-VAE-RS-x3_v{v}-F32.gguf (our decoder x3_v{v})", FT, [f"VAE-RS/YuE2-VAE-RS-x3_v{v}-F32.gguf"], xrev),
-                       optional="the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2, v3.1, v3.2") for v in ("3.1", "3.2")]
+                       optional="the Studio sings without it; this part's Fetch brings it") for v in ("3.1", "3.2")]
         # HERESY 3437: the 256 chain, U1 v1 165K and D256 v1 60K (the lab's, PyTorch), optional rows from their own pin (FT#vae-256) into models/vae256/
         crev = _pin_line(root / "heresy" / "hf-revisions.txt", FT + "#vae-256")
         if crev:
             S += [dict(into(f"{R.ENGINE_VAE256}/{f}.safetensors (the 256 chain)", FT, [f"VAE-RS/{f}.safetensors"], crev),
-                       optional="the 256 chain decodes on an NVIDIA card; x3 v2 on the processor") for f in ("YuE2-VAE-RS-U1_v1_165K", "YuE2-VAE-RS-D256_v1_60K")]
+                       optional="the 256 chain decodes on an NVIDIA card, where you choose it") for f in ("YuE2-VAE-RS-U1_v1_165K", "YuE2-VAE-RS-D256_v1_60K")]
     # the transcriber as an install brings it where there is no bash (launcher/fetch_models.py, HERESY 2952, 2981): the F32 pair and its Refined mode
     f32 = into(f"{R.MISC}/SheetSage2-F32.gguf and MERT-v2-FullSong-F32.gguf", V2, ["models/SheetSage2-F32.gguf", "models/MERT-v2-FullSong-F32.gguf"])   # paths: repo
     rrev = _pin_line(root / "heresy" / "hf-revisions.txt", V2 + "#refined")
@@ -1096,10 +1100,15 @@ class Fetch:
         if not u:
             return self.say("failed", s["what"], f"({at}: {', '.join(lack)} not in this Python, and no uv to bring them: run the install again)")
         env = setup_win.uv_env(self.root)                 # HERESY 3300: with a slow line's patience, as the install's own
+        held = setup_win.constraints_here(self.root)      # HERESY 3592: the versions tried, and the loose names once where those cannot be had
         try:
-            r = subprocess.run([u, "pip", "install", "--python", sys.executable] + list(lack), env=env, stdin=subprocess.DEVNULL,
-                               capture_output=True, text=True, encoding="utf-8", errors="replace")
-            said = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()
+            for more in (["-c", setup_win.listed(held, self.root)] if held else [], []):
+                r = subprocess.run([u, "pip", "install", "--python", sys.executable] + list(lack) + setup_win.built(self.root) + more, env=env, cwd=str(self.root), stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace")
+                said = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()
+                if not more or not r.returncode or not setup_win.nofit("\n".join(said)):
+                    break
+                self.p(f"          {setup_win.LOOSE}")
         except OSError as e:
             r, said = None, [str(e)]
         importlib.invalidate_caches()

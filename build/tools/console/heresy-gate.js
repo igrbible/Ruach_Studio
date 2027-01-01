@@ -63,12 +63,13 @@
   }
   function run() {
     if (!take) { say(tr("Pick a take on the right first"), true); return; }
-    var b = $("gtRun");
+    var b = $("gtRun"), bad = window.HeresyFields.wrong($("gatePanel"));   // HERESY 3573
+    if (bad) { say(bad, true); return; }
     b.disabled = true;
     say(tr("sending to Forge…"));
     fetch("/lab/gate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: take, source: ($("gtSource") || {}).value || "", params: params() }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok && r.status !== 202) throw new Error(j.error || r.status); return j; }); })
-      .then(function () { say(tr("running on Forge: the bar above says how far; it lands in the tree")); if (window.HeresyDerived) window.HeresyDerived.refresh(); })
+      .then(function (b) { if (window.HeresyDerived) { window.HeresyDerived.sent("gtState", b); window.HeresyDerived.refresh(); } })   // HERESY 3573: its line followed to its end
       .catch(function (e) { say(tr("Could not") + ": " + (e.message || e), true); })
       .then(function () { b.disabled = false; });
   }

@@ -88,12 +88,6 @@
     if (event.clientX < Math.min(w.left, p.left) - 2 || event.clientX > Math.max(w.right, p.right) + 2 || event.clientY < p.top - 2 || event.clientY > w.bottom + 2) hide();
   }
   function away(event) { if (!event.relatedTarget) hide(); }
-  function key(event) {
-    if (event.key !== "Escape" || !S.on) return;
-    S.gone = true;                                 // down until the pointer leaves the wave
-    event.stopPropagation();
-    hide();
-  }
   function resized() { if (S.on) paint(); }
 
   function show() {
@@ -105,7 +99,7 @@
     place();
     document.addEventListener("mousemove", watch, true);
     document.addEventListener("mouseout", away, true);
-    document.addEventListener("keydown", key, true);
+    RuachEsc.on(function () { return !!S.on; }, function () { S.gone = true; hide(); }, { over: true, id: "wavescope" });   // down until the pointer leaves the wave
     window.addEventListener("resize", resized);
     load();
     follow(S.last, false);
@@ -120,7 +114,6 @@
     el.hidden = true;
     document.removeEventListener("mousemove", watch, true);
     document.removeEventListener("mouseout", away, true);
-    document.removeEventListener("keydown", key, true);
     window.removeEventListener("resize", resized);
     cancelAnimationFrame(S.raf); S.raf = 0;
     if (H.pop) H.pop(null);

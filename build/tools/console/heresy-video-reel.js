@@ -73,7 +73,7 @@
     if (R.parts && R.partsOf === of) return then(R.parts);
     K.say(tr("hearing the song, its chorus and its bars…"));
     (function ask(n) {
-      K.api("/video/reel?parts=1&name=" + encodeURIComponent(t.name)).then(function (b) {
+      K.api("/video/reel?parts=1&name=" + encodeURIComponent(t.name) + window.HeresyJobs.by(!n)).then(function (b) {
         if (S.take !== t) return;
         if (b.__status === 202) { if (n > 200) throw new Error(tr("the timing did not come")); setTimeout(function () { ask(n + 1); }, 1000); return; }
         R.parts = b; R.partsOf = of; K.say(""); then(b);

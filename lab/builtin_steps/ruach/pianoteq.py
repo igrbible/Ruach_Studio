@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 LAB = HERE.parents[1]
 KIT = LAB.parent
 sys.path.insert(0, str(LAB))
+import failwords  # noqa: E402
 import paths  # noqa: E402   HERESY 2330: where the weights live
 import modartt_places  # noqa: E402   HERESY 3040: where Modartt's programs and preferences are, on each platform
 
@@ -187,7 +188,7 @@ def main(set_dir, outdir, params_file):
         if fx:
             Path(fx).unlink(missing_ok=True)
     if not wav.is_file():
-        raise SystemExit(f"{N} made no sound: " + ((r.stderr or "").strip() or (r.stdout or "").strip())[-300:])
+        raise SystemExit(f"{N} made no sound: " + failwords.cause(r.stderr or r.stdout, code=r.returncode))
     a, _ = sf.read(str(wav), always_2d=True, dtype="float32")
     if not a.size or 20 * np.log10(np.sqrt(np.mean(a.astype(np.float64) ** 2)) + 1e-12) < -70:   # silence is never raised to the stem's level
         wav.unlink()

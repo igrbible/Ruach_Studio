@@ -1,0 +1,151 @@
+WEBVTT
+Kind: captions
+Language: it
+Title: Il Motore
+Voice: engine.opus
+
+NOTE title: Il Motore
+
+room
+00:00:00.000 --> 00:00:11.790
+Questo è il Motore. Qui non si crea niente. È più come il locale caldaia di una casa: ci si scende di rado, ma tiene calde tutte le altre stanze.
+
+room.2
+00:00:12.210 --> 00:00:20.494
+Lo apri dalle tre linee in alto a destra. Quello che imposti qui vale per ogni canzone, finché non lo cambi.
+
+room.3
+00:00:20.914 --> 00:00:33.290
+A sinistra ci sono le sue pagine. Sono tante, e te ne servono solo alcune. Ti porterò a quelle. Le altre possono aspettare, qualcuna per sempre.
+
+NOTE title: Chi canta
+
+compute
+00:00:34.040 --> 00:00:48.706
+Il modello è quello che canta. È un unico grosso file che contiene tutto quello che lo Studio sa della musica. Il VAE, lì sotto, trasforma in suono la musica scritta.
+
+compute.2
+00:00:49.126 --> 00:00:57.437
+Tutt'e due sono stati scelti per te quando lo Studio è stato installato, e puoi semplicemente tenerteli.
+
+compute.3
+00:00:57.857 --> 00:01:13.237
+Più in basso, un piccolo riquadro con una lente guarda il tuo computer e ti dice che cosa gli si addice. Se scegli un altro modello, premi il dischetto accanto, o la tua scelta non verrà conservata.
+
+NOTE title: Quale scheda fa che cosa
+
+cards
+00:01:13.987 --> 00:01:22.701
+Tutto quello che pesa, nello Studio, lo fanno le schede grafiche. Questa tabella dice quale di loro fa che cosa.
+
+cards.2
+00:01:23.121 --> 00:01:34.745
+Una canta. Altre possono addestrare, o aiutare nei compiti più piccoli. Se ne hai una sola, fa tutto a turno, e non c'è niente da decidere.
+
+cards.3
+00:01:35.165 --> 00:01:47.930
+Qui vedi anche quanto è piena ogni scheda. E se vuoi tenerne una parte per un gioco o per un altro programma, metti un limite nella sua riga, e premi il dischetto sotto la tabella.
+
+NOTE title: Che cosa c'è, e che cosa manca
+
+models
+00:01:48.680 --> 00:01:56.866
+Ogni stanza ha bisogno dei suoi modelli, e i modelli sono grandi. Qui vedi quali sono già in casa.
+
+models.2
+00:01:57.286 --> 00:02:11.222
+Più sotto stanno divisi per stanze. Puoi far arrivare tutto quello che serve a una stanza con una sola pressione. Prima ti viene detta la dimensione, e anche lo spazio rimasto sul tuo disco.
+
+models.3
+00:02:11.642 --> 00:02:27.001
+Niente arriva senza il tuo sì. Se la connessione si interrompe, lo scaricamento riprende più tardi da dove si era fermato. Quindi, quando una stanza ti dice che manca qualcosa, la pagina è questa.
+
+NOTE title: Chi aiuta con le parole
+
+helper
+00:02:27.751 --> 00:02:36.284
+Lo Scrittore, e qualcun altro, chiedono idee a un modello linguistico. Qui dici a quale possono chiedere.
+
+helper.2
+00:02:36.704 --> 00:02:51.234
+Lo Studio ne ha uno suo. Vive su questo computer, e niente di quello che scrivi esce di casa. Se non si è ancora trasferito qui, lo porterà la pagina dei modelli, dove siamo appena stati.
+
+helper.3
+00:02:51.654 --> 00:03:08.558
+Se usi già LM Studio o Ollama, spuntalo qui. OpenRouter è un servizio su internet. Gli serve una chiave, e quello che gli chiedi viaggia fin là. Quindi spunta solo quelli a cui affidi le tue parole.
+
+NOTE title: Chi può entrare
+
+door
+00:03:09.308 --> 00:03:14.760
+Questa è la serratura della tua porta. Dice chi può aprire il tuo Studio.
+
+door.2
+00:03:15.180 --> 00:03:26.910
+«Solo questo computer» è la più severa. Con «Questo computer e le reti private» può entrare anche il tuo telefono dal divano, e a casa è piacevole.
+
+door.3
+00:03:27.330 --> 00:03:39.564
+Ma anche il Wi-Fi di un bar o di un albergo è una rete privata. Quindi, quando porti il computer in viaggio, scegli la prima. Poi premi in basso «Tieni».
+
+NOTE title: Dove vivono le tue canzoni
+
+folders
+00:03:40.314 --> 00:03:48.092
+Qui vedi dove vivono le tue canzoni, le tue immagini e i tuoi testi, e quanto spazio occupano.
+
+folders.2
+00:03:48.512 --> 00:04:06.343
+Quando il disco si riempie, ognuna di queste cartelle può traslocare su un altro. Lo Studio copia tutto, controlla, e solo allora cambia l'indirizzo. Anche le canzoni di uno Studio più vecchio si riportano indietro da qui.
+
+folders.3
+00:04:06.763 --> 00:04:26.812
+Subito sotto ci sono le copie di sicurezza. Ogni ora e ogni giorno lo Studio mette da parte una copia delle tue impostazioni, delle tue note e dei tuoi testi. Le canzoni in sé sono troppo grandi per questo. Ogni tanto, fai tu una copia della loro cartella.
+
+NOTE title: L'aspetto dello Studio
+
+look
+00:04:27.562 --> 00:04:41.074
+Lo Studio ha un intero guardaroba. Qui scegli il suo tema, chiaro o scuro, e i suoi caratteri. Prova quello che ti piace, le tue canzoni non se ne accorgeranno.
+
+look.2
+00:04:41.494 --> 00:04:53.013
+Se i caratteri esagerano, «Aspetto predefinito» riporta quelli di prima. E quanto è grande il testo si regola dietro le tre linee in alto a destra.
+
+NOTE title: Piccole abitudini
+
+habits
+00:04:53.763 --> 00:05:03.973
+Qui insegni allo Studio le tue abitudini: di quanto salta il lettore, se un clic su una canzone la suona, se una nuova parte da sola.
+
+habits.2
+00:05:04.393 --> 00:05:22.111
+Ce n'è una che vorrei indicarti: «Cantare ancora una volta un brano nuovo se si perdono parole». Lo Studio ascolta ogni nuova canzone, e se mancano dei versi, la canta una seconda volta. Le tieni tutt'e due.
+
+habits.3
+00:05:22.531 --> 00:05:31.311
+All'inizio è spenta, perché il secondo canto dura quanto il primo. Se sei una persona paziente, spuntala.
+
+NOTE title: Nuove versioni
+
+updates
+00:05:32.061 --> 00:05:42.111
+Ogni tanto lo Studio guarda se esiste una sua versione più nuova. Se c'è, te lo chiede, e niente cambia senza la tua risposta.
+
+updates.2
+00:05:42.531 --> 00:05:56.722
+«Novità» ti racconta che cosa è arrivato. Dove lo Studio non può rinnovarsi da solo, dice qui come farlo a mano. Le tue canzoni e le tue impostazioni restano dove sono.
+
+NOTE title: Quando qualcosa va storto
+
+bye
+00:05:57.472 --> 00:06:10.292
+E per ultima, la prima pagina. Questo è il registro, tutto quello che il motore dice a sé stesso mentre è occupato. Quasi sempre è noioso, ed è un buon segno.
+
+bye.2
+00:06:10.712 --> 00:06:24.266
+Ma se una canzone è fallita, cercaci le parole error o failed. Il pulsante con i due fogli copia tutto, ed è proprio quello che mandi quando chiedi aiuto a qualcuno.
+
+bye.3
+00:06:24.686 --> 00:06:34.226
+La guida scritta è sempre sotto F1. E la piccola croce in alto chiude il Motore e ti lascia nella stanza da cui venivi.

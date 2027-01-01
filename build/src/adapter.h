@@ -38,6 +38,7 @@
 // summed in one backend graph, the sum quantized back to the GGUF type on
 // the host, rows split across threads.
 
+#include "cpu-count.h"
 #include "ggml-alloc.h"
 #include "ggml-backend.h"
 #include "ggml.h"
@@ -391,7 +392,7 @@ struct AdapterModule {
 
 // Runs fn(r0, r1) over row ranges on every hardware thread
 template <typename F> static void adapter_rows(int64_t nrows, F fn) {
-    int64_t                  n     = std::min<int64_t>(std::max(1u, std::thread::hardware_concurrency()), nrows);
+    int64_t                  n     = std::min<int64_t>(cpus_given(), nrows);
     int64_t                  chunk = (nrows + n - 1) / n;
     std::vector<std::thread> threads;
     for (int64_t r0 = 0; r0 < nrows; r0 += chunk) {

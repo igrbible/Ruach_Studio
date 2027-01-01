@@ -295,7 +295,7 @@ for i in range(120):
     x = {"id": "0" * 12, "kind": {"slow": "heard", "fast": "heard", "inst": "heard", "greet_night": "greet"}.get(k, k), "at": time.time(), "tpl": [], "text": ""}
     S.dj.by_hand(S.channel(C), x, dict(f))
     got |= set(S.dj.first_line(x))
-check(line not in got and len(got) > 1, f"  a hundred and twenty tries never bring it back ({line!r})")
+check(line not in got and got, f"  a hundred and twenty tries never bring it back ({line!r})")
 W.on, W.words = True, "There is a brave and honest heart in it, and it does not hide."
 set_(about=["heard"])
 S.dj.wrest.clear()

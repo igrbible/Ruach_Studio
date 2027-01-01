@@ -168,6 +168,27 @@ try:
             check("  the copy on the other disk kept, renamed", j["old"].startswith(str(shm / "outputs.moved-")) and tree(j["old"]) == before, j["old"])
             check("  the record says the Studio's folder", json.load(open(settings))["paths"]["outputs"]["at"] == "")
             print("no room there")
+            (shm / "ten").mkdir()                            # HERESY 3574: the refusal counts as the card's sizes do, a GB of 1e9 (it said 100.0 for the card's 107.4)
+            places.listing()
+            time.sleep(0.5)
+            was, du, real = dict(places.SIZES), shutil.disk_usage, os.path.realpath(out)
+            places.SIZES["outputs"] = dict(was["outputs"], real=real, bytes=107_400_000_000)
+            shutil.disk_usage = lambda p: type(du(p))(200_000_000_000, 95_000_000_000, 105_000_000_000)
+            walk, places._walk = places._walk, lambda p, *a, **k: (3, 107_400_000_000)
+            try:
+                said = []
+                try:
+                    places.move({"name": "outputs", "to": str(shm / "ten")})
+                except ValueError as e:
+                    said.append(str(e))
+                places.SIZES.clear()
+                places.move({"name": "outputs", "to": str(shm / "ten")})
+                said.append(str(wait_job()["error"]))
+                check("the size known or counted first: the refusal's GB are the card's", len(said) == 2 and all("107.4 GB to copy and 105.0 GB free" in x for x in said), said)
+            finally:
+                shutil.disk_usage, places._walk = du, walk
+                places.SIZES.clear()
+                places.SIZES.update(was)
             keep = places.MARGIN
             places.MARGIN = 1 << 50
             (shm / "two").mkdir()

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/igrbible/ruach-launcher/internal/app"
 )
 
 // Console UI: questions are answered by RUACH_LAUNCHER_ANSWER (yes/no, default yes), so a scripted run decides.
@@ -19,6 +21,23 @@ func (ConsoleUI) Ask(t, m string) bool {
 	yes := os.Getenv("RUACH_LAUNCHER_ANSWER") != "no"
 	fmt.Printf("[ask] %s: %s → %v\n", t, oneline(m), yes)
 	return yes
+}
+
+// Choose: RUACH_LAUNCHER_ANSWER again: no is none of them, all the second, else the first
+func (ConsoleUI) Choose(q app.Question) int {
+	n := 0
+	switch os.Getenv("RUACH_LAUNCHER_ANSWER") {
+	case "no":
+		n = -1
+	case "all":
+		n = 1
+	}
+	fmt.Printf("[choose] %s: %s", q.Title, oneline(q.Head+" "+q.Text))
+	for _, b := range q.Buttons {
+		fmt.Printf(" [%s: %s]", b.Label, oneline(b.Note))
+	}
+	fmt.Printf(" %s → %d\n", q.Foot, n)
+	return n
 }
 
 func oneline(s string) string { return strings.Join(strings.Fields(s), " ") }

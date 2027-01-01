@@ -2,101 +2,102 @@ WEBVTT
 Kind: captions
 Language: fr
 Title: Bienvenue
+Voice: welcome.opus
 
 NOTE title: Bienvenue
 
 hello
-00:00:00.000 --> 00:00:03.571
+00:00:00.000 --> 00:00:04.517
 Bienvenue, cher compagnon de notre hérésie du son.
 
 hello.2
-00:00:03.921 --> 00:00:11.493
-Voici Ruach Studio. Des mots entrent, des chansons sortent, et c'est ton propre ordinateur qui les chante.
+00:00:04.937 --> 00:00:13.898
+Voici Rouah Studio. Des mots entrent, des chansons sortent, et c'est ton propre ordinateur qui les chante.
 
 hello.3
-00:00:11.843 --> 00:00:18.986
+00:00:14.318 --> 00:00:22.827
 Je suis ton guide. Je marcherai à côté de toi de salle en salle, et je te dirai à quoi sert chacune.
 
 NOTE title: Comment nous marchons
 
 controls
-00:00:19.786 --> 00:00:26.429
-Rien ne presse ici. « Suivante » nous mène un pas plus loin, « Retour » nous ramène d'un pas.
+00:00:23.577 --> 00:00:30.471
+Rien ne presse ici. « Suivante » nous mène un pas plus loin, « Retour » nous ramène d'un pas.
 
 controls.2
-00:00:26.779 --> 00:00:30.636
-« Lire » me laisse avancer seul, « Pause » me retient.
+00:00:30.891 --> 00:00:36.570
+« Lire » me laisse avancer seul, « Pause » me retient.
 
 controls.3
-00:00:30.986 --> 00:00:40.271
-La petite liste en haut montre toutes les salles. Pars quand tu veux : je me souviendrai de l'endroit où nous nous sommes arrêtés.
+00:00:36.990 --> 00:00:45.686
+La petite liste en haut montre toutes les salles. Pars quand tu veux : je me souviendrai de l'endroit où nous nous sommes arrêtés.
 
 NOTE title: Ta langue
 
 language
-00:00:41.071 --> 00:00:48.000
+00:00:46.436 --> 00:00:53.642
 Ces deux lettres sont la langue de la page. Appuie dessus et choisis la tienne. Il y en a treize.
 
 language.2
-00:00:48.350 --> 00:00:54.779
+00:00:54.062 --> 00:01:00.094
 Le petit signe à côté change le jour en nuit, quand la page est trop claire pour tes yeux.
 
 language.3
-00:00:55.129 --> 00:00:59.629
-Moi-même, je ne parle pour l'instant que l'anglais et le russe.
+00:01:00.514 --> 00:01:06.545
+Moi-même, j'en parle déjà plusieurs. Dans les autres, pour l'instant, je parle anglais.
 
 NOTE title: Les salles
 
 rooms
-00:01:00.429 --> 00:01:04.071
+00:01:07.295 --> 00:01:11.617
 Voici les salles, dans l'ordre où naît une chanson.
 
 rooms.2
-00:01:04.421 --> 00:01:12.350
+00:01:12.037 --> 00:01:20.282
 Le Musicien la crée. Le Lecteur lit à voix haute. L'Écrivain garde tes mots et t'aide à en trouver de nouveaux.
 
 rooms.3
-00:01:12.700 --> 00:01:23.700
+00:01:20.702 --> 00:01:33.028
 L'Affineur s'occupe du son fini. Le Peintre peint une pochette, le Vidéaste prépare un clip, et l'Entraîneur instruit le modèle avec tes propres chansons.
 
 rooms.4
-00:01:24.050 --> 00:01:30.193
+00:01:33.448 --> 00:01:39.232
 Le Bibliothécaire se tient un peu à l'écart, car il garde tout ce que font les autres.
 
 rooms.5
-00:01:30.543 --> 00:01:36.757
-Sur un téléphone, tu en trouveras trois : le Musicien, l'Écrivain et le Bibliothécaire.
+00:01:39.652 --> 00:01:46.422
+Sur un téléphone, tu en trouveras trois : le Musicien, l'Écrivain et le Bibliothécaire.
 
 NOTE title: Ton espace
 
 workspace
-00:01:37.557 --> 00:01:44.629
-Voici ton espace de travail. Vois-le comme l'étagère devant toi : chaque nouvelle chanson s'y pose.
+00:01:47.172 --> 00:01:54.771
+Voici ton espace de travail. Vois-le comme l'étagère devant toi : chaque nouvelle chanson s'y pose.
 
 workspace.2
-00:01:44.979 --> 00:01:52.979
+00:01:55.191 --> 00:02:04.096
 Tu peux avoir autant d'étagères que tu veux, une par album ou une par humeur. Appuie ici pour changer d'étagère.
 
 NOTE title: Une petite lumière
 
 lamp
-00:01:53.779 --> 00:02:01.993
+00:02:04.846 --> 00:02:15.856
 Cette petite lumière, c'est le moteur. Verte, il est prêt. Ambre, il est occupé. Rouge, quelque chose a mal tourné.
 
 lamp.2
-00:02:02.343 --> 00:02:07.843
+00:02:16.276 --> 00:02:21.275
 Appuie dessus, et tu vois ce qui tourne maintenant et ce qui attend son tour.
 
 NOTE title: Tout le reste
 
 more
-00:02:08.643 --> 00:02:16.500
-Derrière les trois traits, il y a tout le reste : le modèle, le Moteur, l'allure de la page et le guide écrit.
+00:02:22.025 --> 00:02:30.584
+Derrière les trois traits, il y a tout le reste : le modèle, le Moteur, l'allure de la page et le guide écrit.
 
 more.2
-00:02:16.850 --> 00:02:23.707
+00:02:31.004 --> 00:02:39.335
 J'habite ici, moi aussi. Pour m'appeler de n'importe quelle salle, tiens Shift et appuie sur F1.
 
 more.3
-00:02:24.057 --> 00:02:25.700
+00:02:39.755 --> 00:02:41.548
 Et maintenant, entrons.

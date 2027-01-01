@@ -9,7 +9,7 @@
   function clock(t) { var m = Math.floor(t / 60), s = Math.round(t % 60); if (s === 60) { m++; s = 0; } return m + ":" + (s < 10 ? "0" : "") + s; }
   function pct(x) { return Math.round(x * 100) + "%"; }
   function tr(s) { return window.RuachI18n ? window.RuachI18n.t(s) : s; }
-  function fileName(title, ext) { return (String(title || "score").replace(/[\\/:*?"<>|]+/g, " ").trim() || "score") + ext; }
+  function fileName(title, ext) { return window.RuachFileName(title, "score") + ext; }
   function save(bytes, name, type) {
     var url = URL.createObjectURL(new Blob([bytes], { type: type }));
     var a = document.createElement("a");

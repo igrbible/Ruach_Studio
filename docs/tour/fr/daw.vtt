@@ -1,0 +1,145 @@
+WEBVTT
+Kind: captions
+Language: fr
+Title: La DAW
+Voice: daw.opus
+
+NOTE title: La DAW
+
+room
+00:00:00.000 --> 00:00:10.795
+Voici la DAW. Les lettres veulent dire, en anglais, station de travail audio numérique, mais vois-la simplement comme une table de mixage.
+
+room.2
+00:00:11.215 --> 00:00:23.774
+Sur cette table, une chanson est posée en morceaux, la voix, la batterie, la basse, chacun sur sa propre piste. Tu décides à quel point chacun est fort.
+
+room.3
+00:00:24.194 --> 00:00:33.696
+On arrive ici de chez l'Affineur, par la boîte qui s'appelle DAW. Et ici aussi, la chanson elle-même reste intacte.
+
+NOTE title: D'abord, les parties
+
+split
+00:00:34.446 --> 00:01:00.647
+Pour mélanger les parties, il faut les parties. Si la chanson que tu as en main n'a pas encore été séparée, cette fenêtre propose de le faire : choisis quatre stems, et appuie sur « Séparer en pistes ». Sur une bonne carte graphique, ils sont là en quelques minutes. Six et huit demandent des modèles supplémentaires, et s'ils ne sont pas encore là, le Studio te dit où les prendre.
+
+split.2
+00:01:01.067 --> 00:01:10.874
+Si elle est déjà séparée, ses pistes s'ouvrent tout simplement. Et si tu l'as séparée plus d'une fois, tu choisis ici quel jeu mélanger.
+
+split.3
+00:01:11.294 --> 00:01:16.515
+Pas encore de chanson ? Choisis-en une dans la liste de l'Affineur, et reviens.
+
+NOTE title: Les pistes
+
+lanes
+00:01:17.265 --> 00:01:30.098
+Chaque partie a sa piste, avec son nom et sa couleur. De tous les petits boutons à côté du nom, retiens-en deux : M et S, juste après le cercle barré.
+
+lanes.2
+00:01:30.518 --> 00:01:42.332
+Le M rend une piste muette. Le S la laisse seule et fait taire toutes les autres. C'est le moyen le plus rapide de savoir qui fait ce bruit.
+
+lanes.3
+00:01:42.752 --> 00:01:54.306
+Tout en bas, il y a une piste qui s'appelle « Reste ». Elle garde les miettes tombées entre les stems. Laisse-la comme elle est, et rien de la chanson ne se perd.
+
+NOTE title: Jouer et répéter
+
+play
+00:01:55.056 --> 00:02:01.466
+La barre d'espace lance et arrête. Clique sur une onde, et la chanson repart de là.
+
+play.2
+00:02:01.886 --> 00:02:12.329
+Maintenant, glisse le long de la règle, ici en haut, au-dessus des pistes. Ce passage tournera en boucle jusqu'à ce que tu appuies sur L.
+
+play.3
+00:02:12.749 --> 00:02:22.140
+Mélange ainsi : prends dix secondes du refrain et restes-y jusqu'à ce qu'elles sonnent bien. Toute la chanson vient après.
+
+NOTE title: Sur l'onde elle-même
+
+wave
+00:02:22.890 --> 00:02:38.157
+Tu peux aussi changer un seul instant. Une ligne fine court sur chaque onde : c'est son volume. Prends la ligne, tire-la vers le haut ou vers le bas, et seul cet endroit devient plus fort ou plus doux.
+
+wave.2
+00:02:38.577 --> 00:02:52.981
+Glisse le long de l'onde avec la souris, et tu as choisi un passage. La touche Suppr le rend muet, ce qui est commode pour une toux ou une note égarée. Le bouton droit montre ce qu'on peut faire d'autre.
+
+wave.3
+00:02:53.401 --> 00:03:01.266
+N'aie pas peur d'abîmer quoi que ce soit. Contrôle et Z défont tes gestes, un par un.
+
+NOTE title: La console
+
+console
+00:03:02.016 --> 00:03:13.120
+Et voici la console, une tranche pour chaque piste. Le long curseur est le volume de sa partie, et presque tout un bon mixage se fait avec eux seuls.
+
+console.2
+00:03:13.540 --> 00:03:28.528
+Parmi les petits boutons au-dessus, essaie d'abord « Pièce » et « Délai ». L'un donne à la partie l'air d'une chambre, l'autre un écho. Un peu sur la voix, et elle ne se tient plus à l'écart de la musique.
+
+console.3
+00:03:28.948 --> 00:03:42.446
+L'égaliseur, la porte et le compresseur attendent en haut de la tranche. Laisse-les tranquilles pour les premières chansons. Si tu tournes un bouton trop loin, un double clic le remet en place.
+
+NOTE title: Était-ce mieux avant ?
+
+compare
+00:03:43.196 --> 00:03:58.871
+Au bout d'une demi-heure, les oreilles s'habituent à tout. Ce bouton, « Réf », joue la chanson telle qu'elle était avant que tu commences, et exactement aussi fort que ton mixage, pour que le volume ne te trompe pas.
+
+compare.2
+00:03:59.291 --> 00:04:07.197
+A et B, à côté, gardent deux mixages. Essaies-en un audacieux dans B, et A reste à l'abri.
+
+compare.3
+00:04:07.617 --> 00:04:11.717
+Va et viens de temps en temps. Cela te garde honnête.
+
+NOTE title: La voix d'une autre chanson
+
+voice
+00:04:12.467 --> 00:04:27.198
+Maintenant, quelque chose de spécial. Disons que tu as une nouvelle version d'une chanson, dans un autre style, avec les mêmes accords. Ce bouton, « Voix d'une chanson », pose dessus la voix de la première.
+
+voice.2
+00:04:27.618 --> 00:04:47.047
+Tu choisis la chanson. Le Studio en extrait la voix, suit la musique temps par temps, et pose la voix sur une nouvelle piste, étirée pour s'ajuster. Si quelques mesures ne correspondaient pas, il te dit lesquelles. C'est encore expérimental, alors écoute avant de la garder.
+
+voice.3
+00:04:47.467 --> 00:05:00.611
+Le Musicien peut aussi tout faire d'un coup, avec la carte « Nouvel arrangement ». Et avec « MIDI » et « Audio », à côté de ce bouton, tu poses tes propres fichiers comme pistes.
+
+NOTE title: Fais le mixage
+
+mix
+00:05:01.361 --> 00:05:23.356
+Quand ce que tu entends te plaît, appuie sur « Mixer ». Tout devient un seul nouveau fichier, sur l'arbre de la chanson, chez l'Affineur. Si un S avec un nombre est allumé dans la barre du haut, une piste joue encore toute seule, et le mixage ne contiendrait qu'elle. Appuie dessus, et tout le monde est de retour.
+
+mix.2
+00:05:23.776 --> 00:05:39.998
+À côté, il y a un petit bouton, « +prise ». Allume-le, et le mixage devient aussi une chanson à part entière dans ta bibliothèque. Avec « +stems », chaque partie est enregistrée dans son propre fichier.
+
+mix.3
+00:05:40.418 --> 00:05:48.495
+Tu peux fermer la fenêtre à tout moment. Le mixage est retenu comme tu l'as laissé, et il t'attendra.
+
+NOTE title: Vers le vaste monde
+
+bye
+00:05:49.245 --> 00:06:08.495
+Une dernière porte, en haut chez l'Affineur : « Exporter vers la DAW ». Si tu as ton propre logiciel de musique, REAPER, Cubase ou Bitwig par exemple, le Studio emballe la chanson pour lui, avec ses stems tels qu'ils ont été séparés.
+
+bye.2
+00:06:08.915 --> 00:06:21.109
+Voilà la table. Des pistes, des curseurs, et tes deux oreilles. Commence petit : monte un peu la voix, baisse une chose qui la gêne, et appuie sur « Mixer ».
+
+bye.3
+00:06:21.529 --> 00:06:24.562
+Beaucoup de bons mixages ne sont rien de plus.

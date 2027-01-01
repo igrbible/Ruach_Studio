@@ -1,4 +1,5 @@
 {
+ "whole": ["en", "ru", "es", "de", "fr", "it", "pt"],
  "rooms": [
   {"id": "welcome", "name": "Welcome", "tab": "", "steps": [
    {"id": "hello", "on": [".topbar .brand", ".topbar"]},

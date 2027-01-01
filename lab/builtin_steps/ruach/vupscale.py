@@ -25,6 +25,8 @@ import soundfile as sf
 from scipy.signal import resample_poly
 
 LAB = Path(__file__).resolve().parent.parent.parent      # lab/builtin_steps/ruach → lab
+sys.path.insert(0, str(LAB))
+import failwords  # noqa: E402
 WHICH = {"lead": ["lead_vocal", "vocals"], "voices": ["lead_vocal", "backing_vocals", "vocals"]}
 NAMES = {"lead_vocal": "Lead Vocal", "backing_vocals": "Backing Vocals", "vocals": "Vocals"}
 
@@ -104,13 +106,13 @@ def main():
             r = subprocess.run([sys.executable, str(LAB / "upscale_job.py"), src, tmp, mode, "1000", "keep"], env=env,
                                capture_output=True, text=True, timeout=7200, encoding="utf-8", errors="replace")
             if r.returncode != 0:
-                raise SystemExit(f"{n}: the upscale failed: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                raise SystemExit(f"{n}: the upscale failed: " + failwords.cause(r.stderr, "no output", code=r.returncode))
             made = json.loads(r.stdout.strip().splitlines()[-1])["files"][0]
             y, ysr = sf.read(str(Path(tmp) / made["file"]), dtype="float64", always_2d=True)
             if how != "universr":                            # HERESY 1583: the other two, joined below the cut, then the bundle
                 b = subprocess.run([sys.executable, str(LAB / "upbundle_job.py"), src, tmp], env=env, capture_output=True, text=True, timeout=7200, encoding="utf-8", errors="replace")
                 if b.returncode != 0:
-                    raise SystemExit(f"{n}: the bundle failed: " + (b.stderr.strip().splitlines() or ["no output"])[-1][-300:])
+                    raise SystemExit(f"{n}: the bundle failed: " + failwords.cause(b.stderr, "no output", code=b.returncode))
                 x48 = x if sr == ysr else resample_poly(x, int(ysr) // math.gcd(int(sr), int(ysr)), int(sr) // math.gcd(int(sr), int(ysr)), axis=0)
                 if x48.shape[1] != y.shape[1]:
                     x48 = np.repeat(x48[:, :1], y.shape[1], 1) if x48.shape[1] == 1 else x48[:, : y.shape[1]]

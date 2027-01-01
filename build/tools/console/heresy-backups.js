@@ -13,7 +13,7 @@
   function toast(t, k) { if (S.hooks.toast) S.hooks.toast(t, k); }
   function size(b) {
     if (b == null || !isFinite(b)) return "";
-    return b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+    return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1000)) + " KB";   // HERESY 3574: decimal, as every size on a disk
   }
   function when(at) {
     var lang = document.documentElement.lang || undefined;

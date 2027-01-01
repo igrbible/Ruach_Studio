@@ -28,6 +28,8 @@ import threading
 import time
 from pathlib import Path
 
+import name_rule
+
 WINDOW = 8                 # the measures a slope stands on
 RECENT = 3                 # «a new best within the last few measures»
 RISE_MIN = 0.1             # rising is a warning only when now stands more than this many % above the best (and beyond twice the measures' scatter)
@@ -38,7 +40,6 @@ TOWER_OF = {"flow": "nar", "ce": "ar", "kl": "ar"}
 KIND_OF = {"flow": "loss", "ce": "loss", "kl": "distance"}
 TQDM_LR = re.compile(r"(\d+)/\d+ \[[^\]]*?lr: ([0-9.]+(?:e[+-]?\d+)?)")
 SAVE_RE = re.compile(r"_(\d{6,})\.safetensors$")
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 
 
 def _num(v):
@@ -483,7 +484,7 @@ def _stamp(d, name):
 def run_dir(runs, name):
     """a run's folder by its name, or FileNotFoundError said in words"""
     name = str(name or "")
-    if not NAME_RE.match(name) or not (Path(runs) / name / "run.json").is_file():
+    if not name_rule.plain(name) or not (Path(runs) / name / "run.json").is_file():
         raise FileNotFoundError(f"no run named {name or '(none)'}")
     return Path(runs) / name
 

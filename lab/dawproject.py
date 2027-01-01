@@ -34,7 +34,7 @@ COLORS = {"mix": "#d99d10", "vocals": "#e05d5d", "instrumental": "#5d8de0", "dru
 # parts; every set less detailed than the most detailed one the take has (its parts would double the same sound)
 PARTS = {"instrumental": ("drums", "bass", "other", "guitar", "piano", "winds"), "vocals": ("lead_vocal", "backing_vocals")}
 KIT = ("kick", "snare", "toms", "hihat", "ride", "crash")   # HERESY 3085: the drum kit's pieces beside the whole drums: these wait while the drums play
-RANK = {"vocals": 0, "four": 1, "six": 2, "eight": 3}
+RANK = {"vocals": 0, "four": 1, "six": 2, "eight": 3, "own": 4}   # HERESY 3576: own, the stems the user brought: they sound, a set split here waits beside them, never both at once
 
 
 def waiting(sources, modes):

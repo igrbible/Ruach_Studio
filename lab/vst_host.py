@@ -46,6 +46,7 @@ import time
 import zlib
 from pathlib import Path
 
+import failwords
 import vst_audit
 import vst_sandbox
 
@@ -251,7 +252,7 @@ def _clap(args, kit=KIT, timeout=120):
     except ValueError:
         ans = None
     if not isinstance(ans, dict):
-        tail = " ".join((p.stderr or "").strip().splitlines()[-3:])[:300]
+        tail = failwords.cause(p.stderr, "")
         raise RuntimeError(f"the plugin «{who}» said nothing that could be read (exit {p.returncode})" + (f": {tail}" if tail else ""))
     if not ans.get("ok"):
         raise ValueError(f"«{who}»: " + str(ans.get("error") or "the CLAP host refused")[:400])
@@ -496,7 +497,7 @@ def _worker(req, kit=KIT, timeout=120):
     except ValueError:
         ans = None
     if not isinstance(ans, dict):
-        tail = " ".join((p.stderr or "").strip().splitlines()[-3:])[:300]
+        tail = failwords.cause(p.stderr, "")
         raise RuntimeError(f"the plugin «{who}» said nothing that could be read (exit {p.returncode})" + (f": {tail}" if tail else ""))
     if not ans.get("ok"):
         raise RuntimeError(str(ans.get("error") or "the plugin's process failed")[:400])
@@ -628,7 +629,7 @@ def _lv2_ffmpeg(path, uri, ctl, src, out_args, dst, timeout, kit=KIT, by="render
         raise RuntimeError(f"the plugin «{path.stem}» crashed ({_signal_name(p.returncode)}) in its own process; nothing was made, and the Studio goes on")
     if p.returncode != 0 or not Path(dst).is_file():
         Path(dst).unlink(missing_ok=True)
-        tail = " ".join((p.stderr or "").strip().splitlines()[-3:])[:300]
+        tail = failwords.cause(p.stderr, "")
         raise RuntimeError(f"ffmpeg's lv2 filter refused «{path.stem}» (exit {p.returncode})" + (f": {tail}" if tail else ""))
 
 

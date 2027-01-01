@@ -40,6 +40,47 @@
       if (due.length && !timer) timer = setTimeout(function () { var list = due; due = []; timer = 0; list.forEach(function (n) { if (n.isConnected) name(n); }); }, 0);
     }).observe(document.body, { childList: true, subtree: true });
   }
+  // HERESY 3571: a decimal comma. A number's field drops a comma without a word where the browser's language writes a point, so «1,1» became 11 and
+  // «0,25» 25, each then «kept within» its range at the far end. In every number field a comma typed or pasted is the point now. But a field of whole
+  // numbers (its step is one, or none is written) reads a comma and exactly three digits as thousands: the Studio itself writes 32,768. Typed, that is
+  // known only with the third digit, so the point stands until then and goes with it
+  var COMMA = new WeakSet(), ours = false;             // the fields whose point was typed as a comma; our own typing under way
+  function whole(el) { var st = el.getAttribute("step"); return !st || (st !== "any" && +st >= 1 && +st % 1 === 0); }
+  document.addEventListener("beforeinput", function (e) {
+    var el = e.target, d = e.data;
+    if (!ours && d && el && d.indexOf(".") >= 0) COMMA.delete(el);   // a point typed as a point stays one
+    if (!d && e.dataTransfer) { try { d = e.dataTransfer.getData("text/plain"); } catch (x) { d = ""; } }
+    if (!el || el.tagName !== "INPUT" || el.type !== "number" || el.readOnly || !e.cancelable || !d || d.indexOf(",") < 0 || !/^insert/.test(e.inputType || "")) return;
+    var said = d.trim().replace(/[\s\u00a0\u202f]/g, "");
+    if (/^-?\d{1,3}(,\d{3})+\.\d*$/.test(said) || (whole(el) && /^-?[1-9]\d{0,2}(,\d{3})+$/.test(said))) said = said.replace(/,/g, "");     // 1,234.5 and 32,768: thousands
+    else if ((said.match(/,/g) || []).length === 1) { said = said.replace(",", "."); COMMA.add(el); }
+    else return;
+    e.preventDefault();
+    ours = true;
+    try { document.execCommand("insertText", false, said); } finally { ours = false; }
+  });
+  document.addEventListener("input", function (e) {    // before the page's own listeners: they read the whole number
+    var el = e.target;
+    if (!el || !COMMA.has(el) || !whole(el)) return;
+    if (/^-?[1-9]\d*\.\d{3}$/.test(el.value)) { COMMA.delete(el); el.value = el.value.replace(".", ""); }
+  }, true);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-  window.HeresyFields = { name: name };
+  // HERESY 3573 (the audit of 28.12.2026, A-92: Trim start 20 on a take of 12 s, a Temperature of 9): the first number of a form that its own bounds (min,
+  // max) refuse, said in the page's language, its field in hand; "" when every one is good. Asked before a job is sent, never after it failed
+  function tr(s) { return window.RuachI18n ? window.RuachI18n.t(s) : s; }
+  function wrong(root) {
+    var list = (root || document).querySelectorAll("input[min], input[max], input[type=number]");
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i], lo = el.min === "" || el.min == null ? null : +el.min, hi = el.max === "" || el.max == null ? null : +el.max, say = "";
+      if (el.type === "range" || el.disabled || el.closest("[hidden], .is-hidden")) continue;
+      var raw = String(el.value).trim().replace(",", ".").replace("\u2212", "-"), box = el.closest(".field, label"), cap = box && box.querySelector(".label");
+      var what = (cap ? cap.firstChild && cap.firstChild.nodeType === 3 ? cap.firstChild.textContent : cap.textContent : el.getAttribute("aria-label") || el.placeholder || "").trim();
+      if (el.validity && el.validity.badInput || raw !== "" && !isFinite(+raw)) say = tr("{0}: a number is wanted here").replace("{0}", what);
+      else if (raw !== "" && (lo != null && +raw < lo || hi != null && +raw > hi)) say = (lo != null && hi != null ? tr("{0} goes from {1} to {2}, and it is {3}") : tr("{0} is at least {1}, and it is {3}"))
+        .replace("{0}", what).replace("{1}", lo != null ? lo : hi).replace("{2}", hi).replace("{3}", raw);
+      if (say) { el.focus(); if (el.select) el.select(); return say; }
+    }
+    return "";
+  }
+  window.HeresyFields = { name: name, wrong: wrong };
 })();

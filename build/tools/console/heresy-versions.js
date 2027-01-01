@@ -123,10 +123,7 @@
       if (act === "before") { var i = st.book.versions.indexOf(v); if (i > 0) { st.b = st.a; st.a = st.book.versions[i - 1].n; } return paint(); }
       if (act === "withform") { st.b = "form"; return paint(); }
     });
-    document.addEventListener("keydown", function (e) {
-      if (back.hidden || document.querySelector(".hd-back")) return;     // a dialog asked from here answers first
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-    }, true);
+    RuachEsc.on(back, close);
     return back;
   }
   function version(n) {

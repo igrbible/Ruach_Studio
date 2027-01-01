@@ -3,7 +3,7 @@ Engine -> Models in the Studio» pointed where the user could not go): the Pytho
 the install (--in-install, as setup_win.py asks it) says a «no» to the models in the install's words, by hand as before; setup_win.py stops on
 its packages with exit 3, the code RuachStudio.exe asks after (launcher/win: resume_3302_test.go); RuachStudio.command keeps the exe's mark
 (.venv/ruach-install-done) and goes on with a stopped install at its next start, its .venv kept, a new version installed once (run here with
-stand-ins for macOS's tools, uv and Python); RuachStudio.cmd keeps the same mark (read here, as cmd cannot run on Linux).
+stand-ins for macOS's tools, uv and Python); RuachStudio-console.cmd keeps the same mark (read here, as cmd cannot run on Linux).
     python3 lab/test_install_resume_3302.py"""
 import builtins
 import importlib.util
@@ -114,16 +114,20 @@ check("a folder that now holds a new version: its install runs once, as RuachStu
       and mark.read_text(encoding="utf-8").splitlines()[0] == "2.2.1", c)
 shutil.rmtree(t, ignore_errors=True)
 
-# ── RuachStudio.cmd: the same mark (cmd does not run here)
-raw = (ROOTF / "RuachStudio.cmd").read_bytes()
+# ── RuachStudio-console.cmd: the same mark (cmd does not run here)
+raw = (L / "RuachStudio-console.cmd").read_bytes()
 cmd = raw.decode("ascii")
-check("RuachStudio.cmd stays ASCII with CRLF lines", all(c < 128 for c in raw) and raw.count(b"\r\n") == raw.count(b"\n"))
+check("RuachStudio-console.cmd stays ASCII with CRLF lines", all(c < 128 for c in raw) and raw.count(b"\r\n") == raw.count(b"\n"))
 i_py, i_cmp = cmd.find('if not exist ".venv\\Scripts\\python.exe" set "RUACH_INSTALL=1"'), cmd.find("(Get-Content .venv\\ruach-install-done -TotalCount 1")
-i_if, i_inst = cmd.find('if "%RUACH_INSTALL%"=="1" ('), cmd.find('launcher\\install.ps1" %*')
+i_if, i_inst = cmd.find('if "%RUACH_INSTALL%"=="1" ('), cmd.find('%~dp0install.ps1" %*')
 i_mark, i_lab = cmd.find("Set-Content -Encoding ascii .venv\\ruach-install-done"), cmd.find("lab\\lab.py")
-check("RuachStudio.cmd: installs when .venv has no Python or the mark is not this version's, marks it after an install that ended whole, then starts",
+check("RuachStudio-console.cmd: installs when .venv has no Python or the mark is not this version's, marks it after an install that ended whole, then starts",
       0 < i_py < i_cmp < i_if < i_inst < i_mark < i_lab and "(Get-Content VERSION -TotalCount 1)" in cmd and "exit /b 1" in cmd[i_inst:i_mark],
       (i_py, i_cmp, i_if, i_inst, i_mark, i_lab))
+
+check("  it works in the folder above its own, with that folder's Python, lab and keeper, and no path of the old place (3593)",
+      'cd /d "%~dp0.."\r\nset "RUACH_HOME_DIR=%CD%"' in cmd and cmd.count("%RUACH_HOME_DIR%\\") == 7 and all(f'%~dp0{x}' not in cmd for x in (".venv", "lab", "launcher")), cmd.count("%RUACH_HOME_DIR%\\"))
+check("  and there is no second RuachStudio beside the exe (3593)", not (ROOTF / "RuachStudio.cmd").exists())
 
 print(f"\n{len(good)} passed, {len(bad)} failed")
 sys.exit(1 if bad else 0)

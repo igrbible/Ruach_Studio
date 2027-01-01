@@ -203,6 +203,92 @@ before = sorted(str(f) for f in tmp.rglob("*"))
 check("a name with a separator, none, a take not here, one without audio: refused, nothing sent, nothing written",
       [ask("/virtualdj/send", b)[0] for b in ({"a": "../minus"}, {"a": "..\\minus"}, {"a": "minus", "b": "a/b"}, {}, {"a": "nobody"}, {"a": "mute"}, [])] == [400, 400, 400, 400, 404, 404, 400] and
       not silent() and before == sorted(str(f) for f in tmp.rglob("*")))
+
+# ---- HERESY 3584: what an instrumental was made from, and its Remaster
+def put(n, req, meta=None, audio=True):
+    (lab.OUTPUTS / n).mkdir()
+    (lab.OUTPUTS / n / "request.json").write_text(json.dumps(req))
+    (lab.OUTPUTS / n / "meta.json").write_text(json.dumps(dict({"title": req["title"]}, **(meta or {}))))
+    if audio:
+        (lab.OUTPUTS / n / "audio.wav").write_bytes(b"RIFF" + n.encode() * 9)
+
+
+def master(n, stamp, source="the take", kind="remaster", files=("remaster_FINAL.flac", "remaster_FINAL.wav")):
+    m = lab.OUTPUTS / n / "derived" / f"{kind}-{stamp}"
+    m.mkdir(parents=True)
+    for f in files:
+        (m / f).write_bytes(b"RIFF" + (stamp + f).encode())
+    (m / "manifest.json").write_text(json.dumps({"id": m.name, "kind": kind, "source": source, "files": [{"file": f, "format": f.rsplit(".", 1)[1]} for f in ("remaster_FINAL.flac", "remaster_FINAL.wav")]}))
+    return m
+
+
+def sent(n, **more):
+    st, d = ask("/virtualdj/send", dict({"a": n}, **more))
+    at = [x.split('"')[1] for x in heard(d["sent"])] if st == 200 else []
+    return d, [Path(x).read_bytes() for x in at], [Path(x).name for x in at]
+
+
+def own(n):
+    return (lab.OUTPUTS / n / "audio.wav").read_bytes()
+
+
+IMP = {"model": "import"}
+REC = "20261230-120000-01-import-tape"
+put(REC, {"title": "Tape", "style": "imported: tape.wav", "imported": {"file": "tape.wav"}}, IMP)
+put("sung", {"title": "Cover", "parent": REC})
+put("cover-minus", {"title": "Cover · minus", "parent": "sung", "instrumental": True})
+put("arranged", {"title": "Tape · rock", "parent": REC, "instrumental": True})
+d, got, names = sent("cover-minus")
+check("3584: a minus of a song sung from a recording: the recording on deck B, not the sung song, and said so", got == [own("cover-minus"), own(REC)] and d["b_recording"] is True and
+      d["a_remaster"] is False and names == ["Tape-take-01.wav", "Tape-original.wav"], d)
+d, got, names = sent("arranged")
+check("3584: a new arrangement of a recording: the recording on deck B, in the same folder", got == [own("arranged"), own(REC)] and d["b_recording"] and names == ["Tape-take-02.wav", "Tape-original.wav"], d)
+d, got, _ = sent("sung")
+check("3584: a sung song goes as before, with what it was made from", got == [own("sung"), own(REC)], d)
+d, got, _ = sent("minus")
+check("3584: an instrumental of a song sung here: that song, no recording said", got == [own("minus"), own("full")] and d["b_recording"] is False, d)
+put("20261230-120001-01-import-mix", {"title": "Mix", "imported": {"file": "m.wav"}, "project_mix": {"id": "x"}}, IMP)
+put("mix-minus", {"title": "Mix · minus", "parent": "20261230-120001-01-import-mix", "instrumental": True})
+put("of-gone", {"title": "Gone · minus", "parent": "nobody", "instrumental": True})
+put("20261230-120002-01-import-version", {"title": "Version", "imported": {"file": "v.wav"}, "parent": "nobody"}, IMP)
+put("of-version", {"title": "Version · sung", "parent": "20261230-120002-01-import-version"})
+put("of-version-minus", {"title": "Version · minus", "parent": "of-version", "instrumental": True})
+d, got, _ = sent("mix-minus")
+check("3584: a DAW project's mix is no recording: the take it was made from, as before", got == [own("mix-minus"), own("20261230-120001-01-import-mix")] and not d["b_recording"], d)
+d, got, _ = sent("of-gone")
+check("3584: what it was made from is gone: deck A alone", got == [own("of-gone")] and d["b"] == "" and not d["b_recording"] and not silent(), d)
+d, got, _ = sent("of-version-minus")
+check("3584: a track brought in as a version of a take that is gone is not called the recording", got == [own("of-version-minus"), own("of-version")] and not d["b_recording"], d)
+SILENT = "20261230-120003-01-import-silent"
+put(SILENT, {"title": "Silent", "imported": {"file": "s.wav"}}, IMP, audio=False)
+put("of-silent", {"title": "Silent cover", "parent": SILENT})
+put("of-silent-minus", {"title": "Silent cover · minus", "parent": "of-silent", "instrumental": True})
+d, got, _ = sent("of-silent-minus")
+check("3584: the recording kept no audio: the sung song", got == [own("of-silent-minus"), own("of-silent")] and not d["b_recording"], d)
+
+old, new = master("cover-minus", "20261230-130000"), master("cover-minus", "20261230-140000")
+master("cover-minus", "20261230-150000", "derived/stems-four/vocals.flac")
+master("cover-minus", "20261230-145000", "derived/stems-four/vocals.flac", kind="debuzz", files=("debuzz.flac",))
+master("cover-minus", "20261230-160000", "derived/debuzz-20261230-145000/debuzz.flac")
+d, got, names = sent("cover-minus")
+check("3584: with a Remaster the newest goes, never a stem's; its number kept; the recording beside it as it is; said", got == [(new / "remaster_FINAL.wav").read_bytes(), own(REC)] and
+      d["a_remaster"] is True and d["b_recording"] is True and names == ["Tape-take-01.wav", "Tape-original.wav"], (d, names))
+for f in new.glob("remaster_FINAL.*"):
+    f.unlink()
+d, got, _ = sent("cover-minus")
+check("3584: the newest one's files gone: the one before it", got[0] == (old / "remaster_FINAL.wav").read_bytes(), d)
+master("cover-minus", "20261230-170000", "derived/stems-four")
+d, got, _ = sent("cover-minus")
+check("3584: a Remaster mixed from a set of stems is the whole take's", got[0].startswith(b"RIFF20261230-170000"), d)
+put("alone", {"title": "Alone", "instrumental": True})
+m = master("alone", "20261230-130000")
+d, got, names = sent("alone")
+check("3584: sent alone as its Remaster it takes a number, never the original's file", got == [(m / "remaster_FINAL.wav").read_bytes()] and names == ["Alone-take-01.wav"] and d["a_remaster"] and
+      not (out / "Alone/Alone-original.wav").exists(), (d, names))
+master("sung", "20261230-130000")
+d, got, _ = sent("arranged", b="sung")
+check("3584: two takes named: each as its own Remaster when it has one", got[0] == own("arranged") and got[1].startswith(b"RIFF20261230-130000") and d["b_remaster"] is True and not d["b_recording"], d)
+
 srv.shutdown()
 deck.close()
 shutil.rmtree(tmp, ignore_errors=True)

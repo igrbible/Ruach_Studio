@@ -4,7 +4,7 @@
 # windows-2022 on purpose: windows-latest carries Visual Studio 2026, which CUDA 12.8 does not install into, and CUDA 13 drops Pascal (sm_61).
 # the CUDA kernels are compiled for Pascal (sm_61) to Blackwell (sm_120), PTX for what comes after; linked whole, as on Linux (no backend DLLs). Nothing here is signed (his word, 08.11).
 # HERESY 2685, 2687 (Viktor 16.11.2026: «Пообещал ему к концу недели нативное приложение»): the engines go on into two packages, one zip each for a
-# person to unpack and double-click: Windows (the CUDA engine, the CPU one beside it, the page, the lab, RuachStudio.cmd) and macOS on Apple Silicon
+# person to unpack and double-click: Windows (the CUDA engine, the CPU one beside it, the page, the lab, RuachStudio.exe) and macOS on Apple Silicon
 # (the Metal engine, the page, the lab, RuachStudio.command). Each package is unpacked again on its own system and tried before anyone gets it.
 # A run by hand may take the Windows engines of an earlier run (engines_from, within their 14 days) and make the packages in minutes, not in
 # two hours; the Mac engine is built every time (two minutes).
@@ -32,9 +32,13 @@ on:
         description: "HERESY 3013: soak the package on GitHub's Windows (install, every GET route, a song on the processor, the light parts one at a time); false leaves it out"
         required: false
         default: "true"
+      only:
+        description: "HERESY 3592: packages = no engine and no package, only the Python packages installed as a new user's first start does it, on Windows and on a Mac (half an hour); empty runs everything, these too"
+        required: false
+        default: ""
   push:
     branches: [win-native]
-    paths: ["build/**", "lab/**", "launcher/**", "tools/**", "RuachStudio.cmd", "RuachStudio.command", ".github/workflows/windows.yml"]
+    paths: ["build/**", "lab/**", "launcher/**", "tools/**", "RuachStudio.command", ".github/workflows/windows.yml"]
 
 # no shared concurrency: a push for the lab must not cancel the CUDA build an hour into its kernels
 
@@ -45,7 +49,7 @@ permissions:
 jobs:
   cpu:
     name: Engine · windows-x64 · CPU
-    if: ${{ !inputs.engines_from }}
+    if: ${{ !inputs.engines_from && inputs.only != 'packages' }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -83,7 +87,7 @@ jobs:
 
   cuda:
     name: Engine · windows-x64 · CUDA 12.8
-    if: ${{ !inputs.engines_from }}
+    if: ${{ !inputs.engines_from && inputs.only != 'packages' }}
     runs-on: windows-2022
     timeout-minutes: 300
     steps:
@@ -134,7 +138,7 @@ jobs:
     # nvcuda.dll is NVIDIA's, so nothing of Vulkan's own is shipped and a computer without a Vulkan driver only fails the launcher's probe (Auto then
     # takes engine\cpu). Built in every run, engines_from or not (no CUDA in it); a failure here warns in the package, never stops it
     name: Engine · windows-x64 · Vulkan (beta)
-    if: ${{ inputs.vulkan != 'false' }}
+    if: ${{ inputs.vulkan != 'false' && inputs.only != 'packages' }}
     runs-on: windows-2022
     timeout-minutes: 120
     env:
@@ -192,6 +196,7 @@ jobs:
 
   lab:
     name: Lab · windows-x64 · starts and answers
+    if: ${{ inputs.only != 'packages' }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -257,9 +262,88 @@ jobs:
           python lab/test_modartt_places.py
           if ($LASTEXITCODE) { throw "lab/test_modartt_places.py failed on Windows (its FAIL lines above)" }
 
+  packages-windows:
+    # HERESY 3591, 3592 (28.12.2026: numpy 2.6.0 came out and no new Windows install found its packages; nothing here had tried one since the release
+    # before): the packages' step of a first start, by the launcher's own install.ps1, for the processor, then for an NVIDIA card (its wheels install
+    # and open without one), then the Artist's Python; each held against lab/constraints/ and opened (tools/ci-packages.py)
+    name: Packages · windows-x64 · as a first start brings them
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        # a folder with a space (31.12.2026: uv parted a path of ours at one, and only the soak, two hours later, noticed)
+        working-directory: Ruach Studio/RuachStudio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Ruach Studio/RuachStudio
+      - name: Installed by launcher\install.ps1, the processor's; every version as tried, every package opened
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+          powershell -NoProfile -ExecutionPolicy Bypass -File launcher\install.ps1 -Cpu -NoModels 2>&1 | Tee-Object said.txt
+          if ($LASTEXITCODE) { throw "install.ps1: exit $LASTEXITCODE" }
+          if (Select-String -Quiet -SimpleMatch "loose list" said.txt) { throw "the versions tried cannot be had any more: heresy/tools/constraints.py makes the set anew" }
+          & .venv\Scripts\python.exe tools\ci-packages.py windows-cpu
+          if ($LASTEXITCODE) { throw "tools/ci-packages.py: its lines above say what" }
+          & .venv\Scripts\python.exe lab\venv_check.py --only .venv --dry
+          if ($LASTEXITCODE) { throw "lab/venv_check.py would change a fresh install at its first start (its line above)" }
+      - name: The same for an NVIDIA card (CUDA 12.8)
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+          & .venv\Scripts\python.exe launcher\setup_win.py --no-models 2>&1 | Tee-Object said-cuda.txt
+          if ($LASTEXITCODE) { throw "setup_win.py: exit $LASTEXITCODE" }
+          if (Select-String -Quiet -SimpleMatch "loose list" said-cuda.txt) { throw "the versions tried cannot be had any more: heresy/tools/constraints.py makes the set anew" }
+          & .venv\Scripts\python.exe tools\ci-packages.py windows-cuda
+          if ($LASTEXITCODE) { throw "tools/ci-packages.py: its lines above say what" }
+      - name: The Artist's Python, the processor's
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+          & .venv\Scripts\python.exe launcher\venvs_win.py art --cpu 2>&1 | Tee-Object said-art.txt
+          if ($LASTEXITCODE) { throw "venvs_win.py: exit $LASTEXITCODE" }
+          if (Select-String -Quiet -SimpleMatch "loose list" said-art.txt) { throw "the versions tried cannot be had any more: heresy/tools/constraints.py makes the set anew" }
+          & .venv-art\Scripts\python.exe tools\ci-packages.py art-windows-cpu
+          if ($LASTEXITCODE) { throw "tools/ci-packages.py: its lines above say what" }
+
+  packages-macos:
+    # HERESY 3592: no Mac with Apple Silicon had found a set of packages since 2.0.10, and nothing here had tried: the packages' step of a first start
+    # as RuachStudio.command does it (its uv, Python 3.12, launcher/setup_win.py), with no C compiler, as on a Mac without Apple's developer tools
+    name: Packages · macos-arm64 · as a first start brings them
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        working-directory: Ruach Studio Тест/RuachStudio     # with a space, and letters that are not Latin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Ruach Studio Тест/RuachStudio
+      - name: Installed by launcher/setup_win.py with no compiler; every version as tried, every package opened
+        run: |
+          set -euo pipefail
+          sw_vers; sysctl -n machdep.cpu.brand_string
+          ver=$(sed -n 's/^UV_VERSION=//p' RuachStudio.command)
+          mkdir -p tmp/uv
+          curl -fsSL --retry 5 "https://github.com/astral-sh/uv/releases/download/$ver/uv-aarch64-apple-darwin.tar.gz" | tar -xz -C tmp/uv --strip-components 1
+          export UV_PYTHON_INSTALL_DIR="$PWD/tmp/python" UV_CACHE_DIR="$PWD/tmp/uv-cache"
+          tmp/uv/uv venv --python 3.12 --python-preference only-managed --seed .venv
+          CC=/usr/bin/false CXX=/usr/bin/false .venv/bin/python launcher/setup_win.py --no-models 2>&1 | tee said.txt
+          if grep -q "loose list" said.txt; then echo "the versions tried cannot be had any more: heresy/tools/constraints.py makes the set anew"; exit 1; fi
+          .venv/bin/python tools/ci-packages.py mac
+          .venv/bin/python lab/venv_check.py --only .venv --dry || { echo "lab/venv_check.py would change a fresh install at its first start (its line above)"; exit 1; }
+      - name: Every system's set still meets its list today, an older macOS too
+        run: UV="$PWD/tmp/uv/uv" .venv/bin/python heresy/tools/constraints.py check
+
   macos:
     # 16.11.2026 (a tester on an Apple M1): the engine on Apple Silicon with Metal, after timoncool/yue2.cpp's macOS job (MIT)
     name: Engine · macos-arm64 · Metal
+    if: ${{ inputs.only != 'packages' }}
     runs-on: macos-15                    # macos-14 retired by GitHub ("macos-14-arm64 is not supported", 17.11.2026)
     steps:
       - uses: actions/checkout@v4
@@ -296,6 +380,7 @@ jobs:
     # and for MuScriptor, newer than their sources, keep build.sh to the page alone; so does the absence of ggml's patches here: in a clone where
     # ggml has no git of its own, git apply --check passes on a patch it skips, build.sh says «put on» and asks for the server (18.11.2026)
     name: The page · build.sh
+    if: ${{ inputs.only != 'packages' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -334,7 +419,7 @@ jobs:
     # ruach-muscriptor link it in, llama.cpp's two get it merged by mt.exe, and each is checked here and again in the package. A leg that
     # fails is said in the run; the package is made without it, and its room says so on Windows.
     name: Natives · windows-x64 · ${{ matrix.what }} · ${{ matrix.kind }}
-    if: ${{ !inputs.engines_from || inputs.natives == 'true' }}
+    if: ${{ (!inputs.engines_from || inputs.natives == 'true') && inputs.only != 'packages' }}
     runs-on: windows-2022
     timeout-minutes: 300
     strategy:
@@ -459,7 +544,7 @@ jobs:
     name: Package · windows-x64 · one zip
     needs: [cpu, cuda, page, natives, vulkan]   # HERESY 3109: vulkan's failure or absence warns, as a natives leg's does
     # HERESY 2992: a natives leg that failed does not stop the package (its room then says so on Windows); the engines and the page do
-    if: ${{ !cancelled() && needs.cpu.result != 'failure' && needs.cuda.result != 'failure' && needs.page.result != 'failure' }}
+    if: ${{ !cancelled() && inputs.only != 'packages' && needs.cpu.result != 'failure' && needs.cuda.result != 'failure' && needs.page.result != 'failure' }}
     runs-on: ubuntu-24.04
     outputs:
       file: ${{ steps.pack.outputs.file }}
@@ -1224,7 +1309,7 @@ jobs:
     # Archive Utility gives them back, so RuachStudio.command and the engine stay executable
     name: Package · macos-arm64 · one zip
     needs: [macos, page]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    if: ${{ !cancelled() && inputs.only != 'packages' && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     outputs:
       file: ${{ steps.pack.outputs.file }}
@@ -1252,7 +1337,7 @@ jobs:
           S=stage/RuachStudio
           mkdir -p "$S"
           git archive --format=tar HEAD | tar -x -C "$S"
-          rm -rf "$S/build" "$S/site" "$S/.github" "$S/RuachStudio.cmd" "$S/INSTALL_WINDOWS.md" "$S/launcher/win"
+          rm -rf "$S/build" "$S/site" "$S/.github" "$S/launcher/RuachStudio-console.cmd" "$S/INSTALL_WINDOWS.md" "$S/launcher/win"
           # HERESY 3547: with the Broadcaster's page for listeners and the words of the Narrator's notes, which the lab reads there
           git archive --format=tar HEAD build/tools/console/pwa build/tools/console/radio-public build/tools/console/heresy-reader-i18n.js | tar -x -C "$S"
           mkdir -p "$S/build/tools/public" "$S/engine"

@@ -103,7 +103,7 @@
     $("inRun").disabled = true;
     var ticker = setInterval(function () { say("Forge is listening for faults… " + Math.round((Date.now() - started) / 1000) + "s"); }, 1000);
     function ask(first) {
-      return fetch("/lab/inspect?name=" + encodeURIComponent(state.take.name) + src() + (force && first ? "&force=1" : "")).then(function (r) {
+      return fetch("/lab/inspect?name=" + encodeURIComponent(state.take.name) + src() + (force && first ? "&force=1" : "") + window.HeresyJobs.by(first)).then(function (r) {
         return r.json().then(function (b) {
           if (r.status === 202) return new Promise(function (res) { setTimeout(res, 2000); }).then(function () { return ask(false); });
           if (!r.ok) throw new Error(b.error || r.status);
@@ -112,7 +112,7 @@
       });
     }
     ask(true).then(function (r) { if (token === state.token) { paint(r); say(""); $("inRun").textContent = "Inspect again"; } })
-      .catch(function (e) { if (token === state.token) say("Could not: " + (e.message || e), true); })
+      .catch(function (e) { if (token === state.token) { if (window.HeresyJobs.byHand(e)) say("Stopped"); else say("Could not: " + (e.message || e), true); } })
       .then(function () { clearInterval(ticker); $("inRun").disabled = false; });
   }
 

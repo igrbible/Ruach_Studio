@@ -119,6 +119,7 @@
     if (!NL.box) { NL.raf = 0; return; }
     var v = view(), k = K(), key = v.t0 + "|" + v.span + "|" + Math.round(k.pos() * 20) + "|" + (k.S.playing ? 1 : 0);
     var r = waveRect();
+    if (!r || !r.width) { close(); NL.raf = 0; return; }   // HERESY 3573 (A-48): the DAW went out of sight (its window closed, another room): its editor goes with it
     if (r && NL.box) { NL.box.style.left = Math.max(0, r.left - 8) + "px"; NL.box.style.width = (r.width + 16) + "px"; }
     var cur = k.versionOf(NL.lane);
     if (cur && NL.path && cur !== NL.path && !NL.busy) load(NL.lane, cur);   // its chip or the DAW's undo chose another version: its notes come with it
@@ -157,8 +158,10 @@
     sayIt(NL.said, NL.bad);
     draw();
   }
+  // HERESY 3570: closed while it records (the cross, another lane's notes, the DAW gone from sight), it writes down what was played, as Record again does; it
+  // was thrown away without a word. A recording of a take no longer in the DAW has no lane to go to
   function close() {
-    if (NL.rec) recStop(true);
+    if (NL.rec) recStop(NL.of !== take() + "|" + set());
     if (NL.box) { NL.box.remove(); NL.box = null; window.removeEventListener("keydown", onKey, true); }
     NL.lane = ""; NL.path = ""; NL.undo = []; NL.redo = []; NL.sel = -1;
   }
@@ -175,7 +178,7 @@
     var st = strip(n);
     if (!st || !st.note_lane) return;
     if (NL.lane !== n) close();
-    NL.lane = n;
+    NL.lane = n; NL.of = take() + "|" + set();
     if (!NL.box) {
       var b = NL.box = document.createElement("div");
       b.id = "nlPanel"; b.className = "mx-fadebox nl-panel"; b.setAttribute("role", "region"); b.setAttribute("aria-label", tr("Notes"));
@@ -186,6 +189,7 @@
       b.addEventListener("wheel", onWheel, { passive: false });
       window.addEventListener("keydown", onKey, true);   // before the page's own shortcuts: Ctrl+Z here is the editor's while it is in hand
       document.body.appendChild(b);
+      RuachEsc.on(b, function () { if (NL.rec) recStop(); else close(); });   // HERESY 3570: it had no Esc at all and stayed over every room (A-48); while it records, Esc ends the recording and keeps its notes
     }
     paint();
     chips().then(paint, function (e) { sayIt(tr("The instruments did not load: {0}").replace("{0}", e.message), true); });
@@ -203,31 +207,35 @@
     send(Object.assign({ notes: neu, span: extra ? null : spanOf(pieces) }, extra || {}));
   }
   function send(body) {
+    if (!body.lane) { body.lane = NL.lane; body.path = NL.path; }   // HERESY 3570: an edit that waits is its own lane's, also when another one is open by then
     if (NL.busy) { NL.pending = body; return; }
     NL.busy = true; paint();
-    var lane = NL.lane, sp = body.span;
+    var lane = body.lane, path = lane === NL.lane ? NL.path : body.path, sp = body.span, of = take() + "|" + set();
     sayIt(body.instrument ? tr("Rendering the whole lane with {0}…").replace("{0}", body.label || "") : sp ? tr("Re-rendering {0}–{1}…").replace("{0}", clock(sp[0])).replace("{1}", clock(sp[1])) : tr("Rendering…"));
-    post("/lab/daw/notelane/edit", { name: take(), set: set(), path: NL.path, notes: body.notes, instrument: body.instrument || null, span: sp })
+    post("/lab/daw/notelane/edit", { name: take(), set: set(), path: path, notes: body.notes, instrument: body.instrument || null, span: sp })
       .then(function (r) {
-        if (NL.lane !== lane) return null;
         if (r.same) return r;
-        return K().refresh().then(function () {
-          NL.path = r.version.path;
-          if (body.instrument) NL.inst = body.instrument;
-          K().setVersion(lane, r.version.path);
+        if (NL.lane !== lane && of !== take() + "|" + set()) return null;
+        return K().refresh().then(function () {        // HERESY 3570: the editor closed meanwhile: the lane still takes the version made of its last edit
+          if (NL.lane === lane) { NL.path = r.version.path; if (body.instrument) NL.inst = body.instrument; }
+          if (of === take() + "|" + set()) K().setVersion(lane, r.version.path);
           return r;
         });
       })
       .then(function (r) {
         NL.busy = false;
-        if (!r || NL.lane !== lane) return;
+        var p = NL.pending; NL.pending = null;
+        if (p && p.lane === lane && r && !r.same) p.path = r.version.path;   // it goes on from the version just made
+        if (!r) return;
+        if (NL.lane !== lane) { if (p) send(p); return; }
         sayIt(r.same ? tr("Nothing changed") : r.whole ? tr("edited · the whole lane re-rendered") : tr("edited · re-rendered {0}–{1}").replace("{0}", clock(r.span[0])).replace("{1}", clock(r.span[1])));
         paint();
-        if (NL.pending) { var p = NL.pending; NL.pending = null; send(p); }
+        if (p) send(p);
       }, function (e) {
         NL.busy = false; NL.pending = null;
+        if (NL.lane !== lane) { if (window.HeresyToast) window.HeresyToast(tr("Not rendered: {0}").replace("{0}", e.message), "bad"); return; }   // its editor is closed: said on the page
         var u = NL.undo.pop();
-        if (u && NL.lane === lane) { NL.notes = u.notes; NL.path = u.path; }
+        if (u) { NL.notes = u.notes; NL.path = u.path; }
         paint(); sayIt(tr("Not rendered: {0}").replace("{0}", e.message), true);
       });
   }
@@ -418,6 +426,7 @@
       '<p class="row-hint">' + esc(tr("Not a synth under the fingers: the lane renders on Forge and you hear it once its piece is made. SFZ banks do not play on Windows yet (no sfizz_render in its package); Pianoteq renders offline everywhere, its preview needs a silent output only Linux has")) + "</p>" +
       '<div class="mxl-acts"><button type="button" class="btn primary small" data-nn="make" disabled>' + esc(tr("Make the lane")) + '</button><span class="nn-say row-hint" role="status"></span></div></div></div>';
     document.body.appendChild(back);
+    RuachEsc.on(back, function () { back.remove(); });
     var pick = null, srcs = {};
     var say = function (t, bad) { var el = back.querySelector(".nn-say"); if (el) { el.textContent = t; el.classList.toggle("is-bad", !!bad); } };
     chips().then(function (list) {

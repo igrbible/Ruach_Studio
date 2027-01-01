@@ -24,6 +24,7 @@ sys.path.insert(0, str(LAB))
 from plenio_core.audio import dynamics as dyn  # noqa: E402
 from plenio_core.audio import eq as peq  # noqa: E402
 from plenio_core.audio import loudness as ld  # noqa: E402
+import failwords
 
 EQ_PRESETS = {
     "clear": [("highpass", 80, 0.0, 0.707), ("peak", 250, -2.0, 1.0), ("peak", 3500, 2.0, 1.0), ("high_shelf", 10000, 1.5, 0.707)],
@@ -68,7 +69,7 @@ def denoise(src, dst, amount_db, floor):
     p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-af", af, "-c:a", "flac", "-sample_fmt", "s32", str(dst)],
                        capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
     if p.returncode != 0:
-        raise RuntimeError("ffmpeg's denoiser failed: " + ((p.stderr or "").strip().splitlines() or ["?"])[-1])
+        raise RuntimeError("ffmpeg's denoiser failed: " + failwords.cause(p.stderr, "?", code=p.returncode))
     return af
 
 

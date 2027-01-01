@@ -47,7 +47,7 @@ gpu = re.search(r"^\s*\$gpu = (.+)$", nat, re.M)
 check(gpu and gpu.group(1).startswith("@(if "), "llama.cpp: $gpu is an array whatever the if hands on (@(if ...))")
 check("@gpu" in nat and not re.search(r"\$gpu = if ", nat), "llama.cpp: no bare if assigned to the splatted variable")
 check("-DLLAMA_USE_PREBUILT_UI=OFF" in nat and "-DLLAMA_BUILD_UI=OFF" in nat, "llama.cpp: its web page is neither fetched nor built")
-check("if: ${{ !inputs.engines_from || inputs.natives == 'true' }}" in nat, "the natives run without engines_from, or with natives=true")
+check("if: ${{ (!inputs.engines_from || inputs.natives == 'true') && inputs.only != 'packages' }}" in nat, "the natives run without engines_from, or with natives=true (3592: not in a run of the packages alone)")
 
 inputs = text[text.index("workflow_dispatch:"):text.index("\njobs:")]
 check(re.search(r"\n      natives:\n        description: .+\n        required: false\n        default: \"false\"", inputs) is not None,

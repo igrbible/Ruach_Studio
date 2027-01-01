@@ -244,9 +244,9 @@ Q6_K · 2.9 GB, Q5_K_M · 2.6 GB · smaller, less VRAM"></select></label>
         <!-- HERESY 1168 (Viktor 07.10.2026: «Может к хуям убираем из Композера VAE блок… Выбор VAE переносим в бар в спадающее меню
              прямо под выбор модели»): the decoder is the machine's, as the model is -->
         <label class="head-more-row"><span>VAE</span><select id="vaePick" class="theme-pick" aria-label="VAE" data-tip="The sound decoder for the songs to come. A take already made decodes again with another one from its card, in seconds.
-RS 256 · ours: the 256 chain, the Studio's decoder on an NVIDIA card
-RS x3 v2 · ours: Standard grown three times and trained on music, its second branch; the default elsewhere
-RS x3 v1 · its first branch, comes with the install
+RS x3 v2 · ours: Standard grown three times and trained on music; the Studio's decoder, comes with the install
+RS x3 v1 · its first branch
+RS 256 · ours: the 256 chain, on an NVIDIA card; beside RS x3 v2 a little more noise between the notes, more of the middle, less of the bass and the highs
 Standard · m-a-p's decoder, released with YuE2
 RS x3 runs in float32 only, slower than Standard"></select></label>
         <!-- HERESY 2625 (Viktor 15.11.2026: «можешь прикрутить селектор прямо в бар Студии под VAE»): the transcriber's precision, F32 the default -->
@@ -261,8 +261,8 @@ RS x3 runs in float32 only, slower than Standard"></select></label>
             <button type="button" class="btn ghost small" id="guideOpenMenu" data-icon="question" data-tip="The guide: every room, what each thing does">Guide</button>
           </div>
           <!-- HERESY 3488 (Viktor 20.11.2026: «Там, где у нас гайд F1… Интерактивный звуковой гайд по студии… вызывать его Shift F1») -->
-          <div class="hm-one" id="tourRow" data-no-icon hidden>   <!-- shown while Engine → Defaults → «Guided Tour (experimental)» is on -->
-            <button type="button" class="btn ghost small" id="tourOpenMenu" data-tip="The Guided Tour: a guide walks with you through the room you are in, step by step, and remembers where you stopped"><span class="hm-ico" data-ui="compass" aria-hidden="true"></span><span>Guided Tour</span><kbd class="hm-kbd" aria-hidden="true">Shift+F1</kbd></button>
+          <div class="hm-one" id="tourRow" data-no-icon hidden>   <!-- shown while Engine → Defaults → «Guided Tour (early preview)» is on -->
+            <button type="button" class="btn ghost small" id="tourOpenMenu" data-tip="The Guided Tour, an early preview: a guide walks with you through the room you are in, step by step, and remembers where you stopped. It does not speak every language of the Studio yet; the others will follow"><span class="hm-ico" data-ui="compass" aria-hidden="true"></span><span>Guided Tour</span><span class="beta-badge">early preview</span><kbd class="hm-kbd" aria-hidden="true">Shift+F1</kbd></button>
           </div>
           <!-- HERESY 2912 (Viktor 20.11.2026: «В ниспадающем MORE строкой в две колонки туда же эти две кнопки с надписями и подсказкой шорткатов») -->
           <div class="hm-two" data-no-icon>
@@ -641,7 +641,6 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="check def-x" data-tip="Expert: a WAV or FLAC you download or export carries its take's card inside (the passport and the recipe: title, style, lyrics, the score, the seeds, the model, the decoder, the sampling, the preset, the adapters by name), and a WAV or FLAC with such a card, imported, becomes a take with its card whole, ready to be sung again. Nothing of your folders goes in, and an unpublished voice goes by a neutral name. Off, downloads, exports and imports are as 2.1.0 has them"><input type="checkbox" data-def-check="yue2.takeCards" data-def-on="1" /> <span>Take cards in WAV and FLAC (2.2.0, experimental)</span></label>
           <label class="check def-x" data-tip="Experimental: the compare window opens on one checked take too, what compares versions put away. Off, the compare window wants two takes as before. Its spectrum and harmonics stand in every compare window, one take or many"><input type="checkbox" data-def-check="yue2.cmpOne" data-def-on="1" /> <span>Compare window with one take (2.2.0, experimental)</span></label>   <!-- HERESY 3313: shown with Expert sampling on, beside 3172's and 3186's -->   <!-- HERESY 3186 (2.2.0): shown with Expert sampling on, beside 3172's -->
           <label class="check def-x" data-tip="Experimental: adds «Send to VirtualDJ» to a take's menu, and a button while two takes are checked. The Studio copies the take and the one it was made from into the export folder, then asks VirtualDJ to load them on deck A and deck B. It never starts playback. VirtualDJ's own OSC receiver must be on, on the same port"><input type="checkbox" id="vdjOn" disabled /> <span>Send to VirtualDJ (experimental)</span></label>   <!-- HERESY 3483 -->
-          <label class="check def-x" data-tip="Experimental: a guide walks with you through the Studio, room by room: it lights the thing it speaks of and says aloud what it is for, in English and in Russian. Once on: ☰ › Guided Tour, or Shift+F1. Off, the Studio neither shows it nor reads its files"><input type="checkbox" data-def-check="yue2.guidedTour" data-def-on="1" /> <span>Guided Tour (experimental)</span></label>   <!-- HERESY 3488 -->
         </div>
         <!-- HERESY 3483: the switch above and these fields are kept by the lab (user/virtualdj.json), heresy-virtualdj.js; shown while it is on -->
         <div class="vdj-set def-x" id="vdjSet" hidden>
@@ -655,6 +654,10 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <input type="text" id="vdjSeen" placeholder="empty: the same path" autocomplete="off" spellcheck="false" data-tip="Only when VirtualDJ opens the export folder by another path, for example a shared folder of this computer seen from another one: \\STUDIO\VirtualDJ. Empty: the same path as above" /></label>
           <p class="vdj-say vdj-wide" id="vdjSay" role="status"></p>
           <p class="vdj-say vdj-wide is-bad" id="vdjNote" hidden></p>
+        </div>
+        <h4 class="mini def-h def-x">Early preview</h4>   <!-- HERESY 3488: no experiment any more; shown with Expert sampling on, as it was -->
+        <div class="look-checks">
+          <label class="check def-x" data-tip="Early preview: a guide walks with you through the Studio, room by room: it lights the thing it speaks of and says aloud what it is for. It does not speak every language of the Studio yet; the others will follow. Once on: ☰ › Guided Tour, or Shift+F1. Off, the Studio neither shows it nor reads its files"><input type="checkbox" data-def-check="yue2.guidedTour" data-def-on="1" /> <span>Guided Tour (early preview)</span></label>   <!-- HERESY 3488 -->
         </div>
         <!-- HERESY 3168's recipe (the Studio's address on Chrome's or Edge's «Always keep these sites active») taken out by HERESY 3291 (Viktor 07.12.2026: «как только
              в Хром добавил по рецепту из Движка айпи адрес, у меня Хром начал тормозить… к хуям вырежь тот рецепт»): the pulse above keeps the installed app awake,
@@ -857,7 +860,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
         <button type="button" class="btn primary small" id="ptqActivate">Activate</button>
         <button type="button" class="btn ghost small" id="ptqAgain">Ask Pianoteq again</button>
       </div>
-      <p class="ptq-note">The serial goes to Pianoteq on the Studio's machine and nowhere else, and the Studio keeps no copy of it. Over a plain http address of your network it travels unencrypted: open the Studio through its https door, or on its own machine.</p>
+      <p class="ptq-note" id="ptqNote">The serial goes to Pianoteq on the Studio's machine and nowhere else, and the Studio keeps no copy of it. Over a plain http address of your network it travels unencrypted: open the Studio through its https door, or on its own machine.</p>
       <div class="ptq-guide">
         <details open><summary>What it is</summary><p>Pianoteq, by Modartt, is a physically modelled instrument: it keeps no recordings of notes but computes the strings, the hammers, the soundboard and the room as you play, so a piano can be changed down to its hammers and its unisons. The Studio does not ship it: you buy it at modartt.com, and the Refiner's Pianoteq step plays a stem of a take again with it, from the stem's MIDI.</p></details>
         <details><summary>Editions and packs</summary><p>It comes in editions, Stage, Standard and Pro, which differ in how deep you may change an instrument: Stage keeps its physics, Pro opens all of it. Instruments come in packs, each bought on its own, and Pianoteq brings free collections of historical instruments besides. The Studio's own Pianoteq, for example: Stage with four packs, Steinway D (its New York and Hamburg models), Bösendorfer 280VC, C. Bechstein DG and the Classical Guitar, and the free collections (KIViR's historical instruments, Champagne, the bells and more): 194 of its 889 presets play in full, the rest as demos with some keys silent.</p></details>
@@ -911,8 +914,12 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
          the extras each asked with its size (heresy-weights.js over the lab's weights.py, which runs heresy/fetch-heresy.sh) -->
     <div class="card wide eg-models" id="modelsCard">
       <h3>Models and LoRAs <span class="info" tabindex="-1" role="img" aria-label="About models and LoRAs" data-tip="What the Studio downloads beside itself. The install brings the model, two decoders and the transcriber; the other decoders, Whisper, the stems' models, UniverSR, the LoRAs and the extras come when you ask. Each file comes from Hugging Face at the revision the release pins and is checked against its size; a download cut short goes on where it stopped. Nothing is downloaded until you press Fetch."></span></h3>
+      <!-- HERESY 3563: one large recommendation for the card found here, with one button; all the rest under a fold, nothing taken out -->
+      <div class="wt-rec" id="wtRec" hidden></div>
+      <!-- what is here, what is missing and what brings it stand outside the fold: a file that is gone is never hidden behind «In use» -->
       <p class="upd-line wt-line" id="wtLine">Asking the lab…</p>
       <div class="wt-top-prog" id="wtProg" hidden></div>   <!-- HERESY 1302: the progress of «what is missing» -->
+      <details class="wt-more" id="wtMore" open><summary id="wtMoreName">Every model and part</summary>
       <h4 class="lora-sub">What the install brings</h4>
       <div class="wt-parts" id="wtParts"></div>
       <!-- HERESY 1984: a room's models at once, at this machine's card, only with room on the disk -->
@@ -928,6 +935,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <div class="wt-sums" id="wtSums"></div>
       <div class="wt-sums-acts"><button type="button" class="btn ghost small" id="wtSumsRun" data-tip="Read the SHA-256 of every file not read yet; nothing is downloaded or changed">Check sums</button></div>
       <pre class="wt-log" id="wtLog" hidden translate="no"></pre>
+      </details>
       <div class="card-actions">
         <button type="button" class="btn ghost small" id="wtRestart" hidden data-tip="The engine reads its backbones and decoders when it starts">Restart the engine</button>
         <button type="button" class="btn ghost small" id="wtCheck" data-tip="Compare what is here with the pinned lists again; nothing is downloaded">Check again</button>
@@ -1313,6 +1321,10 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <!-- how many takes and the two actions (one size) together on the right; a note under them only when it matters -->
       <div class="submit-bar">
         <div class="submit-actions">
+          <!-- HERESY 3598 (Viktor 31.12.2026): what will sing, said on the launch row; pressed, the model, the decoder, the sampler and the steps in one small window,
+               the same state as ☰ and Engine show -->
+          <button type="button" class="sng-btn" id="singsBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="singsPop">
+            <span class="rb-name"><span class="rb-lbl" id="singsNow" translate="no"></span><span class="rb-sub">what sings</span></span><span class="sng-caret" data-ui="chevron-up" aria-hidden="true"></span></button>
           <!-- HERESY 1169 (Viktor 07.10.2026: «Takes с полем ввода. Нет дефолта и нет сторожа. Я ввёл 100 и прокатило»; «вынести sound
                variations… бок о бок к Takes… ползунками целочисленными»; names his: «Переименовываем Takes в Probes (Пробы)», «пусть будет
                Variations (Вариации)»): what Generate makes, said as it is: Probes (other music, a
@@ -1400,6 +1412,17 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
                 </span>
               </label>
             </div>
+            <!-- HERESY 3584 (fixou5576's wish, discussion 49; Viktor 30.12.2026): one card, three ways to a song nobody sings; one row while folded (heresy-instru.js) -->
+            <div class="ins-card" id="insCard">
+              <button type="button" class="ins-head" id="insHead" aria-expanded="false" aria-controls="insWays" data-tip="Three ways to a song nobody sings, and the guard that listens for a voice in them">
+                <span class="ins-ico" data-ui="piano" aria-hidden="true"></span><strong>Instrumental</strong><span class="ins-now" id="insNow"></span><span class="ins-chev" data-ui="chevron-down" aria-hidden="true"></span></button>
+              <div class="ins-ways" id="insWays" role="group" aria-label="Instrumental" hidden>
+                <button type="button" class="ins-way" data-ins="melody" aria-pressed="false" data-tip="Ticks Instrumental. The voice's notes in the score go to an instrument; with no score in the form the model plans one first. Pressed again, a song with a voice as before"><span class="ins-ico" data-ui="music" aria-hidden="true"></span><span class="ins-body"><strong data-name="Melody to an instrument">Melody to an instrument</strong><small>an instrument plays what the voice would have sung</small></span></button>
+                <button type="button" class="ins-way" data-ins="minus" aria-pressed="false" data-tip="Ticks All modes and takes Full plan. One score is sung three times: with the voice, with its melody on an instrument, and as the Minus, where the voice's notes are rests, for you to sing over. Pressed again, a song with a voice as before"><span class="ins-ico" data-ui="mic" aria-hidden="true"></span><span class="ins-body"><strong data-name="Room for a voice">Room for a voice</strong><small>three takes: sung, its melody played, and the band alone</small></span></button>
+                <button type="button" class="ins-way" data-ins="arr" aria-pressed="false" data-tip="Opens New arrangement with the song's own voice unticked. Choose the song and the style there and press Play the new arrangement: Generate song still sings the form. Pressed again, the card closes as it was"><span class="ins-ico" data-ui="music-4" aria-hidden="true"></span><span class="ins-body"><strong data-name="New arrangement, no voice">New arrangement, no voice</strong><small>a song you have, played in another style; its card opens below</small></span></button>
+                <div class="ins-guard"><label class="check" data-tip="When a new instrumental is ready, its voice is split off as the Refiner does it (BS-Roformer) and measured; where one is heard, the take says so and asks whether to sing it again. It is the last of the Studio's jobs: it waits for a card with room, and leaves it as soon as a song or another job needs it. It can be wrong: of 120 clean instrumentals it named 10, and of 72 with a voice it missed 1. By itself it is on only where a card the Studio does not sing on has room for it. Turned on elsewhere, it works between the songs on the Studio's own card, if about 17 GB are free there, or else on the processor, tens of minutes a song, and stands still while a song is sung"><input type="checkbox" id="insGuard" /> <span><strong>Listen for a voice in new instrumentals</strong></span></label><small id="insGuardSay"></small></div>
+              </div>
+            </div>
             <!-- HERESY 2916 (Viktor 20.11.2026: «эту опцию иметь автоматически отключенной во фронтэнде, на видном месте под плашками режимов, с тултипом и
                  пояснениями, и вдобавок Сторожа…»): the lyrics' own sections, in order, the plan's to write (the engine's harmony.follow, 2896); off by default,
                  its line the guard's word on these lyrics -->
@@ -1409,6 +1432,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             </div>
             <!-- HERESY 3041 (Viktor 26.11.2026 of «Конец плана минус 10 с»: «если считаешь геморным костылём, переведи в опцию, отключенную по дефолту»): the
                  floor at the plan's end, off by default; its (i) says what it does and what 3017 measured -->
+            <div class="plan-ends"><!-- HERESY 3584: the two boxes in one row where both fit, which gives the card above its place -->
             <div class="plan-end-row" id="planEndRow">
               <label class="check plan-end-check"><input type="checkbox" id="planEndFloor" /> <span><strong>Floor at the plan's end</strong></span>
                 <span class="info" tabindex="-1" role="img" aria-label="About the floor at the plan's end" data-tip-ref="tip-planend"></span></label>
@@ -1418,6 +1442,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <div class="plan-end-row plan-retry-row" id="planRetryRow">
               <label class="check plan-retry-check"><input type="checkbox" id="planRetry" checked /> <span><strong>Plan a broken score again</strong></span>
                 <span class="info" tabindex="-1" role="img" aria-label="About planning a broken score again" data-tip-ref="tip-planretry"></span></label>
+            </div>
             </div>
             <!-- HERESY 1607 (Viktor 20.10.2026 on timoncool's fork: «Всё забирай»): the engine's harmony (1606) for the score the model plans -->
             <div class="harmony-row" id="harmonyRow" role="group" aria-label="Chords" data-tip="How far the planned chords may wander. The planner tends to loop one progression through the whole song: Gentle, Varied and Bold make a chord heard among the recent changes come back later, and keep a section's opening chords apart from the one before; Bold also lets a chord step outside the key now and then. Only when the model writes the score (Full or Melody, no score of yours). After Yeufonic, through timoncool's yue2.cpp">
@@ -2087,7 +2112,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <div class="field wr-part"><span class="label">NOTES <em>Markdown</em> <button type="button" class="btn ghost small icon-btn" id="wrNotesMode" data-ui="eye" aria-label="Preview" data-tip="Preview"></button></span>
               <textarea id="wrNotes" rows="8" placeholder="What the song is for, what to try next, what the last take got wrong…"></textarea>
               <div class="wr-md" id="wrNotesView" hidden></div></div>
-            <div class="field wr-part"><span class="label">PARAMS <em>every knob of the Create form</em>
+            <div class="field wr-part"><span class="label">PARAMS <em>every knob of the Musician's form</em>
                 <button type="button" class="btn ghost small icon-btn" id="wrParamsTake" data-ui="import" aria-label="From the Musician" data-tip="From the Musician"></button>
                 <button type="button" class="btn ghost small icon-btn" id="wrParamsShow" data-ui="braces" aria-label="All" data-tip="Every knob as JSON"></button></span>
               <div class="wr-params" id="wrParams"></div><pre class="mono wr-params-json" id="wrParamsJson" hidden></pre></div>
@@ -2254,6 +2279,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <textarea id="impLyrics" rows="4" spellcheck="false" placeholder="[Verse]&#10;…"></textarea></label>
         <div class="dv-actions">
           <button type="button" class="btn primary small" id="impRun" data-tip="Bring the file in as a take, ready for stems, the remaster and the rest">Import</button>
+          <button type="button" class="btn ghost small" data-bring-stems="new" data-tip="A song you have as stems: the files become one take, its sound their sum, and its stems stand in the tree at once">From stems of your own…</button>   <!-- HERESY 3576 -->
           <span class="row-hint mono" id="impState"></span>
         </div>
       </div>
@@ -2274,6 +2300,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <!-- HERESY 1463 (Viktor 15.10.2026: «правильное именование… lead vocal, backing/choir vocals, winds»): the voice in two, the winds apart -->
             <button type="button" class="btn ghost small" data-dv-split="eight" data-tip="Six, with the voice in two by becruily&#39;s karaoke Mel-Roformer and the winds out of the rest by UVR&#39;s Wind_Inst: Lead Vocal, Backing Vocals, Vocals (whole), Drums, Bass, Guitar, Piano, Winds, Other and the Instrumental, about 10 minutes for 7 minutes of song on a 3090">Split: eight stems</button>
             <button type="button" class="btn ghost small" data-dv-split="vocals" data-tip="BS-Roformer ep317 (SDR 12.97): vocals and instrumental, about 4 minutes for 7">Split: vocals + instrumental</button>
+            <!-- HERESY 3576 (GitHub #58): stems split elsewhere, a set as any other (heresy-bring.js) -->
+            <button type="button" class="btn ghost small" id="stBring" data-bring-stems="1" data-tip="Stems you made elsewhere, in your DAW or with another program: drop the files, say what each one is, and they stand in the tree as a set like one split here. No graphics card is needed">Bring your own stems…</button>
             <span class="row-hint mono" id="derivedState"></span>
             <!-- HERESY 1169: where the stems are made, the way out with them -->
             <button type="button" class="btn ghost small dv-daw" data-daw-open="stems" data-tip="The take with every stem split here, into your DAW: a REAPER project or a DAWproject">Export to DAW</button>
@@ -2566,7 +2594,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <label class="field ar-ref-str"><span class="label">How much it may change <em id="arRefSay">0.60</em></span>
             <input type="range" id="arRefStr" min="0.2" max="1" step="0.05" value="0.6" data-tip="How far from the picture the painting begins: 0.3 keeps it nearly as it is, 0.6 keeps its composition and changes its matter, 0.9 paints the prompt's scene in its light and colours, 1.0 paints anew" /></label>
             <label class="field ar-ref-str ar-ref-noise"><span class="label">Extra noise <em id="arRefNoiseSay">0.00</em></span>   <!-- HERESY 1385 -->
-            <input type="range" id="arRefNoise" min="0" max="1.5" step="0.05" value="0" data-tip="Fresh noise added to the picture before it is painted from, as Viktor's ComfyUI workflow does (InjectLatentNoise): 0 none, 0.3 new grain and detail, 0.6 his second pass, above 1 the picture's forms begin to break" /></label>
+            <input type="range" id="arRefNoise" min="0" max="1.5" step="0.05" value="0" data-tip="Fresh noise added to the picture before it is painted from, as Viktor's ComfyUI workflow does (InjectLatentNoise): 0 none, 0.3 new grain and detail, 0.6 a second pass, above 1 the picture's forms begin to break" /></label>
             <!-- HERESY 1307: outpaint, a sibling of the strength --><span class="ar-ref-fit"><label class="check" data-tip="Each shape holds the whole picture in its middle and paints the edges it leaves anew, in the picture's colours and light: a square cover into a 16:9 for a video or a 9:16 for a short. The middle stays as it is"><input type="checkbox" id="arRefFit" /> <span>Paint around it</span></label></span>
             <span class="ar-cv-say" id="arCanvasSay" hidden><em></em><button type="button" class="pb-btn" id="arCanvasX" aria-label="Off the canvas: each shape as the form paints it" data-tip="Off the canvas: each shape as the form paints it" data-ui="x"></button></span>   <!-- HERESY 1346 -->
           </div>
@@ -2594,6 +2622,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
         <label class="field ar-painter"><span class="label">The Artist's brushes <span class="info ar-pnote" id="arPainterNote" tabindex="-1" role="img" aria-label="About the painter" hidden></span></span><select id="arBrush" data-tip="Every brush the Artist has here, in one list: Qwen-Image 2512 from a 4- or 6-bit GGUF; each fp8 file in models/artist/Qwen-Image-2512/checkpoints/, 2512's own BASE and the fine-tunes (a file put there shows here when the room reads the list again); Qwen-Image 2.1. ⚡ Lightning: it paints in 8 steps by default; a fine-tune paints its finished realism without it unless Sampling asks"><option value="qwen2512-q4" translate="no">Q4 · ⚡ Lightning</option></select><select id="arPainter" hidden aria-hidden="true" tabindex="-1"><option value="qwen2512-q4">Qwen-Image 2512 · Q4</option></select><select id="arModel" hidden aria-hidden="true" tabindex="-1" translate="no"></select></label>
         <!-- HERESY 1318: the fp8 fine-tune of Qwen-Image 2512; 1432 (Viktor: «селектор ФАЙНТЮН — он нафиг нам больше не нужен»): its
              field gone, the file kept in the hidden #arModel beside #arPainter, picked in The Artist's brushes -->
+        <p class="row-hint ar-none" id="arNoPainter" hidden></p>   <!-- HERESY 3574 -->
         <div class="ar-get-row"><button type="button" class="btn ghost small icon-only" id="arGet" aria-label="Get painters and adapters…" data-ui="cloud-download" data-tip="The painters, the Qwen fine-tunes and the adapters the Studio can fetch for the Artist, each with its size, here or not: from the Studio's models repository and from their makers"></button></div>   <!-- HERESY 1347 -->
         <!-- HERESY 1319: the sampling: steps, sampler, schedule; 2512's Lightning and guidance -->
         <details class="ar-sampling" id="arSampling"><summary><span class="label">Sampling</span> <em id="arSampSay"></em><span class="info is-warn" id="arSampWarn" role="img" aria-label="A warning on the sampling" hidden></span></summary>
@@ -2627,47 +2656,47 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
           <div class="ar-reg-foot"><button type="button" class="btn ghost small" id="arLetClear">Clear</button><span class="row-hint" id="arLetNote" hidden></span></div>
         </details>
         <!-- HERESY 2332 (Viktor 09.11.2026: «выход из ComfyUI… перенести мои два воркфлоу»): his AIO QWEN IMAGE 2512 HERESY Draft #4, ComfyUI's way -->
-        <details class="ar-sampling ar-comfy" id="arComfy"><summary><span class="label">ComfyUI's way</span> <em id="arComfySay"></em><span class="info" role="img" aria-label="About ComfyUI's way" data-tip="Painted as ComfyUI paints it, so the same seed gives the same picture as there: its noise, its schedules, its guidance, his AIO QWEN IMAGE 2512 HERESY Draft #4's nodes (Skimmed CFG, the negative as nothing, words concatenated, the seed variance, a character adapter hooked by keyframes, his text encoder and VAE). Qwen-Image 2512. The two buttons fill the form as his first and second pass"></span></summary>
-          <div class="ar-reg-foot"><button type="button" class="btn ghost small" id="arCfP1" data-tip="His AIO #4 first pass: Hyphoria in fp8, 16:9, 12 steps of ER-SDE on Bong tangent, Lightning 0.55 with CFG 4.5 and Skimmed CFG 2.5, the negative as nothing, the seed variance, the character adapter hooked by his keyframes, his encoder and VAE">AIO #4 · first pass</button><button type="button" class="btn ghost small" id="arCfP2" data-tip="His AIO #4 second pass: 60 steps from step 20, no Lightning, Detailz 0.6 and Qwen Enhancer 0.7, the extra noise 1.0 (as his QWEN2_00075 was made; the saved graph has 0.6), the colours put back to the picture's; then on a picture Second pass… ×2">AIO #4 · second pass</button></div>
+        <details class="ar-sampling ar-comfy" id="arComfy"><summary><span class="label">ComfyUI's way</span> <em id="arComfySay"></em><span class="info" role="img" aria-label="About ComfyUI's way" data-tip="Painted as ComfyUI paints it, so the same seed gives the same picture as there: its noise, its schedules, its guidance, the AIO QWEN IMAGE 2512 HERESY Draft #4's nodes (Skimmed CFG, the negative as nothing, words concatenated, the seed variance, a character adapter hooked by keyframes, the abliterated text encoder and Clear VAE). Qwen-Image 2512. The two buttons fill the form as its first and second pass"></span></summary>
+          <div class="ar-reg-foot"><button type="button" class="btn ghost small" id="arCfP1" data-tip="AIO #4's first pass: Hyphoria in fp8, 16:9, 12 steps of ER-SDE on Bong tangent, Lightning 0.55 with CFG 4.5 and Skimmed CFG 2.5, the negative as nothing, the seed variance, the character adapter hooked by keyframes, the abliterated encoder and Clear VAE">AIO #4 · first pass</button><button type="button" class="btn ghost small" id="arCfP2" data-tip="AIO #4's second pass: 60 steps from step 20, no Lightning, Detailz 0.6 and Qwen Enhancer 0.7, the extra noise 1.0 (the saved graph has 0.6), the colours put back to the picture's; then on a picture Second pass… ×2">AIO #4 · second pass</button></div>
           <label class="check" data-tip="On: the run is painted ComfyUI's way with the settings below; off: the Artist's own way"><input type="checkbox" id="arCfOn" /> <span>Paint ComfyUI's way</span></label>
           <div class="ar-samp-row">
-            <label class="field"><span class="label">ComfyUI seed</span><input type="text" id="arCfSeed" inputmode="numeric" maxlength="20" spellcheck="false" placeholder="the seed above" data-tip="A seed as ComfyUI has them (up to 20 digits): his picture's seed paints his picture again; empty: the seed above" /></label>
-            <label class="field"><span class="label">Text encoder</span><select id="arCfEnc" data-tip="Qwen's own Qwen2.5-VL, or his abliterated one (models/artist/Qwen-Image-2512/encoders/)"><option value="qwen">Qwen's own</option></select></label>
-            <label class="field"><span class="label">VAE</span><select id="arCfVae" data-tip="Qwen's own VAE, or his Clear VAE (models/artist/Qwen-Image-2512/vaes/)"><option value="qwen">Qwen's own</option></select></label>
+            <label class="field"><span class="label">ComfyUI seed</span><input type="text" id="arCfSeed" inputmode="numeric" maxlength="20" spellcheck="false" placeholder="the seed above" data-tip="A seed as ComfyUI has them (up to 20 digits): a seed from ComfyUI paints that picture again; empty: the seed above" /></label>
+            <label class="field"><span class="label">Text encoder</span><select id="arCfEnc" data-tip="Qwen's own Qwen2.5-VL, or the abliterated one (models/artist/Qwen-Image-2512/encoders/)"><option value="qwen">Qwen's own</option></select></label>
+            <label class="field"><span class="label">VAE</span><select id="arCfVae" data-tip="Qwen's own VAE, or Clear VAE (models/artist/Qwen-Image-2512/vaes/)"><option value="qwen">Qwen's own</option></select></label>
           </div>
           <div class="ar-samp-row">
-            <label class="field ar-samp-num"><span class="label">CFG</span><input type="number" id="arCfCfg" min="1" max="10" step="0.1" data-tip="ComfyUI's guidance, beside Lightning too: 1 one pass a step; above 1 the negative's passes as well (his AIO #4: 4.5)" /></label>
-            <label class="field ar-samp-num"><span class="label">Skimmed CFG</span><input type="number" id="arCfSkim" min="0" max="7" step="0.5" data-tip="Skimmed CFG (linear interpolation): where full guidance would burn, it pushes only this much; 0 off (his AIO #4: 2.5)" /></label>
-            <label class="field"><span class="label">Model sampling</span><select id="arCfMs" data-tip="Qwen-Image's own (shift 1.15), or ModelSamplingFlux with max shift 3 and base shift 0.5 by the picture's size, as his AIO #4 sets it: it moves where the shares of the steps fall (the variance, the hooked adapter's keyframes)"><option value="flow">Qwen's own · shift 1.15</option><option value="flux">Flux · max 3 · base 0.5</option></select></label>
-            <label class="check" data-tip="The negative as nothing (ConditioningZeroOut), as his AIO #4; off: the negative words below"><input type="checkbox" id="arCfZero" /> <span>Negative as nothing</span></label>
+            <label class="field ar-samp-num"><span class="label">CFG</span><input type="number" id="arCfCfg" min="1" max="10" step="0.1" data-tip="ComfyUI's guidance, beside Lightning too: 1 one pass a step; above 1 the negative's passes as well (AIO #4: 4.5)" /></label>
+            <label class="field ar-samp-num"><span class="label">Skimmed CFG</span><input type="number" id="arCfSkim" min="0" max="7" step="0.5" data-tip="Skimmed CFG (linear interpolation): where full guidance would burn, it pushes only this much; 0 off (AIO #4: 2.5)" /></label>
+            <label class="field"><span class="label">Model sampling</span><select id="arCfMs" data-tip="Qwen-Image's own (shift 1.15), or ModelSamplingFlux with max shift 3 and base shift 0.5 by the picture's size, as AIO #4 sets it: it moves where the shares of the steps fall (the variance, the hooked adapter's keyframes)"><option value="flow">Qwen's own · shift 1.15</option><option value="flux">Flux · max 3 · base 0.5</option></select></label>
+            <label class="check" data-tip="The negative as nothing (ConditioningZeroOut), as AIO #4; off: the negative words below"><input type="checkbox" id="arCfZero" /> <span>Negative as nothing</span></label>
           </div>
           <label class="field" id="arCfNegBox"><span class="label">Negative words</span><textarea id="arCfNeg" rows="2" maxlength="4000" spellcheck="false" data-tip="What the picture should not be, guided against when CFG is above 1"></textarea></label>
-          <label class="field"><span class="label">Second words</span><textarea id="arCfAlso" rows="2" maxlength="2000" spellcheck="false" data-tip="Words read apart and joined after the prompt's (ConditioningConcat), as his AIO #4's «#1.2 Prompt Encode»: a face, a look"></textarea></label>
+          <label class="field"><span class="label">Second words</span><textarea id="arCfAlso" rows="2" maxlength="2000" spellcheck="false" data-tip="Words read apart and joined after the prompt's (ConditioningConcat), as AIO #4's «#1.2 Prompt Encode»: a face, a look"></textarea></label>
           <div class="ar-samp-row">
             <label class="check" data-tip="SeedVarianceEnhancer: noise on half of the prompt's values for the first share of the steps, so seeds differ more"><input type="checkbox" id="arCfVarOn" /> <span>Seed variance</span></label>
-            <label class="field ar-samp-num"><span class="label">Strength</span><input type="number" id="arCfVarStr" min="0" max="100" step="1" data-tip="How strong its noise is (his AIO #4: 12)" /></label>
-            <label class="field ar-samp-num"><span class="label">Until %</span><input type="number" id="arCfVarSw" min="1" max="99" step="1" data-tip="The share of the steps it acts in (his AIO #4: 25)" /></label>
+            <label class="field ar-samp-num"><span class="label">Strength</span><input type="number" id="arCfVarStr" min="0" max="100" step="1" data-tip="How strong its noise is (AIO #4: 12)" /></label>
+            <label class="field ar-samp-num"><span class="label">Until %</span><input type="number" id="arCfVarSw" min="1" max="99" step="1" data-tip="The share of the steps it acts in (AIO #4: 25)" /></label>
           </div>
           <div class="ar-samp-row">
-            <label class="field"><span class="label">Hooked adapter</span><select id="arCfHook" data-tip="A character adapter hooked to the prompt alone, its strength by his keyframes (none for the first steps, then up to full, easing to 0.8), as his «QW Character LoRA Hooks»; its trigger word read beside the prompt"><option value="">none</option></select></label>
-            <label class="field ar-samp-num"><span class="label">Strength</span><input type="number" id="arCfHookW" min="0" max="2" step="0.05" data-tip="The hooked adapter's strength before its keyframes (his: 0.8)" /></label>
+            <label class="field"><span class="label">Hooked adapter</span><select id="arCfHook" data-tip="A character adapter hooked to the prompt alone, its strength by keyframes (none for the first steps, then up to full, easing to 0.8), as AIO #4's «QW Character LoRA Hooks»; its trigger word read beside the prompt"><option value="">none</option></select></label>
+            <label class="field ar-samp-num"><span class="label">Strength</span><input type="number" id="arCfHookW" min="0" max="2" step="0.05" data-tip="The hooked adapter's strength before its keyframes (AIO #4: 0.8)" /></label>
             <label class="field"><span class="label">Trigger</span><input type="text" id="arCfHookTrig" maxlength="200" spellcheck="false" data-tip="The adapter's trigger word, read as an entry of its own beside the prompt" /></label>
           </div>
           <div class="ar-samp-row">   <!-- HERESY 2360: his MAIN CONTROL, an envelope multiplied into the hooked adapter's keyframes -->
-            <label class="check" data-tip="His AIO #4's MAIN CONTROL: a second envelope on the hooked adapter, multiplied into its keyframes at every step (his: 0 → 1, ease_in, from 30 % to 100 % of the steps). In ComfyUI it does nothing (two hooks of one LoRA node, the first kept); here it works as named. Off: the run is ComfyUI's to the bit"><input type="checkbox" id="arCfMain" /> <span translate="no">MAIN CONTROL</span></label>
-            <label class="field ar-samp-num"><span class="label">Strength at start</span><input type="number" id="arCfMainFrom" min="0" max="2" step="0.05" data-tip="MAIN CONTROL's strength where its envelope starts, multiplied into the hooked adapter's keyframes; it holds from the first step until then (his: 0)" /></label>
-            <label class="field ar-samp-num"><span class="label">Strength at end</span><input type="number" id="arCfMainTo" min="0" max="2" step="0.05" data-tip="MAIN CONTROL's strength where its envelope ends, multiplied into the hooked adapter's keyframes (his: 1)" /></label>
-            <label class="field ar-samp-num"><span class="label">Starts at %</span><input type="number" id="arCfMainP0" min="0" max="99" step="1" data-tip="The share of the steps where MAIN CONTROL's envelope starts to move (his: 30 %)" /></label>
-            <label class="field ar-samp-num"><span class="label">Ends at %</span><input type="number" id="arCfMainP1" min="1" max="100" step="1" data-tip="The share of the steps where MAIN CONTROL's envelope reaches its end strength (his: 100 %)" /></label>
-            <label class="field"><span class="label">Curve</span><select id="arCfMainHow" data-tip="How MAIN CONTROL's strength goes from start to end: linear, ease_in (slow at first), ease_out (slow at the end) or ease_in_out (slow at both ends) (his: ease_in)"><option value="linear" translate="no">linear</option><option value="ease_in" translate="no">ease_in</option><option value="ease_out" translate="no">ease_out</option><option value="ease_in_out" translate="no">ease_in_out</option></select></label>
+            <label class="check" data-tip="AIO #4's MAIN CONTROL: a second envelope on the hooked adapter, multiplied into its keyframes at every step (AIO #4: 0 → 1, ease_in, from 30 % to 100 % of the steps). In ComfyUI it does nothing (two hooks of one LoRA node, the first kept); here it works as named. Off: the run is ComfyUI's to the bit"><input type="checkbox" id="arCfMain" /> <span translate="no">MAIN CONTROL</span></label>
+            <label class="field ar-samp-num"><span class="label">Strength at start</span><input type="number" id="arCfMainFrom" min="0" max="2" step="0.05" data-tip="MAIN CONTROL's strength where its envelope starts, multiplied into the hooked adapter's keyframes; it holds from the first step until then (AIO #4: 0)" /></label>
+            <label class="field ar-samp-num"><span class="label">Strength at end</span><input type="number" id="arCfMainTo" min="0" max="2" step="0.05" data-tip="MAIN CONTROL's strength where its envelope ends, multiplied into the hooked adapter's keyframes (AIO #4: 1)" /></label>
+            <label class="field ar-samp-num"><span class="label">Starts at %</span><input type="number" id="arCfMainP0" min="0" max="99" step="1" data-tip="The share of the steps where MAIN CONTROL's envelope starts to move (AIO #4: 30 %)" /></label>
+            <label class="field ar-samp-num"><span class="label">Ends at %</span><input type="number" id="arCfMainP1" min="1" max="100" step="1" data-tip="The share of the steps where MAIN CONTROL's envelope reaches its end strength (AIO #4: 100 %)" /></label>
+            <label class="field"><span class="label">Curve</span><select id="arCfMainHow" data-tip="How MAIN CONTROL's strength goes from start to end: linear, ease_in (slow at first), ease_out (slow at the end) or ease_in_out (slow at both ends) (AIO #4: ease_in)"><option value="linear" translate="no">linear</option><option value="ease_in" translate="no">ease_in</option><option value="ease_out" translate="no">ease_out</option><option value="ease_in_out" translate="no">ease_in_out</option></select></label>
           </div>
           <div class="ar-samp-row">
-            <label class="field ar-samp-num"><span class="label">Second pass from step</span><input type="number" id="arCfStart" min="0" max="99" step="1" data-tip="A second pass starts from this step of the schedule (his AIO #4: 20 of 60); 0: from the strength" /></label>
+            <label class="field ar-samp-num"><span class="label">Second pass from step</span><input type="number" id="arCfStart" min="0" max="99" step="1" data-tip="A second pass starts from this step of the schedule (AIO #4: 20 of 60); 0: from the strength" /></label>
             <label class="check" data-tip="After a second pass, its colours put back to the picture's (ColorMatch, hm-mvgd-hm)"><input type="checkbox" id="arCfMatch" /> <span>Colours as the picture's</span></label>
           </div>
         </details>
         <!-- HERESY 2332: his Ultimate Samplers Testing (JasonHoku's grid), one run on a board -->
-        <details class="ar-sampling ar-grid" id="arGrid"><summary><span class="label">Samplers grid</span> <em id="arGridSay"></em><span class="info" role="img" aria-label="About the samplers grid" data-tip="His Ultimate Samplers Testing: every sampler ticked × every schedule ticked × the steps × the CFG × the stepped adapter's strengths × the prompts, painted ComfyUI's way in one run (the painter loaded once, each prompt read once), laid out on a board: samplers down, schedules across. 64 pictures at most. The adapters on in the form stay on in every picture"></span></summary>
+        <details class="ar-sampling ar-grid" id="arGrid"><summary><span class="label">Samplers grid</span> <em id="arGridSay"></em><span class="info" role="img" aria-label="About the samplers grid" data-tip="Ultimate Samplers Testing: every sampler ticked × every schedule ticked × the steps × the CFG × the stepped adapter's strengths × the prompts, painted ComfyUI's way in one run (the painter loaded once, each prompt read once), laid out on a board: samplers down, schedules across. 64 pictures at most. The adapters on in the form stay on in every picture"></span></summary>
           <div class="ar-grid-axis"><span class="label">Samplers</span><div class="ar-grid-chips" id="arGridSamplers"></div></div>
           <div class="ar-grid-axis"><span class="label">Schedules</span><div class="ar-grid-chips" id="arGridSchedules"></div></div>
           <div class="ar-samp-row">
@@ -2680,7 +2709,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
             <label class="field"><span class="label">Its strengths</span><input type="text" id="arGridWeights" value="0.6, 0.8, 1.0" spellcheck="false" data-tip="One to eight, by commas" /></label>
           </div>
           <label class="field"><span class="label">Prompts</span><textarea id="arGridPrompts" rows="3" maxlength="32000" spellcheck="false" placeholder="one a line; empty: the prompt above" data-tip="Up to eight prompts, one a line; empty: the prompt above"></textarea></label>
-          <div class="ar-reg-foot"><button type="button" class="btn small primary" id="arGridDraw">Draw the grid</button><button type="button" class="btn ghost small" id="arGridHis" data-tip="His grid «LoRA Weight #6»: Exp Heun 2 x0 SDE, ER-SDE and RES 3s × Beta 57, KL optimal and Bong tangent, 16 steps, CFG 1.2, Lightning 0.8 and the stepped adapter at 0.9">His grid</button><span class="row-hint" id="arGridCount"></span></div>
+          <div class="ar-reg-foot"><button type="button" class="btn small primary" id="arGridDraw">Draw the grid</button><button type="button" class="btn ghost small" id="arGridHis" data-tip="The ready grid «LoRA Weight #6»: Exp Heun 2 x0 SDE, ER-SDE and RES 3s × Beta 57, KL optimal and Bong tangent, 16 steps, CFG 1.2, Lightning 0.8 and the stepped adapter at 0.9">Ready grid</button><span class="row-hint" id="arGridCount"></span></div>
         </details>
         <!-- HERESY 1316: the adapters of the painter's family, each at its strength -->
         <div class="ar-loras" id="arLoras">
@@ -2726,6 +2755,8 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
       <div class="tr-main" id="trBody">
         <div id="trWarn"></div>
         <div class="tr-live" id="trLive" hidden></div>
+        <!-- HERESY 3564: a folder of songs dropped here becomes a new folder of the Material step (heresy-trdrop.js, lab/train_intake.py) -->
+        <div class="tr-drop" id="trDrop"></div>
         <nav class="post-steps tr-pills" id="trPills" role="tablist" aria-label="Train steps">
           <button type="button" role="tab" class="ps-step" data-pane="raw" data-tip="Step 1: your songs, a folder of datasets/raw/; pick it, choose the tracks, give each its lyrics"><span class="ps-mark">1</span><span class="ps-text"><span class="ps-name">Material</span><span class="ps-say" id="trSayRaw">a folder of datasets/raw/</span></span></button>
           <span class="ps-arrow" aria-hidden="true">›</span>
@@ -3478,6 +3509,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
     the same for every probe). A probe's variations are made in one pass; each costs about the time of one sound, hardly any memory.</p>
   <p>Probes &times; Variations is how many takes come out: 2 &times; 4 = 8, music m and m&nbsp;+&nbsp;1, each with sounds s to s&nbsp;+&nbsp;3.</p>
 </template>
+<script src="heresy-esc.js"></script>   <!-- HERESY 3570: one stack of what is open: its Esc is heard before any other -->
 <script src="heresy-debug.js"></script>   <!-- HERESY 2054: the debug journal, first of ours: its watch on the requests and errors up early -->
 <script src="heresy-pulse.js"></script>   <!-- HERESY 2901: the installed app kept awake; its waking told (ruach-wake) before app.js listens -->
 <script src="heresy-wait.js"></script>   <!-- HERESY 2892: a wait says itself with the Studio's small sound wave -->
@@ -3497,6 +3529,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-gpulive.js"></script>
 <script src="heresy-settings.js"></script>
 <script src="heresy-fields.js"></script>   <!-- HERESY 2957: every field named (its settings key, else where it stands), for the browser's own tools -->
+<script src="heresy-count.js"></script>
 <script src="heresy-i18n.js"></script>
 <script src="heresy-i18n-ru.js"></script>
 <script src="heresy-i18n-uk.js"></script>
@@ -3536,6 +3569,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-recite.js"></script>
 <script src="heresy-find.js"></script>
 <script src="heresy-complete.js"></script>
+<script src="heresy-why.js"></script>
 <script src="heresy-menu.js"></script>
 <script src="heresy-writer.js"></script>
 <script src="heresy-wrshell.js"></script>   <!-- HERESY 2490: the Writer's shell: the worlds' knob, the start canvas, the three steps -->
@@ -3543,6 +3577,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-songhist.js"></script>
 <script src="heresy-seceditor.js"></script>   <!-- HERESY 2810: the Section editor, an overlay over the Musician -->
 <script src="heresy-scores.js"></script>
+<script src="heresy-trdrop.js"></script>   <!-- HERESY 3564 -->
 <script src="heresy-train.js"></script>
 <script src="heresy-traindoc.js"></script>   <!-- HERESY 2351: the dataset doctor under the picked folder (Timon's cherry ③) -->
 <script src="heresy-bankbuilder.js"></script>
@@ -3568,9 +3603,11 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-rsaudio.js"></script>   <!-- HERESY 2835 · 2837: RuachStudioAudio, the players' sound: the take, or it raised and clipped as the old Peak clip did; no Web Audio in the players -->
 <script src="heresy-eq.js"></script>   <!-- HERESY 3288 · 3289: the players' equalizer, bypassed until chosen (the player and the compare window), no Web Audio -->
 <script src="heresy-voiceguard.js"></script>   <!-- HERESY 3530: a voice heard in an instrumental: the mark on its card and its two buttons -->
+<script src="heresy-instru.js"></script>   <!-- HERESY 3584: the card «Instrumental» under the planning modes: three ways to a song nobody sings -->
 <script src="heresy-autoeq.js"></script>   <!-- HERESY 3476: the auto-EQ: the Composer's switch, the EQ Transformation Preview, the card's versions B -->
 <script src="heresy-ears.js"></script>   <!-- HERESY 3313: the compare window's «two ears», the lab's layouts played by plain <audio>, no Web Audio -->
 <script src="heresy-cmpspec.js"></script>   <!-- HERESY 3313: one version's spectrum as it plays and its harmonics, the lab's measures drawn -->
+<script src="heresy-bring.js"></script>   <!-- HERESY 3576: stems of the user's own -->
 <script src="heresy-derived.js"></script>
 <script src="heresy-post.js"></script>
 <script src="heresy-pianoteq.js"></script>
@@ -3580,6 +3617,7 @@ try { (function (v, f) { if (v !== "off" && v !== "rooms" && !(window.matchMedia
 <script src="heresy-lineage.js"></script>
 <script src="heresy-https.js"></script>   <!-- HERESY 1985: the Studio over https -->   <!-- HERESY 1988: a take's family tree -->   <!-- HERESY 1977: the Pianoteq step's own panel -->
 <script src="heresy-gate.js"></script>   <!-- HERESY 1547: the Digital Gateway's panel -->
+<script src="heresy-start.js"></script>   <!-- HERESY 3562: the engine's start, step by step -->
 <script src="heresy-progress.js"></script>   <!-- HERESY 1549: the lab's work, a bar each above the player -->
 <script src="heresy-sysbar.js"></script>   <!-- HERESY 2299: the system bar under the header -->
 <script src="heresy-bars.js"></script>   <!-- HERESY 2313: a take's bar grid (the DAW's, the Videographer's) -->

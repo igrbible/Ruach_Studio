@@ -21,6 +21,7 @@ import threading
 
 import numpy as np
 
+import failwords
 import eqlib  # HERESY 3289: the Studio's one equalizer
 import winx   # HERESY 2934: nice where the system has it
 
@@ -135,7 +136,7 @@ def opus(path, g, eq=None, codec="opus"):
                             "-c:a", "libopus", "-b:a", f"{KBPS.get(codec, 128)}k", "-vbr", "on", "-application", "audio", "-f", "ogg", "-"],
                            input=bytes(pcm), capture_output=True, timeout=600)
         if p.returncode != 0 or not p.stdout:
-            raise RuntimeError("ffmpeg: " + (p.stderr.decode(errors="replace").strip()[-300:] or "no output"))
+            raise RuntimeError("ffmpeg: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         _OPUS[key] = p.stdout
         while len(_OPUS) > OPUS_KEEP:
             _OPUS.popitem(last=False)

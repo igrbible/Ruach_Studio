@@ -1,4 +1,5 @@
 // HERESY 2673: the denoising steps' slider and the solver's select share one centre line in the Sound and Output row, in every theme
+// 3570: the button that stands for the select
 // (both vertical centres within 1 px), at 1920 and 2560. Against the mock, muted, its own profile.
 import { readFileSync } from "node:fs";
 import { B, G, R, X, finish, guard, launchChrome, onReport, startMock } from "../../tools/cdp-common.mjs";
@@ -22,7 +23,7 @@ for (const width of [1920, 2560]) {
       let d = s.closest("details"); while (d) { d.open = true; d = d.parentElement && d.parentElement.closest("details"); }
       for (let e = s; e; e = e.parentElement) if (e.classList && e.classList.contains("is-hidden")) e.classList.remove("is-hidden");
       s.scrollIntoView({ block: "center" });
-      const a = s.getBoundingClientRect(), b = r.getBoundingClientRect();
+      const a = (s.nextElementSibling && s.nextElementSibling.matches(".hc-box") ? s.nextElementSibling : s).getBoundingClientRect(), b = r.getBoundingClientRect();
       return { sel: (a.top + a.bottom) / 2, rng: (b.top + b.bottom) / 2, h: a.height, hr: b.height, theme: document.documentElement.dataset.theme || "" }; })()`);
     const off = Math.abs(m.sel - m.rng);
     check(`${width} · ${id}: slider centre ${m.rng.toFixed(1)}, select centre ${m.sel.toFixed(1)} (${off.toFixed(2)} px)`, m.h > 0 && m.hr > 0 && off <= 1, JSON.stringify(m));

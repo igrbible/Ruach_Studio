@@ -1,0 +1,145 @@
+WEBVTT
+Kind: captions
+Language: it
+Title: La DAW
+Voice: daw.opus
+
+NOTE title: La DAW
+
+room
+00:00:00.000 --> 00:00:11.034
+Questa è la DAW. Le lettere, in inglese, stanno per stazione di lavoro audio digitale, ma pensala semplicemente come un banco di missaggio.
+
+room.2
+00:00:11.454 --> 00:00:24.950
+Su questo banco una canzone è distesa nelle sue parti, la voce, la batteria, il basso, ognuna su una traccia sua. Tu decidi quanto è forte ciascuna.
+
+room.3
+00:00:25.370 --> 00:00:34.085
+Si arriva qui dal Rifinitore, dalla casella che si chiama DAW. E anche qui la canzone in sé resta intatta.
+
+NOTE title: Prima, le parti
+
+split
+00:00:34.835 --> 00:01:01.731
+Per mixare le parti, servono le parti. Se la canzone che hai in mano non è ancora stata divisa, questa finestra si offre di farlo: scegli quattro stem, e premi «Dividi in tracce». Su una buona scheda grafica sono qui in pochi minuti. Sei e otto richiedono modelli aggiuntivi, e se non sono ancora qui, lo Studio ti dice dove prenderli.
+
+split.2
+00:01:02.151 --> 00:01:11.964
+Se è già divisa, le sue tracce si aprono e basta. E se l'hai divisa più di una volta, qui scegli quale gruppo mixare.
+
+split.3
+00:01:12.384 --> 00:01:18.219
+Ancora nessuna canzone? Scegline una dall'elenco del Rifinitore, e torna.
+
+NOTE title: Le tracce
+
+lanes
+00:01:18.969 --> 00:01:33.001
+Ogni parte ha la sua traccia, con il suo nome e il suo colore. Di tutti i pulsantini accanto al nome, ricordane due: M e S, subito dopo il cerchio barrato.
+
+lanes.2
+00:01:33.421 --> 00:01:44.129
+M rende muta una traccia. S la lascia sola e zittisce tutte le altre. È il modo più rapido per scoprire chi fa quel rumore.
+
+lanes.3
+00:01:44.549 --> 00:01:55.977
+In fondo c'è una traccia che si chiama «Resto». Contiene le briciole cadute tra gli stem. Lasciala com'è, e della canzone non si perde niente.
+
+NOTE title: Suonare e ripetere
+
+play
+00:01:56.727 --> 00:02:04.241
+La barra spaziatrice avvia e ferma. Fai clic su un'onda, e la canzone riparte da lì.
+
+play.2
+00:02:04.661 --> 00:02:13.514
+Ora trascina lungo il righello, quassù sopra le tracce. Quel tratto suonerà in tondo finché non premi L.
+
+play.3
+00:02:13.934 --> 00:02:23.667
+Mixa così: prendi dieci secondi del ritornello e restaci finché non suonano bene. La canzone intera viene dopo.
+
+NOTE title: Sull'onda stessa
+
+wave
+00:02:24.417 --> 00:02:39.876
+Puoi cambiare anche un solo istante. Su ogni onda corre una linea sottile: è il suo volume. Prendi la linea, tirala su o giù, e solo quel punto diventa più forte o più piano.
+
+wave.2
+00:02:40.296 --> 00:02:55.827
+Trascina il mouse lungo l'onda, e hai scelto un tratto. Il tasto Canc lo rende muto, comodo per un colpo di tosse o una nota smarrita. Il tasto destro mostra che cos'altro si può fare.
+
+wave.3
+00:02:56.247 --> 00:03:03.749
+Non aver paura di rovinare qualcosa. Control e Z annullano le tue mosse, una per una.
+
+NOTE title: La console
+
+console
+00:03:04.499 --> 00:03:16.261
+E questa è la console, una striscia per ogni traccia. Il cursore lungo è il volume della sua parte, e quasi tutto un buon mix si fa solo con questi.
+
+console.2
+00:03:16.681 --> 00:03:32.204
+Delle manopoline sopra, prova prima «Stanza» e «Delay». Una dà alla parte l'aria di un ambiente, l'altra un'eco. Un poco sulla voce, e non sta più in disparte dalla musica.
+
+console.3
+00:03:32.624 --> 00:03:46.391
+Equalizzatore, gate e compressore aspettano in cima alla striscia. Lasciali stare per le prime canzoni. Se giri troppo una manopola, un doppio clic la rimette a posto.
+
+NOTE title: Era meglio prima?
+
+compare
+00:03:47.141 --> 00:04:02.690
+Dopo mezz'ora le orecchie si abituano a tutto. Questo pulsante, «Rif», suona la canzone com'era prima che cominciassi, forte esattamente quanto il tuo mix, così il volume non ti inganna.
+
+compare.2
+00:04:03.110 --> 00:04:11.572
+A e B, lì accanto, tengono due mix. Provane uno audace in B, e A resta al sicuro.
+
+compare.3
+00:04:11.992 --> 00:04:17.145
+Ogni tanto vai avanti e indietro. Ti mantiene onesto.
+
+NOTE title: La voce di un'altra canzone
+
+voice
+00:04:17.895 --> 00:04:33.311
+Ora qualcosa di speciale. Mettiamo che tu abbia una nuova versione di una canzone, in un altro stile, con gli stessi accordi. Questo pulsante, «Voce di una canzone», ci posa sopra la voce della prima.
+
+voice.2
+00:04:33.731 --> 00:04:54.757
+Tu scegli la canzone. Lo Studio ne solleva la voce, segue la musica battito per battito, e posa la voce su una traccia nuova, tesa quanto basta. Se qualche battuta non combaciava, ti dice quale. È ancora sperimentale, quindi ascolta prima di tenerla.
+
+voice.3
+00:04:55.177 --> 00:05:09.143
+Il Musicista può anche fare tutto in un colpo solo, con la scheda «Nuovo arrangiamento». E con «MIDI» e «Audio», accanto a questo pulsante, metti file tuoi come tracce.
+
+NOTE title: Fai il mix
+
+mix
+00:05:09.893 --> 00:05:32.483
+Quando ti piace quello che senti, premi «Mixa». Tutto diventa un nuovo file, sull'albero della canzone, dal Rifinitore. Se nella barra in alto è accesa una S con un numero, qualche traccia sta ancora suonando da sola, e il mix conterrebbe soltanto quella. Premila, e tornano tutte.
+
+mix.2
+00:05:32.903 --> 00:05:47.234
+Lì accanto c'è un pulsantino, «+take». Accendilo, e il mix diventa anche una canzone a sé nella tua biblioteca. Con «+stem», ogni parte viene salvata in un file suo.
+
+mix.3
+00:05:47.654 --> 00:05:54.734
+Puoi chiudere la finestra in ogni momento. Il mix viene ricordato come l'hai lasciato, e ti aspetterà.
+
+NOTE title: Fuori, nel mondo
+
+bye
+00:05:55.484 --> 00:06:14.034
+Un'ultima porta, in alto dal Rifinitore: «Esporta in una DAW». Se hai un programma di musica tuo, per esempio REAPER, Cubase o Bitwig, lo Studio impacchetta la canzone per lui, con gli stem così come sono stati divisi.
+
+bye.2
+00:06:14.454 --> 00:06:28.104
+Questo è il banco. Tracce, cursori, e le tue due orecchie. Comincia in piccolo: alza un poco la voce, abbassa una cosa che le sta davanti, e premi «Mixa».
+
+bye.3
+00:06:28.524 --> 00:06:31.470
+Molti buoni mix non sono niente di più.

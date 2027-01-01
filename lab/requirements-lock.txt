@@ -3,7 +3,7 @@ absl-py==2.5.0
 anyio==4.15.1
 audio-separator==0.47.0
 audioread==3.1.0
-av==19.0.0
+av==19.1.0
 beartype==0.18.5
 brotli==1.2.0
 certifi==2026.7.22

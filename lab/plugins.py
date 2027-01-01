@@ -51,6 +51,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import failwords
 import winx   # HERESY 2934: a plugin's ENV/bin/python as Windows keeps it
 
 ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
@@ -235,8 +236,8 @@ def call(plugin, request, lab_py, timeout=60):
         raise RuntimeError(f"its answer is over {CALL_OUT_MAX // (1024 * 1024)} MB")
     lines = [l for l in p.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
     if not lines:
-        tail = p.stderr.decode("utf-8", "replace").strip().splitlines()[-1:]
-        raise RuntimeError(f"it said nothing (exit {p.returncode})" + (f": {tail[0][:300]}" if tail else ""))
+        tail = failwords.cause(p.stderr, "")
+        raise RuntimeError(f"it said nothing (exit {p.returncode})" + (f": {tail}" if tail else ""))
     try:
         r = json.loads(lines[-1])
         status = int(r.get("status") or 200)

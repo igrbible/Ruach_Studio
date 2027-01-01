@@ -29,6 +29,44 @@ def split_rate(own):
     return int(own) if os.environ.get("LAB_SPLIT_RATE", "").strip().lower() == "take" else MODEL_RATE
 
 
+def without_diffq():
+    """HERESY 3592: a Mac has no diffq (lab/constraints/mac-without.txt says why). audio-separator's Demucs names three things of it at its import and uses
+    them on a model packed by it, which none of ours is: the names are given, and each says so if ever it is used. Called before audio-separator's import"""
+    import importlib.util
+    import sys
+    import types
+    if "diffq" in sys.modules or importlib.util.find_spec("diffq"):
+        return
+
+    def no(*a, **k):
+        raise ModuleNotFoundError("diffq", name="diffq")
+    m = types.ModuleType("diffq")
+    m.DiffQuantizer = type("DiffQuantizer", (), {"__init__": no})
+    m.UniformQuantizer = type("UniformQuantizer", (), {"__init__": no})
+    m.restore_quantized_state = no
+    sys.modules["diffq"] = m
+
+
+def own_windows(sep, windows=0):
+    """HERESY 3592: SEP, an audio-separator with its model loaded, laying as many windows over each other as the model's own config says (WINDOWS says
+    another number), whatever its version. On a Mac with Apple Silicon the Studio has 0.45.0, the last that takes our PyTorch there (0.46 and later ask
+    for 2.13, and so for macOS 14). It reads no number from the config, and for a Roformer it takes `overlap` as SECONDS between the windows: its 8
+    are longer than a window, so the windows stood end to end and each seam could be heard. From 0.47 on nothing is changed here"""
+    m = getattr(sep, "model_instance", None)
+    if hasattr(m, "_roformer_chunk_starts") or not hasattr(m, "model_data_cfgdict"):
+        return sep                                  # 0.47 or later; or no MDXC model (Demucs and VR have windows of their own)
+    cfg = m.model_data_cfgdict
+    n = int(windows or getattr(cfg.inference, "num_overlap", None) or 8)
+    m.batch_size = getattr(cfg.inference, "batch_size", None) or 1
+    if not m.is_roformer:
+        m.overlap = n
+        return sep
+    hop = getattr(cfg.model, "stft_hop_length", None) or cfg.audio.hop_length
+    chunk = int(hop) * (int(m.segment_size if m.override_model_segment_size else cfg.inference.dim_t) - 1)
+    m.overlap = (chunk // n + 0.5) / cfg.audio.sample_rate
+    return sep
+
+
 ENGINES = {"voice": ("ep317", "leapxe"), "band": ("sw", "6s"), "lead": ("becruily", "aufr33"), "drums": ("none", "kit")}
 MODES = {"voice": ("vocals", "four", "six", "eight"), "band": ("six", "eight"), "lead": ("eight",), "drums": ("four", "six", "eight")}
 KIT_PIECES = ("kick", "snare", "toms", "hihat", "ride", "crash")

@@ -20,6 +20,8 @@ its next look (unless it is set to never) and Check now does at once."""
 import json, os, re, shutil, subprocess, time, urllib.request
 from pathlib import Path
 
+import winx
+
 REPO = "igrbible/Ruach_Studio"
 API = "https://api.github.com/repos/" + REPO + "/releases?per_page=30"
 UNIT = "ruach-update"
@@ -95,7 +97,7 @@ def check(root, config_dir, rc=None):
         with urllib.request.urlopen(req, timeout=20) as r:
             rels = json.loads(r.read().decode("utf-8"))
     except Exception as e:                                   # said, never an empty «no updates»
-        state.update({"checked": int(time.time()), "error": str(e)[:200], "asked_by": here})   # HERESY 3183: the version that asked
+        state.update({"checked": int(time.time()), "error": winx.said(e)[:200], "asked_by": here})   # HERESY 3183: the version that asked
         _save(config_dir, state)
         return status(root, config_dir)
     found = [x for x in rels if not x.get("draft") and version_key(x.get("tag_name")) and (want_rc or not x.get("prerelease"))]

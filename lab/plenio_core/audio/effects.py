@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from itertools import accumulate
 from typing import Any
 
 import numpy as np
@@ -97,6 +98,16 @@ def _choice(settings: Mapping[str, Any], name: str, options: tuple[str, ...], de
 # --- reverb -------------------------------------------------------------------------------------
 
 
+def _one_pole(x: np.ndarray, alpha: float) -> np.ndarray:
+    """``scipy.signal.lfilter([1 - alpha], [1, -alpha], x)``, bit for bit, without scipy (HERESY 3593).
+
+    All of scipy.signal (over a hundred compiled files) was loaded for this one filter: on a fresh Windows
+    install, where each new file is looked at once, the DAW waited 76 to 103 s for its room.
+    """
+    fed = ((1.0 - alpha) * x).tolist()
+    return np.fromiter(accumulate(fed, lambda y, v: v + alpha * y), dtype=np.float64, count=len(fed))
+
+
 def impulse_response(
     rate: int, *, seed: int = 0, rt60: float = 1.2, damping: float = 0.45, pre_delay_ms: float = 12.0
 ) -> np.ndarray:
@@ -111,14 +122,13 @@ def impulse_response(
     pre = int(round(max(0.0, pre_delay_ms) * rate / 1000.0))
     time = np.arange(length) / rate
     envelope = 10 ** (-3.0 * time / max(rt60, 1e-3))  # -60 dB after rt60
-    signal = require("scipy.signal")
     channels = []
     for channel in range(2):
         rng = np.random.default_rng(seed * 2 + channel)
         noise = rng.standard_normal(length)
         # frequency-dependent damping: a one-pole low-pass (darker as the decay goes on)
         alpha = float(np.clip(damping, 0.0, 0.95))
-        smoothed = signal.lfilter([1.0 - alpha], [1.0, -alpha], noise)
+        smoothed = _one_pole(noise, alpha)
         response = smoothed * envelope
         # early reflections: a few delayed, attenuated copies (deterministic per channel)
         for index in range(4):

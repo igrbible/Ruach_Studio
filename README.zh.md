@@ -5,16 +5,16 @@
 **一款免费、开源、本地的 AI 音乐生成器（SUNO 的开放替代方案）：写下歌词和风格，工作室就在你自己的显卡上作曲、演唱，直接生成整首歌。** 无需订阅，不扣点数，作品只留在你自己的电脑上。
 
 <p align="center">
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-windows-x64-beta.zip"><img src="docs/readme/download-windows.svg" alt="下载 Windows 11 版（测试版，1.3 GB）" height="52"></a>
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-core-x86_64.AppImage"><img src="docs/readme/download-linux.svg" alt="下载 Linux 版（AppImage，1.3 GB）" height="52"></a>
-  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.3/RuachStudio-2.2.3-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="下载 Apple Silicon 的 Mac 版（实验版，53 MB）" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.4/RuachStudio-2.2.4-windows-x64-beta.zip"><img src="docs/readme/download-windows.svg" alt="下载 Windows 11 版（测试版，1.3 GB）" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.4/RuachStudio-2.2.4-core-x86_64.AppImage"><img src="docs/readme/download-linux.svg" alt="下载 Linux 版（AppImage，1.3 GB）" height="52"></a>
+  <a href="https://github.com/igrbible/Ruach_Studio/releases/download/v2.2.4/RuachStudio-2.2.4-macos-arm64-beta.zip"><img src="docs/readme/download-mac.svg" alt="下载 Apple Silicon 的 Mac 版（实验版，53 MB）" height="52"></a>
 </p>
 
-- **Windows 11**，测试版，1.3 GB：解压 zip 并启动 `RuachStudio.exe`；程序没有数字签名，Windows 会弹出提示（[怎么处理](#windows-and-macos-native-beta)）。 **全新安装 2.2.3 前需要[先改一行](https://github.com/igrbible/Ruach_Studio/issues/61)**：它依赖的一个软件包发布了不兼容的版本；2.2.4 将不再需要。
+- **Windows 11**，测试版，1.3 GB：解压 zip 并启动 `RuachStudio.exe`；程序没有数字签名，Windows 会弹出提示（[怎么处理](#windows-and-macos-native-beta)）。
 - **Linux**，1.3 GB：AppImage，只有一个文件，直接运行（[怎么用](#linux-appimage)）。要用全部房间（包括训练室），请看 [INSTALL.md](INSTALL.md)。
 - **Apple Silicon 的 Mac**，实验版，53 MB：还没有人告诉我们用它唱出过一整首歌，另有一份“只听到噪声”的报告[尚未解决](https://github.com/igrbible/Ruach_Studio/issues/41)（[怎么用](#windows-and-macos-native-beta)）。
 
-**最低显卡要求**：6 GB 显存的 NVIDIA 显卡能唱短歌，8 GB 能唱一般长度的歌，24 GB 能用所有房间。小显存的数字是我们在大显存的显卡上推算的：如果你用的正是这样的卡，欢迎[告诉我们实际情况](https://github.com/igrbible/Ruach_Studio/discussions)。AMD 和 Intel 是测试版（[详情](#requirements)）。首次启动会下载 13 GB 模型（24 GB 卡为 16 GB），在 Windows 上还会下载几 GB 的 Python 包。
+**最低显卡要求**：6 GB 显存的 NVIDIA 显卡能唱短歌，8 GB 能唱一般长度的歌，24 GB 能用所有房间。小显存的数字是我们在大显存的显卡上推算的：如果你用的正是这样的卡，欢迎[告诉我们实际情况](https://github.com/igrbible/Ruach_Studio/discussions)。AMD 和 Intel 是测试版（[详情](#requirements)）。首次启动会问你：**马上唱歌**（Sing now），下载 6 GB 模型；还是**全部**（Everything），下载 13 GB（24 GB 卡为 16 GB）；在 Windows 上还会下载几 GB 的 Python 包。
 
 **▶ 听一首它唱的歌**：[Wind Inside the Stone](https://ruachstudio.art/dozen/02-1.mp3)，一首强力抒情曲（power ballad），3:06。[全部十二首](https://ruachstudio.art/zh/#dozen) · [四十首与 SUNO、Musicful 的并排对比](https://ruachstudio.art/zh/#ring)。
 
@@ -54,7 +54,7 @@
 > - **完整的歌曲**，最长八分钟：用 YuE2-RS-FTW-4.6B v2，一首四分钟的歌（先写乐谱）在一张 RTX 3090 上约需三分半钟，在一张 Intel Arc Pro B50（测试版）上约需九分钟；见 [实测](#measured)。
 > - **先有乐谱，并且由你编辑**：第一个音响起之前，YuE2 就已用 ABC 写好旋律与和弦；你可以在钢琴卷帘中修改、移调，导入自己的乐谱或 MIDI，让模型从你写的几小节接着写，也可以铺一层和弦让它在上面演唱。*和弦*（关 · 轻柔 · 多样 · 大胆）让和声不致整首歌只循环一个和弦进行。
 > - **歌曲随写随编**：替换某一段而听不出接缝、延长录音、两项引导（风格的牵引力与歌词的约束力）、两个由你保留的种子（音乐的和声音的）。
-> - **我们自己的模型**：**YuE2-RS-FTW-4.6B v2**，工作室自 2.2.0 起的默认模型：m-a-p 的 YuE2-3B 由我们从 28 层扩展到 38 层，再用音乐继续训练，并靠耳朵挑选（[其仓库](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)、[其页面](https://ftw.ruachstudio.art)、[Hugging Face Spaces 上的工作室](https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio) 可在浏览器中试用）；v1，2.1 的默认模型，保有[自己的仓库](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)。我们对 3B 的微调模型也在旁边，海啸波（Tsunami Wave，RS-TW 2.0，用 109,250 首曲目、约 6,650 小时训练）和第一波（First Wave），训练时用过的每一个词都已公开。所有模型都在[擂台](#the-ring-yue2-against-suno-v6-and-musicful)中与 SUNO v6 和 Musicful V3 对比测量。我们自己的解码器：在 NVIDIA 显卡上 **256 链**（U1 提升潜变量，D256 解码，0.85 GB），其他情况下 **YuE2-VAE-RS x3 v2**，以及每个安装都自带的 x3 v1，旁边还有 v3.1 和 v3.2；保留潜变量的录音可以用其中任何一个再次解码（[权重](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS)、[研究](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) 和 [程序员指南](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md)）。
+> - **我们自己的模型**：**YuE2-RS-FTW-4.6B v2**，工作室自 2.2.0 起的默认模型：m-a-p 的 YuE2-3B 由我们从 28 层扩展到 38 层，再用音乐继续训练，并靠耳朵挑选（[其仓库](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)、[其页面](https://ftw.ruachstudio.art)、[Hugging Face Spaces 上的工作室](https://huggingface.co/spaces/goldhub/YuE2-RS-FTW-4.6B-Studio) 可在浏览器中试用）；v1，2.1 的默认模型，保有[自己的仓库](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B)。我们对 3B 的微调模型也在旁边，海啸波（Tsunami Wave，RS-TW 2.0，用 109,250 首曲目、约 6,650 小时训练）和第一波（First Wave），训练时用过的每一个词都已公开。所有模型都在[擂台](#the-ring-yue2-against-suno-v6-and-musicful)中与 SUNO v6 和 Musicful V3 对比测量。我们自己的解码器：**YuE2-VAE-RS x3 v2**，每个安装都自带，歌曲由它解码；旁边还有 x3 v1、v3.1 和 v3.2，以及供 NVIDIA 显卡选用的 **256 链**（U1 提升潜变量，D256 解码，0.85 GB）；保留潜变量的录音可以用其中任何一个再次解码（[权重](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS)、[研究](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-study.html) 和 [程序员指南](https://huggingface.co/goldhub/YuE2-RS-Finetunes/blob/main/docs/VAE-RS-x3-integration.md)）。
 > - **下一个：Ruach FTW-6.3B**，同一个 YuE2-3B 扩展到 54 层，计划于 2027 年 2 月 6 日（星期六）发布；目前还没有权重：[已经证实的、计划中的，以及传闻](docs/FTW-6.3B.md)。
 > - **如何为我们的模型署名**：`YuE2-RS-FTW-4.6B v2 by Ruach Studio (Viktor Zhuromskyy & Claude), based on YuE2-3B by m-a-p · CC BY-NC-SA 4.0`。这是我们自己的模型，并非 m-a-p 官方版本；在视频、软件或节点包中使用时，请复制这一行并附上[模型链接](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)。
 > - **独立项目**：Ruach Studio 与 [m-a-p](https://huggingface.co/m-a-p) 没有任何隶属关系，也未获其背书。我们的微调模型和加深模型以 m-a-p 公开发布的权重为基础，我们之间的联系仅此而已。
@@ -115,10 +115,10 @@
 | 它的两个 Python | `.venv` 和 `.venv-art`，每个都装有面向 CUDA 12.8 的 PyTorch（下载 8.7 GB） | 16.5 GB | 16.5 GB | 16.5 GB |
 | 我们的模型 | YuE2-RS-FTW-4.6B v2，自 2.2.0 起工作室的默认主干（2.1.0 起为 v1）：在 m-a-p 的 YuE2-3B 基础上从 28 层扩展到 38 层并进一步训练，来自其自己的仓库 | 4.9 GB（Q8_0） | 4.9 GB（Q8_0） | 4.9 GB（Q8_0） |
 | m-a-p 的主干 | m-a-p 制作的 YuE2-3B，与我们的并列，按显卡量化 | 7.2 GB（BF16） | 3.8 GB（Q8_0） | 3.8 GB（Q8_0） |
-| 解码器 | m-a-p 的 Standard（也能编码录音）和我们的 YuE2-VAE-RS x3 v1（float32）；256 链属于音乐人的部件，在 NVIDIA 显卡上页面一开始就会提示下载 | 1.3 GB | 1.3 GB | 1.3 GB |
+| 解码器 | m-a-p 的 Standard（也能编码录音）和我们的 YuE2-VAE-RS x3 v2（float32） | 1.3 GB | 1.3 GB | 1.3 GB |
 | 转录器 | SheetSage2 与 MERT-v2-FullSong（float32），用于翻唱、伴奏的乐谱、资料馆的谱子和训练室的素材集，以及其 Refined 模式，即 anime-song 的 SheetSage2-Refined（F16） | 2.9 GB | 2.9 GB | 2.9 GB |
 | **安装** | | **33.7 GB** | **30.4 GB** | **30.4 GB** |
-| + 音乐人的部件 | 我们的其他解码器（256 链，NVIDIA 显卡上的工作室解码器，0.85 GB；YuE2-VAE-RS x3 v2、v3.1 和 v3.2，每个 0.8 GB）、Whisper、分轨模型、UniverSR 和 Apollo-vocal、LoRA | 10.3 GB | 10.3 GB | 10.3 GB |
+| + 音乐人的部件 | 我们的其他解码器（YuE2-VAE-RS x3 v1、v3.1 和 v3.2，每个 0.8 GB；供 NVIDIA 显卡选用的 256 链，0.85 GB）、Whisper、分轨模型、UniverSR 和 Apollo-vocal、LoRA | 10.3 GB | 10.3 GB | 10.3 GB |
 | + 写作室 | 通过 llama.cpp 运行的 Qwopus3.5-9B，在此构建（0.75 GB） | 7.4 GB | 7.4 GB | 6.2 GB（紧凑） |
 | + 精修室 | MuScriptor large（音频转 MIDI）、FlashSR（声音超分所用；否则在首次使用时下载） | 6.1 GB | 6.1 GB | 6.1 GB |
 | + 朗读 | Fish Audio Drama 3、乌克兰语、俄语和白俄罗斯语的重音词典、在此构建的 audio.cpp（1.0 GB） | 42.1 GB（Q8_0） | 26.0 GB（Q4_K） | 26.0 GB（Q4_K，部分从 RAM） |
@@ -203,7 +203,7 @@
 
 ## <a id="the-ring-yue2-against-suno-v6-and-musicful"></a>擂台：YuE2 对阵 SUNO v6 与 Musicful
 
-二十张曲目卡，每张有一行风格描述和一段歌词，原封不动地发给每一方：SUNO v6 和 Musicful V3 按其服务交付的原样，我们的则直接取自引擎、未经处理，每个峰值都完整保留。十方：原版 YuE2-3B、我们的微调 RS-FW 的三个存档点和 RS-TW 2.0 的两种强度，于十一月演唱，每张卡片两个种子，且没有哪个被特意选中；以及我们自己的模型，**YuE2-RS-FTW-4.6B**：v1 使用其最终权重（30.11–01.12.2026，每张卡片两段录音）和 v2（13.12.2026，每张卡片两个种子，由 256 链解码，即工作室在 NVIDIA 显卡上的解码器）。**[并排收听它们](https://ruachstudio.art/zh/#ring)**，在官网上，每个文件都调整到同一响度，在同一秒切换名字。自 2026 年 12 月 28 日起，官网上有四十张曲目卡：新的二十张由 SUNO v6.1 Pro 演唱，在那里有单独的表格；这里是最初的二十张。
+二十张曲目卡，每张有一行风格描述和一段歌词，原封不动地发给每一方：SUNO v6 和 Musicful V3 按其服务交付的原样，我们的则直接取自引擎、未经处理，每个峰值都完整保留。十方：原版 YuE2-3B、我们的微调 RS-FW 的三个存档点和 RS-TW 2.0 的两种强度，于十一月演唱，每张卡片两个种子，且没有哪个被特意选中；以及我们自己的模型，**YuE2-RS-FTW-4.6B**：v1 使用其最终权重（30.11–01.12.2026，每张卡片两段录音）和 v2（13.12.2026，每张卡片两个种子，由 256 链解码，即当时工作室在 NVIDIA 显卡上的解码器）。**[并排收听它们](https://ruachstudio.art/zh/#ring)**，在官网上，每个文件都调整到同一响度，在同一秒切换名字。自 2026 年 12 月 28 日起，官网上有四十张曲目卡：新的二十张由 SUNO v6.1 Pro 演唱，在那里有单独的表格；这里是最初的二十张。
 
 FW 和 TW 是我们对 YuE2 3B 的两个微调的代号：第一波（First Wave）和海啸波（Tsunami Wave）。海啸波在 109,250 首曲目、约 6,650 小时上训练：66.7% 的时长是器乐，31.6% 是演唱，1.8% 是说话。人声的语言有英语（时长的 7.0%）、俄语（5.8%）、希伯来语（1.7%）、希腊语和乌克兰语（各 0.6%）、法语和西班牙语（各 0.5%）、葡萄牙语（0.3%）、意大利语（0.2%），以及另外十四种各占不到 0.1% 的语言；15.9% 的时长里能听到人声，但其语言未能识别。RS-TW 2.0 是其 epoch 2.0 以两种强度合并到 RS-FW 2.4 上：×0.75，工作室从 2.0.6 到 2.1 的默认值；以及 ×0.9，更猛烈，但不保证稳定。YuE2-RS-FTW-4.6B 是 m-a-p 的 YuE2-3B，从 28 层增加到 38 层并进一步训练：[其页面](https://ftw.ruachstudio.art)讲述了过程。
 
@@ -287,19 +287,19 @@ FW 和 TW 是我们对 YuE2 3B 的两个微调的代号：第一波（First Wave
 
 一个文件，无需构建：内含工作室及其引擎、Python、ffmpeg 和自有 C 库，用于 x86-64 的 Linux。自 2.0.7 起，无论系统使用哪个 glibc 都能运行：它自带了 glibc（在 Debian 10 和 CentOS 7 上离线测量，也在 Ubuntu 22.04 和 24.04、Debian 12 和 Fedora 41 上测量）。自 2.0.9 起，除了 NVIDIA 驱动外不从系统获取任何库，因此库为较新 glibc 构建的系统（Arch、CachyOS、最新的 Fedora）不再会使其停止（[#10](https://github.com/igrbible/Ruach_Studio/issues/10)）。
 
-从 [v2.2.3 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.3) 下载 `RuachStudio-2.2.3-core-x86_64.AppImage`（1.3 GB）及其 `.sha256`，然后：
+从 [v2.2.4 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.4) 下载 `RuachStudio-2.2.4-core-x86_64.AppImage`（1.3 GB）及其 `.sha256`，然后：
 
 ```bash
-sha256sum -c RuachStudio-2.2.3-core-x86_64.AppImage.sha256
-chmod +x RuachStudio-2.2.3-core-x86_64.AppImage
-./RuachStudio-2.2.3-core-x86_64.AppImage
+sha256sum -c RuachStudio-2.2.4-core-x86_64.AppImage.sha256
+chmod +x RuachStudio-2.2.4-core-x86_64.AppImage
+./RuachStudio-2.2.4-core-x86_64.AppImage
 ```
 
 **首先会出现一个独立窗口**，离线时也会出现：它显示工作室正在做什么、缺少什么以及是否有网络，在工作室响应时打开页面（*Open the Studio*），并在你关闭窗口时停止工作室。没有桌面环境，或设置 `RUACH_NO_WINDOW=1` 时，AppImage 像以前一样在终端中显示信息。
 
-**首次启动**会列出所需的每个模型及其大小、总大小和可用磁盘空间，在你确认之前不会下载任何东西：窗口中的 *Fetch the models*（有网络时才能点击），终端里的 `[Y/n]`。它会下载工作室的默认主干模型 YuE2-RS-FTW-4.6B 的 Q8_0 量化（显存低于 7 GB 的显卡为 Q6_K）、m-a-p 的解码器（0.53 GB，也用于翻唱编码和上传）以及我们的 YuE2-VAE-RS x3 v1（0.8 GB），自 2.1.0-rc2 起还包括 YuE2 的其余部分：m-a-p 自己的主干模型（采用适合显卡的量化）和用于翻唱的转录器及其 Refined 模式（2.9 GB）。在 24 GB 显卡上为 16.3 GB，在 7 GB 或更大的显卡上为 13.0 GB，更小的显卡（Q6_K）为 10.9 GB，在处理器或低于 4.5 GB 的显卡上为 6.9 GB（仅 m-a-p 的 YuE2-3B Q5_K_M）。其他所有内容在你需要时从 **引擎 → 模型** 下载：用于歌词检查的 Whisper、我们的其他解码器、超分以及 LoRA。分轨和 256 链需要带 PyTorch 的完整 Python（`lab/install-venv.sh`），AppImage 并不包含：在那里由 RS x3 解码歌曲。页面在 http://127.0.0.1:7777 打开；工作室将其文件保存在 `~/.local/share/ruach-studio`（设置 `RUACH_HOME=/another/disk` 可存到其他位置）。
+**首次启动**会列出所需的每个模型及其大小、总大小和可用磁盘空间，在你确认之前不会下载任何东西：窗口里有两个按钮（有网络时才能点击），终端里也是同样两个选项。*Sing now* 为 6.2 GB，低于 7 GB 的显卡为 5.1 GB，低于 4.5 GB 为 4.0 GB：默认主干模型和两个解码器，有词就能唱出任何歌；没有下载的部分会在它自己的房间里说明，并带有下载它的按钮。*Everything* 会下载工作室的默认主干模型 YuE2-RS-FTW-4.6B 的 Q8_0 量化（显存低于 7 GB 的显卡为 Q6_K）、m-a-p 的解码器（0.53 GB，也用于翻唱编码和上传）以及我们的 YuE2-VAE-RS x3 v2（0.8 GB），自 2.1.0-rc2 起还包括 YuE2 的其余部分：m-a-p 自己的主干模型（采用适合显卡的量化）和用于翻唱的转录器及其 Refined 模式（2.9 GB）。在 24 GB 显卡上为 16.3 GB，在 7 GB 或更大的显卡上为 13.0 GB，更小的显卡（Q6_K）为 10.9 GB，在处理器或低于 4.5 GB 的显卡上为 6.9 GB（仅 m-a-p 的 YuE2-3B Q5_K_M）。其他所有内容在你需要时从 **引擎 → 模型** 下载：用于歌词检查的 Whisper、我们的其他解码器、超分以及 LoRA。分轨和 256 链需要带 PyTorch 的完整 Python（`lab/install-venv.sh`），AppImage 并不包含：在那里由 RS x3 解码歌曲。页面在 http://127.0.0.1:7777 打开；工作室将其文件保存在 `~/.local/share/ruach-studio`（设置 `RUACH_HOME=/another/disk` 可存到其他位置）。
 
-**GPU** 需为 NVIDIA 显卡，驱动版本 570 或更新：RTX 20xx、30xx、40xx 和 50xx，GTX 16xx，Quadro RTX 以及 RTX A 和 Ada 显卡，A100 和其他 Ampere 显卡，H100 和 H200，B200 和 B300。Pascal 和 Volta 作为实验性支持运行（GTX 10xx、Quadro P、Tesla P4 和 P40、Titan V、V100）。在其他显卡上或没有显卡时，工作室在处理器上计算，速度较慢；`CUDA_VISIBLE_DEVICES= ./RuachStudio-2.2.3-core-x86_64.AppImage` 可让它在任何显卡上都这样运行。
+**GPU** 需为 NVIDIA 显卡，驱动版本 570 或更新：RTX 20xx、30xx、40xx 和 50xx，GTX 16xx，Quadro RTX 以及 RTX A 和 Ada 显卡，A100 和其他 Ampere 显卡，H100 和 H200，B200 和 B300。Pascal 和 Volta 作为实验性支持运行（GTX 10xx、Quadro P、Tesla P4 和 P40、Titan V、V100）。在其他显卡上或没有显卡时，工作室在处理器上计算，速度较慢；`CUDA_VISIBLE_DEVICES= ./RuachStudio-2.2.4-core-x86_64.AppImage` 可让它在任何显卡上都这样运行。
 
 **更新**就是启动下一个 AppImage 来替代当前这个：你的模型、歌曲和设置保持不变，它的首次启动只询问你已有模型中发生变化的部分。在终端中使用 `--fetch-models --only whisper,transcriber`（或在 `--fetch-models` 后加 `--help`）可获取这些包。
 
@@ -307,9 +307,9 @@ chmod +x RuachStudio-2.2.3-core-x86_64.AppImage
 
 ## <a id="windows-beta-and-macos-experimental-native"></a>Windows（测试版）和 macOS（实验版），原生版本
 
-自 2.0.9 起，工作室以一个 zip 文件的形式提供，用于 **Windows 11**（x64），另一个用于 **Apple Silicon 的 Mac**（macOS 13.3 及更高版本）：均可从 [v2.2.3 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.3) 获取：无需 WSL2、无需 Docker、无需构建。两者均未签名。**Windows 版是测试版。** 已经有人在 NVIDIA 显卡上用它唱歌，音乐人、资料馆和精修室都在上面使用，每次发布前我们会在一个 Windows 11 虚拟机中运行数小时；该虚拟机没有显卡，因此其他房间仅验证到能打开并找到其程序的程度，训练室只在 Linux 上运行（[逐房间](INSTALL_WINDOWS.md#room-by-room)）。**Mac 包是实验版**：GitHub 的构建器生成它，在 Mac 上打开并看到引擎和工作室服务启动，但我们这里没有 Mac，还没有人告诉我们用它完整制作出一首歌，还有一份“出来的是噪声而不是歌声”的报告尚未解决（[#41](https://github.com/igrbible/Ruach_Studio/issues/41)）。无论哪个平台，告诉我们用得怎么样，就是最大的帮助。将新 zip 解压覆盖到旧文件夹即可就地更新：歌曲、设置和模型保持不变，新版本的包在其首次启动时获取，安装集合后来新增的模型（2.1.0-rc2：转录器）从 引擎 → 模型 获取。
+自 2.0.9 起，工作室以一个 zip 文件的形式提供，用于 **Windows 11**（x64），另一个用于 **Apple Silicon 的 Mac**（macOS 13.3 及更高版本）：均可从 [v2.2.4 版本](https://github.com/igrbible/Ruach_Studio/releases/tag/v2.2.4) 获取：无需 WSL2、无需 Docker、无需构建。两者均未签名。**Windows 版是测试版。** 已经有人在 NVIDIA 显卡上用它唱歌，音乐人、资料馆和精修室都在上面使用，每次发布前我们会在一个 Windows 11 虚拟机中运行数小时；该虚拟机没有显卡，因此其他房间仅验证到能打开并找到其程序的程度，训练室只在 Linux 上运行（[逐房间](INSTALL_WINDOWS.md#room-by-room)）。**Mac 包是实验版**：GitHub 的构建器生成它，在 Mac 上打开并看到引擎和工作室服务启动，但我们这里没有 Mac，还没有人告诉我们用它完整制作出一首歌，还有一份“出来的是噪声而不是歌声”的报告尚未解决（[#41](https://github.com/igrbible/Ruach_Studio/issues/41)）。无论哪个平台，告诉我们用得怎么样，就是最大的帮助。将新 zip 解压覆盖到旧文件夹即可就地更新：歌曲、设置和模型保持不变，新版本的包在其首次启动时获取，安装集合后来新增的模型（2.1.0-rc2：转录器）从 引擎 → 模型 获取。
 
-- **Windows 11**：解压到一个路径较短的文件夹（例如 `C:\RuachStudio`：Windows 的 260 字符路径限制会影响工作室的 Python 环境），然后双击 `RuachStudio.exe`（自 2.1.0-rc1 起：lab 服务和引擎在后台运行，其日志保存在 `logs\` 目录下，便于测试者报告问题；`RuachStudio.cmd` 仍以旧方式启动，每个进程在一个控制台窗口中运行，且不保存日志）。首次启动会将 Python 3.12、lab 服务所需的包以及一首歌曲所需的模型下载到此文件夹内，然后在你的浏览器中打开工作室。压缩包内包含两个引擎：适用于 NVIDIA 显卡（从 Pascal 架构，计算能力 6.1，到 Blackwell 架构）的 CUDA 12.8 版本，以及一个适用于处理器（AVX2）的版本，启动时会根据 `nvidia-smi` 的检测结果自动选择；2.1.0-rc3 之后增加了第三个引擎 `engine\vulkan`，这是适用于 AMD 及其他 Vulkan GPU 的测试版（[INSTALL_WINDOWS.md › AMD (beta, Vulkan)](INSTALL_WINDOWS.md#amd-beta-vulkan)）。在 Pascal 或 Volta 架构的显卡上，歌曲生成在显卡上运行，而 lab 服务自身的工作则在处理器上运行，因为 PyTorch 的 CUDA wheel 包要求计算能力从 7.5 开始。解压前请先解除压缩包的锁定（右键点击压缩包，选择*属性*，点击*解除锁定*）：使用*全部提取…*功能会将 Windows 的下载标记传递给每个文件，导致每次启动时 Windows 都会询问「打开文件 – 安全警告」；如果 SmartScreen 询问，请选择*更多信息 → 仍要运行*。
+- **Windows 11**：解压到一个路径较短的文件夹（例如 `C:\RuachStudio`：Windows 的 260 字符路径限制会影响工作室的 Python 环境），然后双击 `RuachStudio.exe`（自 2.1.0-rc1 起：lab 服务和引擎在后台运行，其日志保存在 `logs\` 目录下，便于测试者报告问题；`launcher\RuachStudio-console.cmd` 仍以旧方式启动，每个进程在一个控制台窗口中运行，且不保存日志）。首次启动会将 Python 3.12、lab 服务所需的包以及一首歌曲所需的模型下载到此文件夹内，然后在你的浏览器中打开工作室。压缩包内包含两个引擎：适用于 NVIDIA 显卡（从 Pascal 架构，计算能力 6.1，到 Blackwell 架构）的 CUDA 12.8 版本，以及一个适用于处理器（AVX2）的版本，启动时会根据 `nvidia-smi` 的检测结果自动选择；2.1.0-rc3 之后增加了第三个引擎 `engine\vulkan`，这是适用于 AMD 及其他 Vulkan GPU 的测试版（[INSTALL_WINDOWS.md › AMD (beta, Vulkan)](INSTALL_WINDOWS.md#amd-beta-vulkan)）。在 Pascal 或 Volta 架构的显卡上，歌曲生成在显卡上运行，而 lab 服务自身的工作则在处理器上运行，因为 PyTorch 的 CUDA wheel 包要求计算能力从 7.5 开始。解压前请先解除压缩包的锁定（右键点击压缩包，选择*属性*，点击*解除锁定*）：使用*全部提取…*功能会将 Windows 的下载标记传递给每个文件，导致每次启动时 Windows 都会询问「打开文件 – 安全警告」；如果 SmartScreen 询问，请选择*更多信息 → 仍要运行*。
 - **搭载 Apple Silicon 的 Mac**：解压后打开 `RuachStudio.command`；引擎运行在 Metal 上，其量化版本会根据 Mac 的内存自动选择。Gatekeeper 会阻止首次启动：右键点击 → *打开*，或进入系统设置 → 隐私与安全性 → *仍要打开*。
 
 ## <a id="dependencies"></a>依赖项
@@ -353,7 +353,7 @@ chmod +x RuachStudio-2.2.3-core-x86_64.AppImage
 | YuE2-RS-FTW-4.6B v2，Ruach Studio 自己的模型，自 2.2.0 起为工作室的默认模型（v1 自 2.1.0；m-a-p 的 YuE2-3B 从 28 层扩展到 38 层），以 Q8_0 提供（较小显卡用 Q6_K）；其 BF16 · 额外（[goldhub/YuE2-RS-FTW-4.6B_v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2)） | 歌曲 | CC BY-NC-SA 4.0 |
 | YuE2-RS-TW 2.0 ×0.75，Ruach Studio 自己的微调，自 2.0.6 至 2.1.0 为工作室的默认模型；RS-TW 2.0 ×0.9 与七个 RS-FW 合并模型 · 额外（[goldhub/YuE2-RS-Finetunes](https://huggingface.co/goldhub/YuE2-RS-Finetunes)） | 歌曲 | CC BY-NC-SA 4.0 |
 | IRA 合并模型与五个 IRAE（YuE2-3B 融入了 Mothersuperior 的 Instrumental 和 Real Audio，IRAE 则在此基础上叠加了 monsterovich 的 Epic Trailer）· 额外（[goldhub/YuE2-3B-Ruach_Studio-IRA-Merge](https://huggingface.co/goldhub/YuE2-3B-Ruach_Studio-IRA-Merge)） | 其他声音引擎 | CC BY-NC 4.0 |
-| YuE2-VAE-RS x3 v1，Ruach Studio 自己的解码器（m-a-p 的 Standard 放大三倍并在音乐上训练，float32）；x3 v2（安装后的默认解码器）、v3.1、v3.2，以及 256 链（U1 和 D256，自 2.2.0 起在 NVIDIA 显卡上的工作室解码器）· 额外（[goldhub/YuE2-RS-Finetunes, VAE-RS/](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS)） | 声音解码器 | CC BY-NC 4.0 |
+| YuE2-VAE-RS x3 v2，Ruach Studio 自己的解码器，也是默认解码器（m-a-p 的 Standard 放大三倍并在音乐上训练，float32）；x3 v1、v3.1、v3.2，以及 256 链（U1 和 D256，供 NVIDIA 显卡选用）· 额外（[goldhub/YuE2-RS-Finetunes, VAE-RS/](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS)） | 声音解码器 | CC BY-NC 4.0 |
 | YuE2-Vae（Standard） | 编码器（翻唱、上传），以及我们之外的解码器 | CC BY-NC 4.0 |
 | Blend 0.666（[Mothersuperior/YuE2-Vae-merge-0.666](https://huggingface.co/Mothersuperior/YuE2-Vae-merge-0.666)），工作室至 2.0.6 的解码器 · **自 2.0.7 起排除** | 现在无：用它解码的录音保留其解码器名称 | CC BY-NC 4.0 |
 | SheetSage2 与 MERT-v2-FullSong | 从录音编写的乐谱（翻唱、从声音得到的录音乐谱） | CC BY-NC 4.0 |
@@ -402,8 +402,9 @@ Studio 接下来将走向何方，按照我们制作的顺序排列。日期跟�
 
 ### <a id="done"></a>已完成
 
-从十月的 2.0.0-rc2 到 2026 年 12 月 28 日的 2.2.3，每个版本都在 [CHANGELOG.md](CHANGELOG.md) 中有完整记录：带来了什么、修复了什么，以及每个变更的 HERESY 编号。每个版本一行，最新的在前：
+从十月的 2.0.0-rc2 到 2027 年 1 月 1 日的 2.2.4，每个版本都在 [CHANGELOG.md](CHANGELOG.md) 中有完整记录：带来了什么、修复了什么，以及每个变更的 HERESY 编号。每个版本一行，最新的在前：
 
+- **2.2.4**（2027 年 1 月）：Windows 和 Mac 上的全新安装恢复正常；首次启动只需两个按钮，并为你的显卡给出一条建议；*纯音乐*，一张卡片三种做法；导入自己的分轨；广播台的听众页面全面升级，还有了主持人；修复了许多小毛病。
 - **2.2.3**（2026 年 12 月）：广播台，用你自己的歌曲办的电台；影像室的副歌高光片段和*替我拍*；按模型学习时的采样率分离音轨；以及（作为实验）模拟网关、带语音的导览和面向 AMD 显卡的新路径。
 - **2.2.2**（2026 年 12 月）：从旧工作室的文件夹找回歌曲，用文字说明即可改写乐谱中选定的小节，训练室里完整的一首歌只占用少得多的显存，以及（作为实验）为你的歌曲全新编曲。
 - **2.2.1**（2026 年 12 月）：Auto-EQ 为每个录音生成版本 B，视频上的歌词有五种设计好的外观，以及显存不足时失败的只是那首歌，而不是工作室。

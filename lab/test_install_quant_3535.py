@@ -63,7 +63,7 @@ tmp = Path(tempfile.mkdtemp(prefix="quant-3535-"))
 (tmp / "engine" / "vulkan").mkdir(parents=True)
 (tmp / "engine" / "vulkan" / ("yue-server" + engine_kind.EXE)).write_bytes(b"x")
 bare = Path(tempfile.mkdtemp(prefix="quant-3535-bare-"))
-F.ROOT, F.nvidia_vram = tmp, lambda: 0
+F.ROOT, F.nvidia_vram, F.SET_FILE = tmp, lambda: 0, tmp / "user" / "model-set"   # HERESY 3539: its answer is kept there, not in this Studio
 real_cards, real_vk = G.windows_cards, G.vulkan_card
 
 
@@ -115,12 +115,15 @@ check("the plan on the 7900 XTX: the 4.6B at Q8_0 first, not the smallest 3B", n
 E = tmp / "models" / "engine"
 
 
-def update(free, answer, *more, flags=("--in-install", "--no-nvidia")):
+def update(free, answer, *more, flags=("--in-install", "--no-nvidia"), kept=""):
     F.plan = lambda entries: ([("get", 10 ** 9, *e) for e in entries], (10 ** 9 * len(entries), len(entries), free))
     F.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "no line")
     F.input = lambda q: (_ for _ in ()).throw(EOFError()) if answer is None else answer
     sleep = F.time.sleep
     F.time.sleep = lambda s: None
+    F.SET_FILE.unlink(missing_ok=True)
+    if kept:                                           # HERESY 3539: the choice made once: the plain question, not the one with two sets
+        F.keep_set(kept)
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
@@ -138,10 +141,13 @@ for what, free, answer, code in WAYS:
 check("  a backbone and no decoder: too", update(10 ** 13, "n")[0] == 5)
 (E / "vae").mkdir()
 (E / "vae" / "YuE2-Vae-F32.gguf").write_bytes(b"x")
-for what, free, answer, code in WAYS:
-    got = update(free, answer)
-    check(f"the 2.2.2 set here, {what}: the install ends whole and the Studio starts", got[0] == 0 and "goes on with the model that is here" in got[1], got)
-check("  asked by hand, as before", update(10 ** 13, "n", flags=())[0] == 5 and update(10 ** 6, "y", flags=())[0] == 1)
+for kept, words in (("", "asked «Sing now» or «Everything»"), ("song", "«Sing now» chosen before"), ("all", "«Everything» chosen before")):
+    for what, free, answer, code in WAYS:
+        got = update(free, answer, kept=kept)
+        check(f"the 2.2.2 set here, {words}, {what}: the install ends whole and the Studio starts", got[0] == 0 and "goes on with the model that is here" in got[1], got)
+    check("  asked by hand, as before", update(10 ** 13, "n", flags=(), kept=kept)[0] == 5 and update(10 ** 6, "y", flags=(), kept=kept)[0] == 1)
+got = update(10 ** 13, "2")
+check("  the line down after «Everything»: the same", got[0] == 0 and "goes on with the model" in got[1] and F.kept_set() == "all", got)
 (E / "yue2" / "YuE2-3B-Q5_K_M.gguf").write_bytes(b"")
 check("  an empty file is no model", update(10 ** 13, "n")[0] == 5)
 F.subprocess.run = run_

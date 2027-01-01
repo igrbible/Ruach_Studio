@@ -22,6 +22,8 @@ import soundfile as sf
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT / "lab"))
 import paths  # noqa: E402   HERESY 2330: where the weights live
+import stem_engines  # noqa: E402
+stem_engines.without_diffq()                      # HERESY 3592: a Mac has none
 DEMUCS_DIR = os.environ.get("LAB_DEMUCS_DIR", str(paths.at(paths.REFINER_SEPARATION, KIT) / "demucs"))   # as stems_job.py's
 
 

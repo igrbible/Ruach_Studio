@@ -188,14 +188,24 @@
     if (!(b.length === 2 && b[0] === 0x1f && b[1] === 0x8b) || !GZ) return Promise.resolve(raw);
     return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   }
-  function fromLab(name, say, source, mode, signal, shape) {
+  function fromLab(name, say, source, mode, signal, shape, self) {   // self (HERESY 3573): the player's own wish, not a hand's
     var started = performance.now(), tries = 0;
-    function ask() {
-      return fetch("/lab/spectrum?name=" + encodeURIComponent(name) + (GZ ? "&z=1" : "") + (source ? "&source=" + encodeURIComponent(source) : "") + (mode && mode !== "mono" ? "&mode=" + mode : "") + (shape ? "&" + shape : ""), signal ? { signal: signal } : {}).then(function (r) {   // HERESY 1740; 3193: its signal; 3219: &z=1; 3289: &lift=&eq=
+    // HERESY 3573: by whom it is asked. The block itself always comes under one address (self): the browser keeps it by its address, and megabytes brought to a
+    // look would be brought once more for the next opening; so a look only hears that it is ready. A hand asks over a hand's Stop, the player does not
+    function ask(who) {
+      return fetch("/lab/spectrum?name=" + encodeURIComponent(name) + "&by=" + who + (GZ ? "&z=1" : "") + (source ? "&source=" + encodeURIComponent(source) : "") + (mode && mode !== "mono" ? "&mode=" + mode : "") + (shape ? "&" + shape : ""), signal ? { signal: signal } : {}).then(function (r) {   // HERESY 1740; 3193: its signal; 3219: &z=1; 3289: &lift=&eq=
         if (r.status === 202) {
           say("Forge is measuring\u2026 " + Math.round((performance.now() - started) / 1000) + "s");
-          return new Promise(function (resolve) { setTimeout(resolve, 1000); }).then(ask);
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            if (d && d.status === "ready") return ask("self");
+            return new Promise(function (resolve) { setTimeout(resolve, 1000); }).then(function () { return ask("look"); });
+          });
         }
+        if (r.status === 500 && who !== "press") return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!window.HeresyJobs.byHand(d && d.error)) throw new Error("heresy-lab answered 500");
+          if (who === "self" && !self) return ask("press");
+          throw new Error("heresy-lab answered " + d.error);
+        });
         if (r.status === 502) { var gone = new Error("heresy-lab is not running"); gone.noLab = true; throw gone; }
         if (!r.ok) throw new Error("heresy-lab answered " + r.status);
         return readAll(r, say).then(inflate);           // HERESY 3219
@@ -204,10 +214,10 @@
         // HERESY 1021: a transfer cut on a slow line is asked again, twice, before giving up
         if (error.noLab || error.message.indexOf("heresy-lab answered") === 0 || ++tries > 2) throw error;
         say("the line dropped; asking Forge again (" + tries + ")\u2026");
-        return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(ask);
+        return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(function () { return ask(who); });
       });
     }
-    return ask().then(function (raw) {
+    return ask("self").then(function (raw) {
       var fetched = (performance.now() - started) / 1000, bytes = raw.byteLength;
       var dv = new DataView(raw), magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
       if (magic !== "HSP1") throw new Error("not a spectrum");
@@ -242,7 +252,7 @@
     for (var j = 0; j < cache.length; j++) if (cache[j].url === take.url) return live ? cache[j].promise : joined(cache[j]);
     if (!take.name) return Promise.reject(new Error("no take name"));
     var ctl = live && typeof AbortController === "function" ? new AbortController() : null;
-    var p = fromLab(take.name, say || function () {}, take.source, "", ctl ? ctl.signal : null, take.shape || "");   // HERESY 3289: a stream made with its curve
+    var p = fromLab(take.name, say || function () {}, take.source, "", ctl ? ctl.signal : null, take.shape || "", !!live);   // HERESY 3289: a stream made with its curve
     var c = { url: take.url, promise: p, ctl: ctl, name: take.name };
     cache.unshift(c);
     if (cache.length > 6) cache.length = 6;

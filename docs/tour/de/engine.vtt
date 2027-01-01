@@ -1,0 +1,151 @@
+WEBVTT
+Kind: captions
+Language: de
+Title: Die Engine
+Voice: engine.opus
+
+NOTE title: Die Engine
+
+room
+00:00:00.000 --> 00:00:11.211
+Das ist die Engine. Hier wird nichts geschaffen. Sie ist eher wie der Heizungskeller eines Hauses: Man geht selten hinunter, aber sie hält alle anderen Räume warm.
+
+room.2
+00:00:11.631 --> 00:00:19.753
+Du öffnest sie über die drei Striche oben rechts. Was du hier einstellst, gilt für jeden Song, bis du es änderst.
+
+room.3
+00:00:20.173 --> 00:00:31.203
+Links sind ihre Seiten. Es sind viele, und du brauchst nur ein paar davon. Zu denen bringe ich dich. Die übrigen können warten, manche für immer.
+
+NOTE title: Wer singt
+
+compute
+00:00:31.953 --> 00:00:45.568
+Das Modell ist der, der singt. Es ist eine große Datei, in der alles steckt, was das Studio über Musik weiß. Das VAE darunter macht aus der geschriebenen Musik Klang.
+
+compute.2
+00:00:45.988 --> 00:00:52.622
+Beide wurden für dich ausgesucht, als das Studio installiert wurde, und du kannst einfach dabei bleiben.
+
+compute.3
+00:00:53.042 --> 00:01:08.069
+Weiter unten schaut sich ein kleines Feld mit einer Lupe deinen Computer an und sagt dir, was zu ihm passt. Wenn du ein anderes Modell wählst, drück auf die kleine Diskette daneben, sonst wird deine Wahl nicht behalten.
+
+NOTE title: Welche Karte was tut
+
+cards
+00:01:08.819 --> 00:01:15.777
+Alles Schwere im Studio tun die Grafikkarten. Diese Tabelle sagt, welche von ihnen was macht.
+
+cards.2
+00:01:16.197 --> 00:01:27.539
+Eine singt. Andere können trainieren oder bei den kleineren Aufgaben helfen. Wenn du nur eine hast, macht sie alles der Reihe nach, und es gibt nichts zu entscheiden.
+
+cards.3
+00:01:27.959 --> 00:01:41.940
+Du siehst hier auch, wie voll jede Karte ist. Und wenn du einen Teil davon für ein Spiel oder ein anderes Programm frei halten willst, setz in ihrer Zeile eine Grenze und drück auf die Diskette unter der Tabelle.
+
+NOTE title: Was da ist, und was fehlt
+
+models
+00:01:42.690 --> 00:01:50.106
+Jeder Raum braucht seine eigenen Modelle, und Modelle sind groß. Hier siehst du, welche schon im Haus sind.
+
+models.2
+00:01:50.526 --> 00:02:03.811
+Weiter unten stehen sie nach Räumen. Alles, was ein Raum braucht, kannst du mit einem einzigen Druck holen. Vorher wird dir die Größe gesagt, und auch, wie viel Platz auf deiner Platte bleibt.
+
+models.3
+00:02:04.231 --> 00:02:17.629
+Nichts kommt ohne dein Ja. Wenn die Verbindung abreißt, geht der Download später dort weiter, wo er stehen blieb. Wenn dir also ein Raum sagt, dass etwas fehlt: Das ist die Seite.
+
+NOTE title: Wer bei den Worten hilft
+
+helper
+00:02:18.379 --> 00:02:26.963
+Der Schreiber, und ein paar andere, fragen ein Sprachmodell nach Ideen. Hier sagst du, welches sie fragen dürfen.
+
+helper.2
+00:02:27.383 --> 00:02:41.094
+Das Studio hat ein eigenes. Es lebt auf diesem Computer, und nichts, was du schreibst, verlässt das Haus. Wenn es noch nicht eingezogen ist, holt es die Seite mit den Modellen, wo wir gerade waren.
+
+helper.3
+00:02:41.514 --> 00:02:59.192
+Wenn du schon LM Studio oder Ollama benutzt, hak es hier an. OpenRouter ist ein Dienst im Internet. Er braucht einen Schlüssel, und was du ihn fragst, reist dorthin. Hak also nur die an, denen du deine Worte anvertraust.
+
+NOTE title: Wer hereindarf
+
+door
+00:02:59.942 --> 00:03:05.175
+Das ist das Schloss an deiner Tür. Es sagt, wer dein Studio öffnen darf.
+
+door.2
+00:03:05.595 --> 00:03:17.235
+„Nur dieser Rechner“ ist am strengsten. Mit „Dieser Rechner und private Netze“ darf auch dein Telefon vom Sofa aus herein, und zu Hause ist das angenehm.
+
+door.3
+00:03:17.655 --> 00:03:30.298
+Aber das WLAN in einem Café oder Hotel ist auch ein privates Netz. Wenn du deinen Computer also mit auf Reisen nimmst, wähl das erste. Drück dann unten „Behalten“.
+
+NOTE title: Wo deine Songs wohnen
+
+folders
+00:03:31.048 --> 00:03:37.934
+Hier siehst du, wo deine Songs, deine Bilder und deine Texte wohnen und wie viel Platz sie brauchen.
+
+folders.2
+00:03:38.354 --> 00:03:54.681
+Wenn die Platte voll wird, kann jeder dieser Ordner auf eine andere umziehen. Das Studio kopiert alles, prüft es, und erst dann ändert es die Adresse. Auch die Songs eines älteren Studios holt man von hier zurück.
+
+folders.3
+00:03:55.101 --> 00:04:12.750
+Gleich darunter sind die Sicherungen. Jede Stunde und jeden Tag legt das Studio eine Kopie deiner Einstellungen, deiner Notizen und deiner Texte beiseite. Die Songs selbst sind dafür zu groß. Mach ab und zu selbst eine Kopie von ihrem Ordner.
+
+NOTE title: Wie das Studio aussieht
+
+look
+00:04:13.500 --> 00:04:25.934
+Das Studio hat einen ganzen Kleiderschrank. Hier wählst du sein Thema, hell oder dunkel, und seine Schrift. Probier an, was du magst, deine Songs merken nichts davon.
+
+look.2
+00:04:26.354 --> 00:04:36.952
+Wenn die Schrift zu weit geht, bringt „Standard-Aussehen“ die alte zurück. Und wie groß der Text ist, stellst du hinter den drei Strichen oben rechts ein.
+
+NOTE title: Kleine Gewohnheiten
+
+habits
+00:04:37.702 --> 00:04:48.090
+Hier bringst du dem Studio deine Gewohnheiten bei: wie weit der Player springt, ob ein Klick auf einen Song ihn abspielt, ob ein neuer von selbst beginnt.
+
+habits.2
+00:04:48.510 --> 00:05:04.263
+Auf eine möchte ich dich hinweisen: „Ein neues Lied noch einmal singen, wenn Worte verloren gehen“. Das Studio hört jeden neuen Song ab, und wenn Zeilen fehlen, singt es ihn ein zweites Mal. Du behältst beide.
+
+habits.3
+00:05:04.683 --> 00:05:13.596
+Am Anfang ist es aus, denn das zweite Singen dauert so lange wie das erste. Wenn du ein geduldiger Mensch bist, hak es an.
+
+NOTE title: Neue Versionen
+
+updates
+00:05:14.346 --> 00:05:25.052
+Das Studio schaut ab und zu nach, ob es eine neuere Version von ihm gibt. Wenn ja, fragt es dich, und ohne deine Antwort ändert sich nichts.
+
+updates.2
+00:05:25.472 --> 00:05:39.212
+„Was ist neu“ erzählt dir, was dazugekommen ist. Wo sich das Studio nicht selbst erneuern kann, sagt es hier, wie es von Hand geht. Deine Songs und deine Einstellungen bleiben, wo sie sind.
+
+NOTE title: Wenn etwas schiefgeht
+
+bye
+00:05:39.962 --> 00:05:52.850
+Und zuletzt die erste Seite. Das ist das Log, alles, was die Engine zu sich selbst sagt, während sie beschäftigt ist. Meistens ist es langweilig, und das ist ein gutes Zeichen.
+
+bye.2
+00:05:53.270 --> 00:06:06.891
+Aber wenn ein Song misslungen ist, such darin nach den Worten error oder failed. Der Knopf mit den zwei Blättern kopiert alles, und genau das schickst du, wenn du jemanden um Hilfe bittest.
+
+bye.3
+00:06:07.311 --> 00:06:17.169
+Der geschriebene Guide ist immer unter F1. Und das kleine Kreuz oben schließt die Engine und lässt dich in dem Raum, aus dem du gekommen bist.

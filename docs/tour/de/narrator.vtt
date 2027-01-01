@@ -1,0 +1,199 @@
+WEBVTT
+Kind: captions
+Language: de
+Title: Der Vorleser
+Voice: narrator.opus
+
+NOTE title: Der Vorleser
+
+room
+00:00:00.000 --> 00:00:04.088
+Das ist der Vorleser, und hier liest das Studio laut vor.
+
+room.2
+00:00:04.508 --> 00:00:15.639
+Du bringst einen Text mit: ein Kapitel, einen Brief, eine Gutenachtgeschichte, die Worte für einen Film. Der Vorleser gibt ihm eine Stimme.
+
+room.3
+00:00:16.059 --> 00:00:22.475
+Wir gehen der Reihe nach: zuerst der Text, dann die Stimme, und am Ende ein Knopf.
+
+NOTE title: Was hereinkommt, was hinausgeht
+
+links
+00:00:23.225 --> 00:00:33.469
+Füg einen Text direkt in diesem Raum ein, oder schick ihn vom Schreiber hierher. Der Schreiber behält auch jeden Text, den du hier hast lesen lassen.
+
+links.2
+00:00:33.889 --> 00:00:43.193
+Eine fertige Lesung bleibt in diesem Raum, und sie wartet auch beim Bibliothekar auf dich, auf einer eigenen Seite, getrennt von den Songs.
+
+links.3
+00:00:43.613 --> 00:00:50.636
+Wenn du ihren Klang sauberer haben willst: Der Veredler hat Werkzeuge, die für Sprache gemacht sind.
+
+NOTE title: Der Text
+
+text
+00:00:51.386 --> 00:01:01.945
+Setz deinen Text hier hinein, und er wird Wort für Wort gelesen. Schau ihn also vorher durch. Der Vorleser liest Tippfehler mit großem Respekt.
+
+text.2
+00:01:02.365 --> 00:01:06.851
+Lass eine leere Zeile, wo die Stimme ein wenig länger ausruhen soll.
+
+text.3
+00:01:07.271 --> 00:01:11.337
+Über dem Text siehst du, wie lang er ungefähr klingen wird.
+
+NOTE title: Aus einer Aufnahme
+
+record
+00:01:12.087 --> 00:01:23.209
+Manchmal wurden die Worte gesprochen und nie aufgeschrieben. Wähl hier die Datei: eine Vorlesung, ein Gespräch, eine Notiz von deinem Telefon.
+
+record.2
+00:01:23.629 --> 00:01:37.992
+Drück auf das Ohr, und das Studio schreibt auf, was es hört. Wenn es fertig ist, öffnet das Auge die Mitschrift. Lies sie durch, bessere aus, was es falsch verstanden hat, und schick sie in den Text.
+
+record.3
+00:01:38.412 --> 00:01:44.363
+Wenn es noch nichts hat, womit es hören kann, sagt es dir hier, was du herunterladen musst.
+
+NOTE title: Eine Stimme, oder ein Gespräch
+
+mode
+00:01:45.113 --> 00:01:48.085
+„Modus“ fragt, wie viele Menschen sprechen.
+
+mode.2
+00:01:48.505 --> 00:02:04.159
+„Erzählung“ ist eine einzige Stimme, von der ersten Zeile bis zur letzten. Wenn ein Absatz eine andere will, drück den kleinen Pfeil daneben. Auch die Absätze danach behalten diese Stimme, bis du wieder wählst.
+
+mode.3
+00:02:04.579 --> 00:02:21.088
+„Dialog“ wird geschrieben wie ein Theaterstück. Ein Name, ein Doppelpunkt und die Worte, jeder Einsatz auf seiner eigenen Zeile. Die Namen erscheinen dann bei den Stimmen, jeder hat schon eine, und du änderst sie, wie du willst.
+
+NOTE title: Wer liest
+
+voice
+00:02:21.838 --> 00:02:36.530
+Hier wählst du, wer liest. Das Studio bringt ein Dutzend fertige Stimmen mit, je eine für ein Dutzend Sprachen. Nimm eine in der Sprache deines Textes, und drück auf den kleinen Lautsprecher, um sie zu hören.
+
+voice.2
+00:02:36.950 --> 00:02:46.708
+Oder überlass es der Engine. Sie findet selbst eine Stimme und behält sie bis zum Schluss. Beim nächsten Mal ist es vielleicht jemand anders.
+
+NOTE title: Eine selbst gemachte Stimme
+
+make
+00:02:47.458 --> 00:02:50.067
+Diese beiden Knöpfe bringen neue Stimmen.
+
+make.2
+00:02:50.487 --> 00:03:10.212
+Der Zauberstab öffnet den „Stimmenbauer“. Beschreib eine Stimme mit ein paar Worten, am besten auf Englisch: ob sie tief oder hell ist, ruhig oder lebhaft. Ein paar Kandidaten lesen dir vor, und du behältst den, der dir gefällt. Kein wirklicher Mensch steht dahinter.
+
+make.3
+00:03:10.632 --> 00:03:30.214
+Die kleine Figur mit dem Plus nimmt eine Stimme aus einer Aufnahme. Eine halbe Minute klare Sprache ist reichlich. Nimm nur deine eigene Stimme, oder die eines Menschen, der klar Ja gesagt hat. Das Studio bittet dich um dein Wort darauf, und es meint es ernst.
+
+NOTE title: Wie gelesen wird
+
+manner
+00:03:30.964 --> 00:03:39.828
+„Stil“ ist ein Wort an den Leser über den ganzen Text. Zum Beispiel: calm, warm, unhurried narration.
+
+manner.2
+00:03:40.248 --> 00:03:44.840
+Ein paar Worte auf Englisch genügen, und das Feld darf auch leer bleiben.
+
+NOTE title: Ein Seufzer, ein Lachen
+
+tags
+00:03:45.590 --> 00:04:03.215
+Und das ist für eine einzige Stelle. Setz den Cursor in den Text, drück ein Wort in der „Tag-Palette“, und die Stimme seufzt dort, oder lacht, oder summt ein wenig. Andere Worte darin bringen eine Stimmung, ein Flüstern, eine Pause.
+
+tags.2
+00:04:03.635 --> 00:04:14.611
+Gleich über der Palette ist ein Häkchen, „Inline-Tags lesen“. Es geht von selbst an, wenn du ein Wort drückst. Nimm es weg, und die Tags werden still übergangen.
+
+NOTE title: Worte, die nicht kommen wollen
+
+stress
+00:04:15.361 --> 00:04:20.314
+Jeder Leser stolpert über einen seltenen Namen. Hier kannst du helfen.
+
+stress.2
+00:04:20.734 --> 00:04:31.695
+Öffne das „Betonungswörterbuch“ und schreib das Wort einmal, mit seiner Betonung, oder so, wie es klingt. Es wird für jede weitere Lesung gemerkt.
+
+stress.3
+00:04:32.115 --> 00:04:40.859
+Für Russisch und Ukrainisch bringt das Studio große eigene Wörterbücher mit, also lass „Betonungen setzen“ eingeschaltet.
+
+stress.4
+00:04:41.279 --> 00:04:47.196
+Und wenn ein Wort stur bleibt, sag es anders. Gute Vorleser machen das auch.
+
+NOTE title: Was da liest
+
+engine
+00:04:47.946 --> 00:05:01.031
+Das ist die Engine, das Modell, das spricht. Es ist groß. Wenn es noch nicht auf diesem Computer ist, sagt es diese Karte und bietet an, es herunterzuladen. Gib ihm Zeit.
+
+engine.2
+00:05:01.451 --> 00:05:15.128
+„Quantisierung“ heißt, wie eng das Modell gepackt ist. Die größere Kopie ist näher am Original, die kleinere ist schneller. Lass sie auf „Auto“, und das Studio nimmt, was hineinpasst.
+
+engine.3
+00:05:15.548 --> 00:05:19.507
+Die Zeile darunter sagt, wie lange dein Text dauern wird.
+
+NOTE title: Lesen
+
+go
+00:05:20.257 --> 00:05:30.211
+Und das ist der Knopf. Drück „Lesen“, und es geht los. Wenn die Grafikkarte beschäftigt ist, wartet die Lesung, bis sie an der Reihe ist.
+
+go.2
+00:05:30.631 --> 00:05:41.851
+Vor einem langen Text nimm eine kleine Kostprobe. „Länge“ kann nur die ersten Minuten lesen, und „Versionen“ macht bis zu vier Lesungen davon.
+
+NOTE title: Was schon gelesen wurde
+
+runs
+00:05:42.601 --> 00:05:56.217
+Hier sammeln sich deine Lesungen, die neueste oben. Das Dreieck spielt eine ab, ein Druck auf die Karte öffnet sie, und die rechte Maustaste bringt ihr ganzes Menü, mit dem Herunterladen darin.
+
+runs.2
+00:05:56.637 --> 00:06:06.776
+Das Studio hört sich auch selbst zu. Wo es ein Wort verloren oder vertauscht hört, liest es das Stück noch einmal, und die Karte sagt es dir.
+
+runs.3
+00:06:07.196 --> 00:06:25.571
+Wenn das nur eine Kostprobe war und sie dir gefällt, öffne die Karte und drück auf die Regler, „Stimme und Einstellungen“. Dieselbe Stimme kommt ins Formular zurück. Stell dann „Länge“ auf den ganzen Text und „Versionen“ auf eins, und drück „Lesen“.
+
+NOTE title: Ein Wort ging daneben
+
+fix
+00:06:26.321 --> 00:06:35.087
+Lies bitte nicht ein ganzes Kapitel noch einmal wegen eines Wortes. Öffne die Karte der Lesung und drück auf den Schraubenschlüssel.
+
+fix.2
+00:06:35.507 --> 00:06:49.560
+Dein Text liegt dort in kleinen Stücken. Such dir eines aus, verbessere ein Wort oder verschieb eine Betonung, und lass nur dieses Stück neu lesen. Alles darum herum bleibt, wie es war.
+
+fix.3
+00:06:49.980 --> 00:06:52.345
+Und jeden Schritt kann man zurücknehmen.
+
+NOTE title: Wohin jetzt?
+
+bye
+00:06:53.095 --> 00:07:00.816
+Das ist der Vorleser. Ein Text, eine Stimme, erst eine kleine Kostprobe und dann das Ganze.
+
+bye.2
+00:07:01.236 --> 00:07:10.229
+Nebenan ist der Schreiber, wo Texte geschrieben und aufbewahrt werden, Songs und Lesungen gleichermaßen. Schauen wir hinein?

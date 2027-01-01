@@ -7,7 +7,7 @@ module.exports = {
   daemon: true,
   run: [{
     method: "shell.run",
-    params: { path: "..", message: ".venv/bin/python lab/lab.py", on: [{ event: "/heresy-lab on :\\d+/", done: true }, ...quiet] }
+    params: { path: "..", message: "PYTHONFAULTHANDLER=1 .venv/bin/python lab/lab.py", on: [{ event: "/heresy-lab on :\\d+/", done: true }, ...quiet] }
   }, {
     method: "shell.run",
     params: { path: "..", message: ". launcher/env.sh && bash start.sh", on: [{ event: "/Listening on http:\\/\\/[^\\s:]+:(\\d+)/", done: true }, ...quiet] }

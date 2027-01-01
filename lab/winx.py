@@ -37,6 +37,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -101,6 +102,71 @@ def kill_group(pid, sig=signal.SIGTERM):
         raise ProcessLookupError(r.stderr.strip() or r.stdout.strip() or f"taskkill {pid}: {r.returncode}")
 
 
+def tree_of(pid):
+    """HERESY 3573: the processes under pid (its children, theirs, …), the nearest first, on Linux and macOS; [] on Windows (taskkill /T walks them itself)."""
+    if NT:
+        return []
+    kids = {}
+    try:
+        if PROC:
+            rows = [(d, _stat(d)[1:2]) for d in os.listdir("/proc") if d.isdigit()]
+            rows = [(a, b[0]) for a, b in rows if b]
+        else:
+            rows = [ln.split()[:2] for ln in subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, timeout=10,
+                                                            encoding="utf-8", errors="replace").stdout.splitlines()]
+        for a, b in rows:
+            kids.setdefault(int(b), []).append(int(a))
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        return []
+    out, line = [], [int(pid)]
+    while line:
+        line = [k for p in line for k in kids.get(p, []) if k not in out]
+        out += line
+    return out
+
+
+def end_tree(pid, sig=signal.SIGTERM):
+    """HERESY 3573: a process ended with all it started, whether it leads a group of its own or runs in ours (kill_group would end the lab then). The
+    pids under it, for kill_left. OSError when it has gone already."""
+    pid = int(pid)
+    if NT:
+        kill_group(pid, sig)
+        return []
+    under = tree_of(pid)
+    if os.getpgid(pid) == pid:
+        os.killpg(pid, sig)
+    else:
+        os.kill(pid, sig)
+    for k in under:
+        try:
+            os.kill(k, sig)
+        except OSError:
+            pass
+    return [(k, _born(k)) for k in under]
+
+
+def _stat(pid):
+    """/proc/PID/stat after the name: [state, parent, …, its start]; [] when it is gone, and on macOS."""
+    try:
+        return Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[-1].split()
+    except OSError:
+        return []
+
+
+def _born(pid):
+    return (_stat(pid) + [""] * 20)[19]
+
+
+def kill_left(tree):
+    """What end_tree told to end and is still there after a while, killed: the same process, not another that took its number."""
+    for k, born in tree or []:
+        if born and _born(k) == born:
+            try:
+                os.kill(k, getattr(signal, "SIGKILL", signal.SIGTERM))
+            except OSError:
+                pass
+
+
 def nice(n):
     """The prefix that runs a command at niceness n: nice on Linux, nothing on Windows (below-normal set by the caller if it wants)."""
     return [] if NT else ["nice", "-n", str(int(n))]
@@ -160,6 +226,29 @@ def meminfo_mb():
 TMP = tempfile.gettempdir() if NT else "/tmp"          # the machine's one folder for locks every instance shares (/tmp on Linux and macOS, as before)
 NO_NVSMI = "no nvidia-smi here: no NVIDIA card, or its driver is not installed"
 NO_CARDS = "nvidia-smi lists no NVIDIA card here"      # HERESY 3534: the driver's tool is here and the card is not (taken out, switched off)
+
+
+def smi_rows(fields, extra=(), what="--query-gpu", timeout=20):
+    """HERESY 3574 (the audit of 28.12.2026, A-52): nvidia-smi asked for these comma-separated fields: its rows, a list of stripped strings each. A driver that
+    does not answer («Failed to initialize NVML…», said on stdout with an exit code nobody read) was taken for a row of a card: «not enough values to
+    unpack (expected 4, got 1)» on the page, a biggest card of 0 MB kept for good. Now it is a RuntimeError with nvidia-smi's own words; NO_NVSMI and
+    NO_CARDS where that is the answer. Rows beside a warning, or beside a card that fell off the bus, are still the rows."""
+    try:
+        q = subprocess.run(["nvidia-smi", *extra, f"{what}={fields}", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        raise RuntimeError(NO_NVSMI)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise RuntimeError(f"nvidia-smi did not answer: {said(e)}")
+    code, out, err = getattr(q, "returncode", 0), q.stdout or "", getattr(q, "stderr", "") or ""
+    if "no devices were found" in (out + err).lower():
+        raise RuntimeError(NO_CARDS)
+    n = fields.count(",") + 1
+    rows = [[c.strip() for c in line.split(",")] for line in out.splitlines() if line.strip()]
+    rows = [r for r in rows if len(r) == n and (n > 1 or re.fullmatch(r"[\d.]+|\[?N/A\]?", r[0]))]
+    if not rows and (code or out.strip() or what == "--query-gpu"):
+        words = next((x.strip() for x in (err + "\n" + out).splitlines() if x.strip()), "")
+        raise RuntimeError("nvidia-smi did not answer: " + (words[:200] or "no cards listed"))
+    return rows
 
 
 def no_card(e):
@@ -441,6 +530,10 @@ def said(e):
     import urllib.error
     if isinstance(e, urllib.error.URLError) and isinstance(getattr(e, "reason", None), OSError):
         return said(e.reason)
+    if isinstance(e, socket.gaierror):                   # HERESY 3574: «<urlopen error [Errno -3] Temporary failure in name resolution>» without a network
+        return "the address could not be found: is this computer on the internet?"
+    if isinstance(e, urllib.error.URLError) and not isinstance(e, urllib.error.HTTPError):
+        return str(e.reason)
     if isinstance(e, OSError) and (e.errno is not None or getattr(e, "winerror", None)):
         name = re.split(r"[\\/]", str(e.filename).rstrip("\\/"))[-1] if e.filename else ""   # either slash, whatever system wrote it
         if isinstance(e, FileNotFoundError):

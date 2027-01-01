@@ -16,14 +16,15 @@
   // the menu, level with the item, on the side with room, in the page's language as it is written
   function hintShow(entry, b) {
     var it = entry.items[+b.dataset.i];
-    if (!it || !it.hint || it.items) { hintHide(); return; }
+    var words = !it ? "" : window.RuachWhy ? window.RuachWhy.menu(it) : it.hint;
+    if (!words || (it.items && !it.disabled)) { hintHide(); return; }
     if (!tipEl) {
       tipEl = document.createElement("div");
       tipEl.className = "hm-tip";
       tipEl.setAttribute("role", "tooltip");
       document.body.appendChild(tipEl);
     }
-    tipEl.textContent = window.RuachI18n ? window.RuachI18n.t(it.hint) : it.hint;
+    tipEl.textContent = window.RuachI18n ? window.RuachI18n.t(words) : words;
     tipEl.hidden = false;
     var m = entry.el.getBoundingClientRect(), r = b.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
     tipEl.style.left = (m.right + 6 + w <= window.innerWidth - 6 ? m.right + 6 : Math.max(6, m.left - 6 - w)) + "px";
@@ -57,8 +58,8 @@
     el.innerHTML = items.map(function (it, i) {
       if (it.sep) return '<div class="hm-sep" role="separator"></div>';
       if (it.head) return '<div class="hm-head">' + esc(it.head) + "</div>";
-      return '<button type="button" class="hm-item' + (it.danger ? " is-danger" : "") + (it.muted ? " is-muted" : "") + '" role="menuitem" data-i="' + i + '"' +
-        (it.disabled ? " disabled" : "") + (it.muted ? ' aria-disabled="true"' : "") +   /* HERESY 1734: muted, greyed and saying why (a disabled one cannot) */ (it.checked !== undefined ? ' aria-checked="' + !!it.checked + '"' : "") + (it.depth ? ' style="--hm-depth:' + (+it.depth) + '"' : "") + ">" +   // HERESY 2040: a tree's level
+      return '<button type="button" class="hm-item' + (it.danger ? " is-danger" : "") + (it.muted || it.disabled ? " is-muted" : "") + '" role="menuitem" data-i="' + i + '"' +
+        (it.muted || it.disabled ? ' aria-disabled="true"' + (window.RuachWhy && !window.RuachWhy.menu(it) ? ' data-unsaid="1"' : "") : "") +   /* HERESY 1734: muted, greyed and saying why; 3570: a disabled one the same way, its reason from its own why or from heresy-why.js */ (it.checked !== undefined ? ' aria-checked="' + !!it.checked + '"' : "") + (it.depth ? ' style="--hm-depth:' + (+it.depth) + '"' : "") + ">" +   // HERESY 2040: a tree's level
         // HERESY 1474: in the page's language before it is measured (a menu laid out in English grew past the window in Russian)
         '<span class="hm-icon"' + (it.dot ? ' style="color:' + esc(it.dot) + '"' : "") + ">" + (it.checked ? (drawn ? HI.ui("check") : "✓") : drawn && it.ui ? HI.ui(it.ui) : esc(it.icon || "")) + "</span>" + emCell(it) + '<span class="hm-label" translate="no">' + esc(it.raw || !window.RuachI18n ? it.label : window.RuachI18n.t(it.label)) + "</span>" +
         (it.items ? '<span class="hm-more">›</span>' : "") + "</button>";   // HERESY 1169 · 1248: the hint beside the menu (hintShow), not in the row
@@ -73,7 +74,7 @@
       var b = e.target.closest(".hm-item");
       if (!b || b.disabled) return;
       var it = items[+b.dataset.i];
-      if (it.muted) { hintShow(entry, b); return; }   // HERESY 1734: a muted item says why again, and the menu stays
+      if (it.muted || it.disabled) { hintShow(entry, b); return; }   // HERESY 1734: a muted item says why again, and the menu stays
       if (it.items) return openSub(entry, b, it);
       close();
       if (it.action) it.action();
@@ -85,7 +86,7 @@
       var it = items[+b.dataset.i];
       clearTimeout(entry.subTimer);
       entry.subTimer = setTimeout(function () {
-        if (it.items) openSub(entry, b, it); else trim(level);
+        if (it.items && !it.disabled) openSub(entry, b, it); else trim(level);
       }, 140);
     });
     el.addEventListener("focusin", function (e) { var b = e.target.closest(".hm-item"); if (b) hintShow(entry, b); });   // the pointer focuses too
@@ -121,7 +122,6 @@
     var top = stack[stack.length - 1];
     if (!top) return;
     var list = buttons(top), i = list.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (stack.length > 1) { trim(stack.length - 2); focusFirst(stack[stack.length - 1]); } else close(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       var n = list.length; if (!n) return;
@@ -130,7 +130,7 @@
     }
     if (e.key === "ArrowRight" && i >= 0) {
       var it = top.items[+list[i].dataset.i];
-      if (it.items) { e.preventDefault(); focusFirst(openSub(top, list[i], it)); }
+      if (it.items && !it.disabled) { e.preventDefault(); focusFirst(openSub(top, list[i], it)); }
       return;
     }
     if (e.key === "ArrowLeft" && stack.length > 1) { e.preventDefault(); trim(stack.length - 2); focusFirst(stack[stack.length - 1]); return; }
@@ -146,6 +146,7 @@
     stack.push(entry);
     place(entry.el, x, y);
     document.addEventListener("keydown", onKey, true);
+    RuachEsc.on(entry.el, function () { if (stack.length > 1) { trim(stack.length - 2); focusFirst(stack[stack.length - 1]); } else close(); });
     focusFirst(entry);
   }
 
@@ -178,7 +179,7 @@
 // choices show is the stylesheet's (first the Refiner's node windows); the select itself stays where it was for everything else.
 (function () {
   "use strict";
-  var MAX = 8, SKIP = ".mx-ver, .mx-bus select, [data-hc='off']", pop = null;
+  var MAX = 8, SKIP = ".mx-ver, [data-hc='off']", pop = null;
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function text(o) { return (o.textContent || "").trim(); }
   // HERESY 2527 (the UIX audit 13.11.2026, №97/№64/№66): the picker's own words in the page's language, its icons the Studio's set
@@ -193,19 +194,32 @@
       var d = Object.getOwnPropertyDescriptor(proto, k);
       Object.defineProperty(sel, k, { configurable: true, enumerable: true, get: function () { return d.get.call(this); }, set: function (v) { d.set.call(this, v); paint(); } });
     });
-    if (window.MutationObserver) new MutationObserver(paint).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["disabled", "selected"] });
+    if (window.MutationObserver) new MutationObserver(paint).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["disabled", "selected", "data-tip"] });
     sel.addEventListener("change", paint);
+    sel.focus = function () { var b = sel.nextElementSibling && sel.nextElementSibling.querySelector(".hc-pick, .hc-opt"); if (b) b.focus(); };   // HERESY 3570: asked of the hidden one, given to what stands for it
+  }
+  var ruler = null;
+  function widen(sel, box, opts) {                     // HERESY 3570: as wide as its longest choice, as the browser's own list is: the button does not move with what is chosen
+    ruler = ruler || document.createElement("canvas").getContext("2d");
+    var b = box.querySelector(".hc-pick"), cs = b && getComputedStyle(b);
+    if (!b) return;
+    ruler.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+    var w = opts.reduce(function (m, o) { return Math.max(m, ruler.measureText(text(o)).width); }, 0);
+    box.style.setProperty("--hc-w", Math.min(420, Math.ceil(w) + 44) + "px");
   }
   function enhance(sel) {
+    if (!sel.parentNode) return;
     if (sel.dataset.hc) { if (sel._hcPaint) sel._hcPaint(); return; }   // HERESY 1974: drawn anew where it stands now (a node's face, or home)
     if (sel.multiple || sel.matches(SKIP)) return;
     sel.dataset.hc = "1";
     var box = document.createElement("div");
     box.className = "hc-box";
     sel.parentNode.insertBefore(box, sel.nextSibling);
-    if (sel.dataset.tip && !box.parentNode.closest("[data-tip]")) box.dataset.tip = sel.dataset.tip;   // HERESY 2003: the select's tip on what stands for it
+    // HERESY 2003: the select's tip on what stands for it; 3571: as it is now, not as it was when the box was made (Key said «no score yet» over a score)
+    function tip() { if (sel.dataset.tip && !box.parentNode.closest("[data-tip]")) { if (box.dataset.tip !== sel.dataset.tip) box.dataset.tip = sel.dataset.tip; } else if (!sel.dataset.tip) delete box.dataset.tip; }
     sel.classList.add("hc-src");
     function paint() {
+      tip();
       var opts = Array.prototype.slice.call(sel.options), cur = sel.selectedIndex, html;
       // HERESY 1974 (Viktor 31.10.2026: «Строка: название функции > дропдаун с вариантами. Здесь мы отклоняемся от нашей ереси попапов»): on a
       // FULL node's face one row, as ComfyUI's: its value between ◀ ▶ (the one before and after it), a click on the value opens the list over the page
@@ -229,8 +243,10 @@
             (own(o) ? ' translate="no"' : "") + '><i class="hc-dot" aria-hidden="true"></i><span>' + esc(text(o)) + "</span></button>";
         }).join("") + "</div>";
       }
-      if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+      if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; if (sel.dataset.hcAuto) widen(sel, box, opts); }
+      if (sel.dataset.hcAuto) box.hidden = sel.hidden || sel.classList.contains("is-hidden");
     }
+    if (sel.dataset.hcAuto && window.MutationObserver) new MutationObserver(paint).observe(sel, { attributes: true, attributeFilter: ["hidden", "class"] });
     box.addEventListener("click", function (e) {
       var b = e.target.closest(".hc-opt"), p = e.target.closest(".hc-pick"), s = e.target.closest(".hc-step");
       if (b && !b.disabled) { e.preventDefault(); choose(sel, +b.dataset.i); return; }
@@ -239,7 +255,11 @@
         for (var i = sel.selectedIndex + +s.dataset.d; !s.disabled && i >= 0 && i < sel.options.length; i += +s.dataset.d) if (!sel.options[i].disabled) { choose(sel, i); break; }
         return;
       }
-      if (p && !p.disabled) { e.preventDefault(); open(sel, p); }
+      if (p && !p.disabled) {
+        e.preventDefault();
+        if (!sel.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }))) return;   // HERESY 3570: a select with a list of its own (the models by their sections, 1709, 3131) opens that one
+        open(sel, p);
+      }
     });
     watch(sel, paint);
     sel._hcPaint = paint;                              // HERESY 1974
@@ -264,7 +284,6 @@
   function key(e) {
     if (!pop) return;
     var list = rows(), at = list.indexOf(pop.el.querySelector(".hc-row.is-cur"));
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); mark(list[Math.max(0, Math.min(list.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))]); return; }
     if (e.key === "Enter" && at >= 0) { e.preventDefault(); e.stopPropagation(); var sel = pop.sel; var i = +list[at].dataset.i; close(); choose(sel, i); }
   }
@@ -294,6 +313,10 @@
       document.body.appendChild(veil);
     }
     document.body.appendChild(el);
+    // HERESY 3570: over the window or the menu it is opened from, whatever its layer; a press in it is not one beside that menu
+    for (var zi = 0, ze = anchor; ze && ze !== document.body; ze = ze.parentElement) { var zv = parseInt(getComputedStyle(ze).zIndex, 10); if (zv > zi) zi = zv; }
+    if (zi >= 39) { el.style.zIndex = String(zi + 2); if (veil) veil.style.zIndex = String(zi + 1); }
+    ["click", "mousedown", "pointerdown"].forEach(function (k) { el.addEventListener(k, function (e) { e.stopPropagation(); }); });
     pop = { el: el, sel: sel, anchor: anchor, veil: veil };
     if (modal) {
       el.style.width = Math.min(560, window.innerWidth - 32) + "px";
@@ -301,7 +324,7 @@
       el.style.left = Math.round((window.innerWidth - el.offsetWidth) / 2) + "px";
       el.style.top = Math.round(window.innerHeight * 0.12) + "px";
     } else {
-      var w = Math.max(r.width, 380), h = el.offsetHeight, room = window.innerHeight - r.bottom - 12;
+      var w = Math.max(r.width, sel.dataset.hcAuto ? 140 : 380), h = el.offsetHeight, room = window.innerHeight - r.bottom - 12;
       el.style.width = Math.min(w, window.innerWidth - 24) + "px";
       el.style.left = Math.max(12, Math.min(r.left, window.innerWidth - el.offsetWidth - 12)) + "px";
       if (h > room && r.top > room) { el.style.maxHeight = Math.min(h, r.top - 12) + "px"; el.style.top = Math.max(12, r.top - 4 - Math.min(h, r.top - 12)) + "px"; }
@@ -327,8 +350,14 @@
     mark(el.querySelector(".hc-row.is-cur"));
     document.addEventListener("mousedown", outside, true);
     document.addEventListener("keydown", key, true);
+    RuachEsc.on(el, close);
   }
-  function within(root) { if (root) Array.prototype.forEach.call(root.querySelectorAll("select"), enhance); }
+  // HERESY 3570: a room or a card that asks for its choices in sight has them, though the page's rule (rest, below) came to its selects first
+  function mine(sel) {
+    if (sel.dataset.hcAuto) { delete sel.dataset.hcAuto; delete sel.dataset.hcPick; if (sel.nextElementSibling) sel.nextElementSibling.hidden = false; }
+    enhance(sel);
+  }
+  function within(root) { if (root) Array.prototype.forEach.call(root.querySelectorAll("select"), mine); }
   // HERESY 1526 (Viktor 17.10.2026: «увидел в окнах нод. Супер, так отлично»): a room in this style as a whole: the class hc-on on it shows
   // every choice box in it (the stylesheet hides the select), and a select added to it later (a plugin's panel, a list drawn anew) is
   // enhanced as it comes. ROOMS: the rooms in this style so far, one by one as each is looked at
@@ -343,7 +372,7 @@
       ms.forEach(function (m) {
         Array.prototype.forEach.call(m.addedNodes, function (n) {
           if (n.nodeType !== 1) return;
-          if (n.tagName === "SELECT") enhance(n); else if (n.querySelector && n.querySelector("select")) within(n);
+          if (n.tagName === "SELECT") mine(n); else if (n.querySelector && n.querySelector("select")) within(n);
         });
       });
     }).observe(root, { childList: true, subtree: true });
@@ -357,10 +386,19 @@
   function pick(el) {
     if (!el) return;
     var list = el.tagName === "SELECT" ? [el] : Array.prototype.slice.call(el.querySelectorAll("select"));
-    list.forEach(function (s) { s.dataset.hcPick = "1"; enhance(s); });
+    list.forEach(function (s) { delete s.dataset.hcAuto; s.dataset.hcPick = "1"; enhance(s); });
   }
+  // HERESY 3570 (the audit, A-66: some thirty lists were still the browser's own, room by room): the Studio's button and list are the rule, not a mark to
+  // remember. Every select that shows becomes one (data-hc="off" keeps the browser's); one hidden by its room's own style stands behind something of the
+  // room's and is left as it is
+  function rest(sel) {
+    if (sel.dataset.hc || sel.multiple || sel.size > 1 || getComputedStyle(sel).display === "none") return;
+    if (!sel.matches(PICK)) { sel.dataset.hcPick = "1"; sel.dataset.hcAuto = "1"; }
+    enhance(sel);
+  }
+  function restIn(root) { Array.prototype.forEach.call(root.querySelectorAll("select"), rest); }
   function marked() {
-    Array.prototype.forEach.call(document.querySelectorAll(PICK), enhance);
+    restIn(document);
     if (!window.MutationObserver) return;
     new MutationObserver(function (ms) {
       for (var i = 0; i < ms.length; i++) {
@@ -368,13 +406,14 @@
         for (var j = 0; j < a.length; j++) {
           var n = a[j];
           if (n.nodeType !== 1 || !n.firstElementChild && n.tagName !== "SELECT") continue;
-          if (n.tagName === "SELECT") { if (n.dataset.hcPick === "1") enhance(n); } else Array.prototype.forEach.call(n.querySelectorAll(PICK), enhance);
+          if (n.tagName === "SELECT") rest(n); else restIn(n);
         }
       }
     }).observe(document.body, { childList: true, subtree: true });
   }
   function start() { rooms(); marked(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-  window.HeresyChoices = { within: within, enhance: enhance, close: close, open: function () { return !!pop; }, scope: scope, rooms: function () { return ROOMS.slice(); }, pick: pick };
+  window.HeresyChoices = { within: within, enhance: enhance, close: close, open: function () { return !!pop; }, scope: scope, rooms: function () { return ROOMS.slice(); }, pick: pick,
+    optionOf: function (row) { return pop && pop.el.contains(row) ? pop.sel.options[+row.dataset.i] : null; } };   // HERESY 3570: a row's own choice (heresy-why.js)
 })();
 

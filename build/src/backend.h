@@ -5,6 +5,7 @@
 // keep CPU as fallback. This avoids duplicating init logic across
 // qwen3-lm.h, nar.h and vae.h.
 
+#include "cpu-count.h"
 #include "engine-fail.h"
 #include "ggml-alloc.h"
 #include "ggml-backend.h"
@@ -116,8 +117,9 @@ static int         g_backend_refs  = 0;
 // Used for GGML CPU thread count: GEMM shares SIMD units across hyperthreads,
 // so one thread per physical core is optimal.
 static int backend_cpu_n_threads(void) {
-    int n = (int) std::thread::hardware_concurrency() / 2;
-    return n > 0 ? n : 1;
+    int cores = 1;
+    cpus_given(&cores);   // HERESY 3574: of the processors given to the engine, not the machine's
+    return cores;
 }
 
 // Standalone CPU backend via Registry API (DL-safe, no ggml-cpu.h needed).

@@ -90,6 +90,21 @@ check(all(st == 400 and b"no such take" in d for _, st, d in said), "decode_from
 st, d, _ = ask("/synth", body=json.dumps({"style": "a", "lyrics": "b", "decode_from": "Мой трек 1"}).encode())
 check(st == 400 and b"keeps no latents" in d, "and finds the take named by a person (which kept no latents here)", (st, d))
 if transcriber:
+    # HERESY 3571: a song sung to MP3 has audio.mp3 and no audio.wav; it was refused, 404
+    mp3 = T + "/lib/20261229-120000-sung-to-mp3"
+    os.makedirs(mp3)
+    open(mp3 + "/audio.mp3", "wb").write(ask("/library/mp3", "Мой трек 1")[1])
+    for f in ("meta.json", "request.json"):
+        open(mp3 + "/" + f, "wb").write(open(T + "/lib/Мой трек 1/" + f, "rb").read())
+    for n in ("20261229-120000-sung-to-mp3", "Мой трек 1"):
+        st, d, _ = ask("/transcribe", take=n, body=b"")
+        jid = json.loads(d).get("id", "") if st == 200 else ""
+        check(st == 200 and jid, "/transcribe hears a take sung to %s" % ("MP3" if "mp3" in n else "WAV"), (st, d))
+        if jid:
+            ask("/job", body=b"", id=jid, cancel=1)
+    st, d, _ = ask("/transcribe", take="no such take", body=b"")
+    check(st == 404 and b"no sound of its own" in d, "and says so of a take without a sound", (st, d))
+    ask("/library/delete", "20261229-120000-sung-to-mp3", body=b"")
     said = [(n[:40], *ask("/transcribe", take=n, body=b"")[:2]) for n in evil if len(n) < 5000]
     check(all(st in (400, 404) for _, st, _ in said), "/transcribe takes none of them", [x for x in said if x[1] not in (400, 404)])
 after = tree(T + "/outside") + tree(T + "/lib-not") + tree(T + "/lib/.hidden") + tree(T + "/lib/loose.txt")

@@ -317,6 +317,16 @@ func (l logged) Ask(t, m string) bool {
 	return ok
 }
 
+func (l logged) Choose(q app.Question) int {
+	n := l.UI.Choose(q)
+	said := "none"
+	if n >= 0 && n < len(q.Buttons) {
+		said = q.Buttons[n].Label
+	}
+	log.Printf("choose: %s → %s", q.Title, said)
+	return n
+}
+
 func exit(err error) {
 	if err != nil && !errors.Is(err, app.ErrDeclined) {
 		fmt.Fprintln(os.Stderr, err)

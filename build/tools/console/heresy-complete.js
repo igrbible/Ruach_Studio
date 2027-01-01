@@ -160,6 +160,7 @@
     if (pop) return;
     pop = document.createElement("div");
     pop.className = "tc-pop";
+    window.RuachEsc && RuachEsc.on(pop, function () { if (sideAt >= 0) { sideAt = -1; mark(true); } else { shut = from; hide(); } });   /* 3570: the side list first, then the tags */
     pop.id = "tcPop";
     pop.hidden = true;
     pop.innerHTML = '<div class="tc-cols"><div class="tc-list" role="listbox" id="tcList" aria-label="Section tags"></div>' +
@@ -373,13 +374,13 @@
       if (sideAt >= 0) {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sideAt = (sideAt + (e.key === "ArrowDown" ? 1 : -1) + sn) % sn; return mark(true); }
         if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); return pickSide(sideAt); }
-        if (e.key === "ArrowLeft" || e.key === "Escape") { e.preventDefault(); e.stopPropagation(); sideAt = -1; return mark(true); }
+        if (e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); sideAt = -1; return mark(true); }
       }
     }
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); }
     else if ((e.key === "Enter" || e.key === "Tab") && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
       if (at >= 0) { e.preventDefault(); accept(at); } else hide();
-    } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut = from; hide(); }
+    }
   }
 
   // HERESY 1278: a «[» typed right after a line's first or second whole tag: a space put before it, as typed (Ctrl+Z takes it back)

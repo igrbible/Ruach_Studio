@@ -166,7 +166,7 @@ try:
     f = j.get("found") or {}
     check("the look: six songs, one here, one in the Trash, four to bring", (f.get("songs"), f.get("here"), f.get("trash"), f.get("bring")) == (6, 1, 1, 4), str(f))
     check("  the one of the same name with another sound comes under a new name", sorted(f.get("renamed")) == sorted([[B, B + "-2"], [H1, HN], [E1, EN]]), str(f.get("renamed")))
-    check("  its size and the room said", f.get("bytes", 0) > 3_200_000 and f.get("free", 0) > 0 and f["margin"] == 1 << 30)
+    check("  its size and the room said", f.get("bytes", 0) > 3_200_000 and f.get("free", 0) > 0 and f["margin"] == places.MARGIN == 10 ** 9)
     m = f.get("marks") or {}
     check("  the workspaces, the ratings, the playlist and the albums counted", m.get("workspaces") == 4 and m.get("ratings") == 3 and m.get("playlist") == 2 and m.get("albums") == 1 and m.get("notes") == 3, str(m))
     check("  the look wrote nothing", tree(nouts) == mine and tree(old) == before and marks(new)["workspaces"] == {"My songs": [B], "Mine": [A]})
@@ -274,6 +274,10 @@ try:
     shutil.disk_usage = lambda p: type(du(p))(10, 9, 2_000_000)
     f = look(old)["found"]
     check("no room is said before anything starts", refused(lambda: restore.start({"id": f["id"]}), "Not enough room") and not list((k4 / "outputs").iterdir()))
+    shutil.disk_usage = lambda p: type(du(p))(10, 9, 5_400_000_000)
+    restore.JOB["found"]["bytes"], keep = 107_400_000_000, restore.JOB["found"]["bytes"]
+    check("  in the GB of the page's cards, 1e9 (HERESY 3574)", refused(lambda: restore.start({"id": f["id"]}), "107.4 GB to copy, 5.4 GB free"))
+    restore.JOB["found"]["bytes"] = keep
     shutil.disk_usage = du
     n = [0]
 
@@ -545,7 +549,8 @@ const listeners = {}, lab = JSON.parse(process.argv[3]);
 function el() { const kids = {}; return { innerHTML: "", dataset: {}, classList: { add() {}, remove() {} }, on: {}, addEventListener(t, f) { this.on[t] = f; }, contains() { return false; }, focus() {}, remove() {},
   querySelector(s) { return kids[s] || (kids[s] = el()); }, querySelectorAll() { return []; } }; }
 const box = el(), wait = setTimeout;
-global.window = { addEventListener() {} }; global.location = { search: "" }; global.requestAnimationFrame = f => f(); global.setTimeout = f => wait(f, 0);
+global.window = { addEventListener() {} }; global.RuachEsc = { on() {} };   // HERESY 3570: the page's one stack of what Esc closes, not asked here
+ global.location = { search: "" }; global.requestAnimationFrame = f => f(); global.setTimeout = f => wait(f, 0);
 global.document = { createElement: () => box, body: { appendChild() {} }, activeElement: null, addEventListener() {}, querySelector() { return null; } };
 let at = null;
 global.fetch = p => { if (p === "/lab/restore/look") at = lab; return Promise.resolve({ ok: true, json: () => Promise.resolve(p === "/lab/restore/find" ? { found: [] } : { job: at }) }); };

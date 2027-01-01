@@ -764,7 +764,8 @@
       // HERESY 1457 (Viktor: «Режимов у нас же два? Тогда ВЫКЛ и не нужен»): two modes; none lit is no budget, the lit one pressed again
       [["share", "Share"], ["order", "In order"]].map(function (m) {
         return '<button type="button" class="curve-mode' + (S.budget === m[0] ? " is-on" : "") + '" data-budget="' + m[0] + '" aria-pressed="' + (S.budget === m[0]) +
-          '"' + (S.free ? " disabled" : "") + ' data-tip="' + escape(tr(S.free ? "Past the limits: no budget, each adapter at its own strength" : "Press it again: no budget, each adapter at its own strength")) + '">' + m[1] + "</button>";
+          '"' + (S.free ? " disabled" : "") + ' data-tip="' + escape(tr(S.free ? "Past the limits: no budget, each adapter at its own strength" : S.budget === m[0] ? "Press it again: no budget, each adapter at its own strength"
+            : m[0] === "share" ? "One budget for the layers they share: past it all give way in proportion" : "One budget for the layers they share: the top row is served first, what it lets go the next one takes")) + '">' + m[1] + "</button>";
       }).join("") + (S.budget === "order" && !S.free ? '<span class="row-hint lora-budget-hint">Drag the rows by their names to set their order</span>' : "") + freeBox() + "</div>";
   }
   // the lab's word for the adapters of the form, asked when they change (none: the budget groups them all, the tips say nothing)
@@ -1039,6 +1040,7 @@
         '<button type="button" class="btn ghost small icon-btn lora-over-back" aria-label="Back into the form" data-tip="Back into the form (Esc)">' +
         (root.HeresyIcons ? root.HeresyIcons.ui("minimize") : "\u2921") + '</button></div><div class="lora-over-body"></div></div>';
       root.document.body.appendChild(back);
+      if (root.RuachEsc) root.RuachEsc.on(back, function () { loraOver(false); });
       S.over = { back: back, parent: host.parentNode, next: host.nextSibling };
       back.querySelector(".lora-over-body").appendChild(host);
       back.addEventListener("click", function (e) { if (e.target === back) loraOver(false); });
@@ -1231,13 +1233,6 @@
       big.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); });   // not the label's fold
       lab.appendChild(big);
     }
-    root.document.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape" || !S.over) return;
-      if (root.document.querySelector(".hd-back.is-on")) return;   // a question over it answers first
-      e.preventDefault();
-      e.stopImmediatePropagation();                  // not the frame's Esc as well
-      loraOver(false);
-    }, true);
     if (root.MutationObserver) new root.MutationObserver(function () { if (S.over && root.document.body.dataset.tab !== "create") loraOver(false); })
       .observe(root.document.body, { attributes: true, attributeFilter: ["data-tab"] });
     if (root.ResizeObserver) {                       // HERESY 1458: the graphs drawn again when the picker's width changes
@@ -1455,7 +1450,7 @@
     // локального тренинга… Убрать из списка (адаптер в своей сессии Тренера)»): the Studio's own right-click menus
     host.addEventListener("contextmenu", function (event) {
       var row = event.target.closest(".lora-row[data-ids]"), chip = event.target.closest("[data-lora-chip]");
-      if (!root.HeresyMenu || (!row && !chip) || event.target.closest("input")) return;
+      if (!root.HeresyMenu || (!row && !chip) || event.target.closest("input:enabled")) return;   // 3570: a skipped one's grey sliders are its row, not a field
       event.preventDefault();
       if (row) {
         var ids = row.dataset.ids.split("|"), mine = S.choice.filter(function (c) { return ids.indexOf(c.id) >= 0; });
@@ -1506,7 +1501,8 @@
         }
         changed();
       }
-      field.addEventListener("keydown", function (e) { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
+      field.addEventListener("keydown", function (e) { if (e.key === "Enter") finish(true); });
+      if (root.RuachEsc) root.RuachEsc.on(field, function () { finish(false); });
       field.addEventListener("blur", function () { finish(true); });
     });
     // HERESY 1169 · 1242 (Viktor 08.10.2026: «При наведении мыши на ползунок и при перетаскивании сделай тултип поверх курсора, 16pt»): the strength over the pointer, exact (0.875, not the output's 0.88), framed in its zone's colour, while the pointer is on a slider or drags it; the label's own tip stands aside meanwhile

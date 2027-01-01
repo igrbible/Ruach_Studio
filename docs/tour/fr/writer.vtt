@@ -1,0 +1,185 @@
+WEBVTT
+Kind: captions
+Language: fr
+Title: L'Écrivain
+Voice: writer.opus
+
+NOTE title: L'Écrivain
+
+room
+00:00:00.000 --> 00:00:08.820
+Voici l'Écrivain, le carnet du Studio. Les mots vivent ici avant d'être chantés ou lus, et longtemps après.
+
+room.2
+00:00:09.240 --> 00:00:20.001
+Il y a deux choses dans cette salle : un carnet à la longue mémoire, et un assistant, un modèle de langage qui écrit avec toi quand tu le demandes.
+
+room.3
+00:00:20.421 --> 00:00:25.916
+Tu peux n'utiliser que le premier. Beaucoup de bonnes chansons ont été écrites ainsi.
+
+NOTE title: Où vont les mots
+
+links
+00:00:26.666 --> 00:00:32.647
+D'ici, une chanson va chez le Musicien, et un texte à lire va chez le Lecteur.
+
+links.2
+00:00:33.067 --> 00:00:47.371
+Cela marche aussi dans l'autre sens. Donne un titre à ta chanson chez le Musicien, et quand tu la fais, ses mots sont gardés ici d'eux-mêmes. Ce que lit le Lecteur est gardé ici aussi.
+
+links.3
+00:00:47.791 --> 00:00:54.126
+Si tu te demandes un jour quels mots tu as chantés mardi dernier, c'est donc ici qu'il faut demander.
+
+NOTE title: Deux mondes
+
+worlds
+00:00:54.876 --> 00:01:04.875
+Ce petit interrupteur choisit ce que tu vois. À gauche les chansons, à droite les lectures, et au milieu les deux ensemble.
+
+worlds.2
+00:01:05.295 --> 00:01:08.550
+Un nouveau document naît dans le monde que tu regardes.
+
+NOTE title: Commencer une page
+
+start
+00:01:09.300 --> 00:01:28.367
+Une nouvelle page commence ici. Tant qu'aucun document n'est ouvert, la salle étale tout sur des cartes. « Nouvelle chanson » et « Nouvelle lecture » te donnent chacune une page vide. « Depuis le Musicien » prend la chanson qui s'y trouve en ce moment, avec tous ses réglages.
+
+start.2
+00:01:28.787 --> 00:01:35.289
+Et fais une copie du carnet de temps en temps. « Tout exporter » met le tout dans un seul fichier.
+
+NOTE title: Tes documents
+
+list
+00:01:36.039 --> 00:01:42.446
+Voici tes documents, le dernier modifié en haut. Appuie sur l'un d'eux, et il s'ouvre.
+
+list.2
+00:01:42.866 --> 00:01:54.646
+Les versions d'une même chanson se tiennent ensemble sous un seul nom, et la liste reste courte. Une page que tu supprimes va à la « Corbeille », et tu peux la faire revenir.
+
+list.3
+00:01:55.066 --> 00:02:05.344
+La recherche, en haut, regarde dans le titre, le style, les paroles et les notes. Un seul mot dont tu te souviens suffit souvent.
+
+NOTE title: Ce qu'il y a sur une page
+
+page
+00:02:06.094 --> 00:02:27.633
+Ouvre un document, et tu vois ses parties : le style, les paroles, et les notes. Les notes sont pour toi seul. Écris-y de quoi parle la chanson, ou ce qu'il faudra mieux faire la prochaine fois. En dessous, il y a les réglages du Musicien, et ceux-là, tu peux les laisser tranquilles.
+
+page.2
+00:02:28.053 --> 00:02:35.918
+Les petites barres à côté des paroles sont les mêmes que chez le Musicien. Elles montrent si tes vers ont à peu près la même longueur.
+
+page.3
+00:02:36.338 --> 00:02:41.656
+Ne cherche pas de bouton « Enregistrer ». Tu arrêtes de taper, et c'est gardé.
+
+NOTE title: Comme c'était avant
+
+versions
+00:02:42.406 --> 00:03:02.158
+Quand tu reviens sur une page après une pause et que tu la changes, le texte tel qu'il était est gardé comme une version, avec sa date, juste sous le titre. Ouvres-en une, et elle te montre ligne par ligne ce qui a changé depuis. Si l'ancienne était meilleure, ramène-la.
+
+versions.2
+00:03:02.578 --> 00:03:14.234
+Quand une page est réussie, appuie sur le petit drapeau en haut et donne un nom à la version. Elle est gardée aussitôt, et dans un mois un nom en dit plus qu'une date.
+
+NOTE title: En route pour le chant
+
+hand
+00:03:14.984 --> 00:03:23.180
+Quand les mots sont prêts, appuie sur « Charger dans le Musicien ». Le titre, le style et les paroles y vont ensemble.
+
+hand.2
+00:03:23.600 --> 00:03:32.127
+Dès lors, la page et ses chansons se connaissent. Chaque chanson faite à partir d'elle est inscrite au bas de la page.
+
+hand.3
+00:03:32.547 --> 00:03:37.250
+Une lecture a son propre bouton à côté, « Lire dans le Lecteur ».
+
+NOTE title: L'assistant
+
+helper
+00:03:38.000 --> 00:03:49.924
+Et maintenant, la seconde moitié de la salle, la « Salle d'écriture ». Ici, un modèle de langage lit ton style et tes paroles, et propose les siens.
+
+helper.2
+00:03:50.344 --> 00:03:57.029
+Demande-lui une chanson entière, ou seulement le style, ou un meilleur second couplet.
+
+helper.3
+00:03:57.449 --> 00:04:04.633
+Et tu peux compter sur une chose : il ne change rien de lui-même. Chaque mot passe d'abord par tes mains.
+
+NOTE title: Qui t'aide
+
+who
+00:04:05.383 --> 00:04:09.443
+Cette ligne dit qui écrit avec toi, et avec quel modèle.
+
+who.2
+00:04:09.863 --> 00:04:26.718
+Certains assistants vivent sur ton propre ordinateur, et tes mots ne le quittent jamais. OpenRouter est un service sur internet. Les plus gros modèles vivent là-bas. Ils coûtent un peu d'argent, et là, tes mots voyagent bel et bien.
+
+who.3
+00:04:27.138 --> 00:04:38.416
+Qui peut aider, c'est toi qui le décides : dans le Moteur, à la page « Écrivain et illustration ». Si personne ne répond ici, regarde là-bas d'abord.
+
+NOTE title: Bien demander
+
+brief
+00:04:39.166 --> 00:04:49.482
+Dis à l'assistant ce que tu veux, comme tu le dirais à un ami qui écrit. De quoi parle la chanson, qui chante, ce qui doit rester tel quel.
+
+brief.2
+00:04:49.902 --> 00:04:57.321
+« Fais mieux » te donne peu. « Raccourcis le second couplet et ne touche pas au refrain » te donne beaucoup.
+
+brief.3
+00:04:57.741 --> 00:05:09.337
+Puis choisis à quoi il doit aider, et appuie sur « Envoyer la demande au LLM ». LLM n'est qu'un autre nom pour un modèle de langage de ce genre.
+
+NOTE title: La réponse
+
+answer
+00:05:10.087 --> 00:05:21.136
+La réponse s'ouvre ici, comme un brouillon. Tu vois quelles lignes elle change, l'ancienne au-dessus de la nouvelle, et tu peux encore corriger n'importe quel mot.
+
+answer.2
+00:05:21.556 --> 00:05:30.882
+Prends tout avec « Appliquer le brouillon », ou seulement les paroles, ou seulement le style. Si tu le regrettes, il y a « Annuler ».
+
+answer.3
+00:05:31.302 --> 00:05:37.486
+Chaque brouillon est gardé en dessous. Parfois, le meilleur vers était dans le troisième.
+
+NOTE title: Changer la musique avec des mots
+
+words
+00:05:38.236 --> 00:05:42.905
+Le même assistant sait aussi écrire de la musique, quelques mesures à la fois.
+
+words.2
+00:05:43.325 --> 00:06:02.812
+Quand il y a une partition dans le formulaire du Musicien, appuie sur « Modifier avec des mots ». Le bouton est ici, à côté de la chanson, et chez le Musicien, sous la partition. Une chanson finie en a un aussi, une baguette au-dessus de sa propre partition.
+
+words.3
+00:06:03.232 --> 00:06:19.933
+Marque quelques mesures et dis ce qui doit s'y passer : un interlude pour le violon, ou des accords plus tendres. Le Studio vérifie que les nouvelles mesures tombent juste. Tu écoutes les versions et tu en prends une, ou aucune.
+
+NOTE title: Et maintenant, où aller ?
+
+bye
+00:06:20.683 --> 00:06:27.233
+Voilà l'Écrivain. Écris seul, ou en compagnie, et laisse le carnet se souvenir.
+
+bye.2
+00:06:27.653 --> 00:06:37.662
+Après les mots vient le son. Ensuite, c'est l'Affineur, où une chanson finie est nettoyée et polie. On continue ?

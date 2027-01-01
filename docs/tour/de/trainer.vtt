@@ -1,0 +1,193 @@
+WEBVTT
+Kind: captions
+Language: de
+Title: Der Trainer
+Voice: trainer.opus
+
+NOTE title: Der Trainer
+
+room
+00:00:00.000 --> 00:00:10.099
+Das ist der Trainer. Hier lernt das Modell aus deinen eigenen Aufnahmen. Gib ihm deine Songs oder deine Stimme, und es fängt an, wie du zu klingen.
+
+room.2
+00:00:10.519 --> 00:00:23.244
+Der ganze Weg steht hier in einer Reihe, und du gehst von links nach rechts: das Material, das Set, das Training. Die letzten beiden Schritte sind zum Schauen und zum Hören.
+
+room.3
+00:00:23.664 --> 00:00:29.940
+In deiner ersten Woche musst du nicht hierher. Es genügt zu wissen, dass es diese Tür gibt.
+
+NOTE title: Was hereinkommt, was hinausgeht
+
+links
+00:00:30.690 --> 00:00:36.604
+Deine Aufnahmen kommen herein. Hinaus geht ein kleiner Zusatz namens LoRA.
+
+links.2
+00:00:37.024 --> 00:00:44.328
+Stell dir eine Brille vor. Das Modell bleibt, wie es war, und du setzt ihm die Brille auf, wenn du willst.
+
+links.3
+00:00:44.748 --> 00:00:48.255
+Sie liegen beim Musiker, in der Liste der LoRAs.
+
+NOTE title: Deine Songs
+
+material
+00:00:49.005 --> 00:00:58.839
+Es beginnt mit einem Ordner. Leg deine Songs hinein, und leg diesen Ordner in den des Studios, unter datasets, dann raw.
+
+material.2
+00:00:59.259 --> 00:01:06.712
+Drück auf den runden Pfeil oben rechts, und dein Ordner erscheint hier. Drück darauf, um ihn zu wählen.
+
+material.3
+00:01:07.132 --> 00:01:20.640
+Um einen Stil zu lehren, nimm zwanzig Songs oder mehr mit demselben Klang. Für eine Stimme nimm dreißig Aufnahmen, oder ein paar Stunden von einem Menschen, der singt oder vorliest.
+
+material.4
+00:01:21.060 --> 00:01:28.080
+Nimm nur, was dir gehört oder was du benutzen darfst. Eine Stimme gehört dem, der mit ihr spricht.
+
+NOTE title: Song für Song
+
+tracks
+00:01:28.830 --> 00:01:45.696
+Sobald der Ordner gewählt ist, bekommt jeder Song darin hier seine eigene Zeile. Nimm das Häkchen weg, wo etwas draußen bleiben soll. Was kürzer als eine halbe Minute ist, hat schon keines, also setz es, wenn du es haben willst.
+
+tracks.2
+00:01:46.116 --> 00:01:58.935
+Ein Song will seinen Text, genau so, wie er gesungen wird. Eine Textdatei mit demselben Namen, die daneben liegt, wird von selbst gefunden. Du kannst die Worte auch hier eintippen.
+
+tracks.3
+00:01:59.355 --> 00:02:13.084
+Der „Set-Doktor“ schaut sich den Ordner auch an und sagt, was ihm nicht gefällt: ein zu kurzer Song, eine schlechte Kopie, zweimal dasselbe. Er rät nur. Du entscheidest.
+
+NOTE title: Das Set
+
+set
+00:02:13.834 --> 00:02:18.976
+Jetzt werden die Songs zu einem Set, dem Lehrbuch, aus dem das Modell lernt.
+
+set.2
+00:02:19.396 --> 00:02:30.608
+Gib ihm ein Auslösewort, ein seltsames, das du nie singen würdest. Später schreibst du dieses Wort in den Stil, und es ruft deinen Klang beim Namen.
+
+set.3
+00:02:31.028 --> 00:02:44.291
+Daneben sagst du in einer Zeile, was zu hören ist: die Art der Musik, die Instrumente, die Stimme. Dann drück „Das Set erstellen“, und das Studio bereitet den Rest vor.
+
+NOTE title: Was es lernen soll
+
+kind
+00:02:45.041 --> 00:02:52.907
+Das Set, das du gerade gemacht hast, ist oben schon ausgewählt. Hier sagst du, worum es in der Lektion geht.
+
+kind.2
+00:02:53.327 --> 00:03:11.131
+Für den Klang einer Band oder eines Genres gibt es „Stil“, für eine einzelne Stimme „Stimme“. Mit „Sprache“ lernt das Modell, eine Sprache deutlich zu singen. Und „Künstler“ vereint das alles und braucht dafür viele verschiedene Songs.
+
+NOTE title: Die Regler
+
+knobs
+00:03:11.881 --> 00:03:23.243
+Die Regler haben sich nach deiner Wahl von selbst eingestellt, und fast alle kannst du in Ruhe lassen. Gib dem Training nur einen Namen, im Feld „Name des Laufs“.
+
+knobs.2
+00:03:23.663 --> 00:03:37.461
+Und schau auf die Epochen. Eine Epoche ist ein Gang durch alle deine Songs. Nach jeder legt das Studio eine Kopie beiseite, damit eine gute nicht verloren geht, wenn die letzte schlechter wird.
+
+NOTE title: Der Start
+
+run
+00:03:38.211 --> 00:03:49.649
+Das ist der Knopf. Er fragt dich zuerst, welches Modell lernen soll. Wähl das, mit dem du singst, denn eine Brille für das eine Gesicht sitzt schlecht auf einem anderen.
+
+run.2
+00:03:50.069 --> 00:04:01.320
+Wenn die große Datei, die der Unterricht braucht, noch nicht da ist, zeigt dir dasselbe Fenster, wo du sie holst. Es ist ein langer Download, aber du machst ihn nur einmal.
+
+run.3
+00:04:01.740 --> 00:04:09.572
+Dann sagt es dir, was gleich geschieht und ob dein längster Song ganz auf die Karte passt, und wartet auf dein Ja.
+
+run.4
+00:04:09.992 --> 00:04:26.823
+Es dauert Stunden und braucht eine starke NVIDIA-Karte. Vierundzwanzig Gigabyte sind bequem. Wenn es deine einzige Karte ist, warten neue Songs, bis das Training vorbei ist. Und vorerst läuft das Training nur unter Linux.
+
+NOTE title: Wie es läuft
+
+progress
+00:04:27.573 --> 00:04:46.274
+Während es lernt, zeichnet es. Hier sind viele Kurven, und die erste genügt. Die dünne Linie springt auf und ab, und so soll es sein. Schau auf die dicke. Abwärts ist gut. Flach heißt, dass das Modell genommen hat, was es konnte.
+
+progress.2
+00:04:46.694 --> 00:04:59.092
+Wirf dann einen Blick auf die erste namens „Musikhälfte“. Wenn ihre Linie nah an null kommt, kann das Modell deine Songs auswendig, und eine frühere Kopie singt besser.
+
+NOTE title: Welche Kopie man hören soll
+
+saves
+00:04:59.842 --> 00:05:08.357
+Unter den Kurven stehen die gespeicherten Kopien, eine für jede Epoche. Die grünen lohnt es sich zuerst zu hören.
+
+saves.2
+00:05:08.777 --> 00:05:13.439
+Drück auf eine und wähl IN. Sie geht sofort zum Musiker.
+
+saves.3
+00:05:13.859 --> 00:05:23.681
+Sing dann denselben Song mit zwei oder drei davon und ändere sonst nichts. Die Kurven können nur raten. Deine Ohren entscheiden.
+
+NOTE title: Alle Trainings
+
+runs
+00:05:24.431 --> 00:05:36.567
+Rechts steht jedes Training, das du je begonnen hast, jedes auf seiner eigenen Karte. Die Seite nennt sie Läufe. Drück auf eines, und seine Kurven kommen zurück.
+
+runs.2
+00:05:36.987 --> 00:05:45.559
+Die ersten drei Schritte zeigen dann, wie dieses gemacht wurde. Um ein neues zu beginnen, drück dort „Neuer Lauf“.
+
+runs.3
+00:05:45.979 --> 00:05:57.250
+Ein Training kann man anhalten, und später geht es dort weiter, wo es stehen blieb. Ein altes kommt ins Archiv oder in den Papierkorb und kann zurückkommen.
+
+NOTE title: Die Breite
+
+stereo
+00:05:58.000 --> 00:06:09.931
+Der fünfte Schritt kümmert sich um das Stereo. Er hält Songs, die mit deinem LoRA gemacht wurden, gegen Songs des bloßen Modells, und sagt, ob der Klang schmaler geworden ist.
+
+stereo.2
+00:06:10.351 --> 00:06:25.871
+Er braucht beide auf einem Regal: dieselben Worte und denselben Stil, gesungen mit deinem LoRA und ohne es. Wähl dieses Regal und drück „Messen“. Wenn er fragt, welches das bloße Modell ist, zeig es ihm.
+
+stereo.3
+00:06:26.291 --> 00:06:32.642
+Denk an diesen Schritt an dem Tag, an dem ein Song flach klingt und du nicht sagen kannst, warum.
+
+NOTE title: Eine Werkstatt nebenan
+
+banks
+00:06:33.392 --> 00:06:53.380
+Hinter dem zweiten Namen, „SFZ-Banken“, liegt eine eigene Werkstatt. Sie nimmt Aufnahmen eines einzelnen Blasinstruments, findet die sauberen Töne darin und baut daraus ein Instrument. Du kannst es beim Veredler spielen, an dem Mischpult, das DAW heißt.
+
+banks.2
+00:06:53.800 --> 00:06:58.667
+Wenn es bei dir zu Hause eine alte Flöte gibt, weißt du jetzt, wohin damit.
+
+NOTE title: Wohin jetzt?
+
+bye
+00:06:59.417 --> 00:07:05.866
+Das ist der Trainer. Ein Ordner, ein Set, eine lange Nacht und ein eigener Klang.
+
+bye.2
+00:07:06.286 --> 00:07:12.316
+Fang klein an: ein Stil, zwanzig Songs, und die Regler, wie sie sind.
+
+bye.3
+00:07:12.736 --> 00:07:16.809
+Und wenn dein LoRA fertig ist, wartet der Musiker darauf.

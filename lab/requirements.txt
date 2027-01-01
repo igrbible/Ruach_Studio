@@ -15,7 +15,7 @@
 --extra-index-url https://download.pytorch.org/whl/cu128
 torch==2.11.0+cu128
 torchaudio==2.11.0+cu128
-audio-separator[gpu]==0.47.0
+audio-separator[gpu]==0.47.0   # a Mac gets 0.45.0 (launcher/setup_win.py's MAC_SEPARATOR, HERESY 3592)
 audioread            # audio-separator imports it without declaring it
 faster-whisper==1.2.1
 # faster-whisper reads files through PyAV with an argument PyAV 15+ dropped

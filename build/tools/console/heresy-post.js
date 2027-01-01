@@ -25,6 +25,7 @@
   var TREE = "treePanel", treeFrom = "";            // HERESY 1540: the tree as a place of the column, not a step of the chain
   var CMP = "comparePanel";                          // HERESY 2949: the Compare node, a place of the column as the tree is (two inputs, no step of a way)
   var state = { take: null, done: {}, current: "" };
+  var saveKeyOf = null;                              // HERESY 3573: the canvas's Ctrl+S, once it is wired
   function $(id) { return document.getElementById(id); }
   function recall() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function store(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* private mode */ } }
@@ -193,7 +194,7 @@
     fill.style.width = frac === null ? "" : (100 * frac).toFixed(1) + "%";
     if (eta.textContent !== say) eta.textContent = say;
     var stop = el.querySelector(".pcv-stop");
-    if (stop) stop.classList.toggle("is-stopping", !!job.stopping);
+    if (stop) { stop.classList.toggle("is-stopping", !!job.stopping); stop.setAttribute("aria-disabled", job.stopping ? "true" : "false"); }   // HERESY 3570: it says «stopping already»
   }
   setInterval(function () { if (CV.on && CV.runId && document.body.dataset.tab === "post") progTick(); }, 1000);
   function chainStopAsk() {
@@ -356,7 +357,7 @@
         else if (k.dataset.bk === "empty") { BK.names = []; bucketStore(); bucketCount(); }
         else if (k.dataset.bk === "run") { shut(); batchAsk(BK.names.slice()); }
       });
-      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !b.hidden && !document.querySelector(".hd-back")) { e.preventDefault(); e.stopPropagation(); shut(); } }, true);
+      RuachEsc.on(b, shut);
       BK.el = b; BK.veil = veil;
     }
     BK.el.hidden = false; BK.veil.hidden = false;
@@ -826,6 +827,11 @@
       });
       y0 = bottom + (bi < bands.length - 1 ? 30 : 0);
     });
+    // HERESY 3570: the zoom's two buttons stand still over the world's top right corner (1951): a node laid out there begins under them
+    if (Object.keys(at).some(function (k) { return at[k][0] + NODE_W > W - 130 && at[k][1] < 44; })) {
+      Object.keys(at).forEach(function (k) { at[k][1] = snap(at[k][1] + 28); });
+      y0 += 28; top += 28;
+    }
     var lowH = low.reduce(function (t, nd) { return t + hOf(nd) + gap; }, 0) - (low.length ? gap : 0);
     var under = bands.length > 1 ? y0 + 30 : (cols[0].length ? at[cols[0][cols[0].length - 1].id][1] + hOf(cols[0][cols[0].length - 1]) + gap : top);   // the import and the setup under the first column, or under everything
     CV.needH = snap(Math.max(y0 + PADY, under + lowH + PADY));
@@ -2062,6 +2068,7 @@
     if (box) return { back: back, box: box, body: box.querySelector(".nd-body") };
     back = document.createElement("div"); back.className = "nd-veil"; back.id = "ndVeil"; back.hidden = true;
     box = document.createElement("div"); box.className = "nd-box"; box.id = "ndBox"; box.hidden = true;
+    RuachEsc.on(box, function () { cvClose(); });       // HERESY 3570: what is open inside it, or over it, closes first (it knew them by a list of classes)
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
     box.innerHTML = '<div class="nd-head"><button type="button" class="btn ghost small nd-prev" data-nd="prev"></button><strong class="nd-title"></strong>' +
       '<button type="button" class="btn ghost small nd-next" data-nd="next"></button>' +
@@ -2418,7 +2425,7 @@
     });
     box.addEventListener("click", function (e) {
       if (e.target.closest("#pcvArrange")) { arrange(); return; }
-      if (e.target.closest("[data-pcv-stop]")) { e.stopPropagation(); chainStopAsk(); return; }   // HERESY 1962: the running node's Stop
+      if (e.target.closest("[data-pcv-stop]")) { e.stopPropagation(); if (!e.target.closest("[aria-disabled=true]")) chainStopAsk(); return; }   // HERESY 1962: the running node's Stop
       var fo = e.target.closest("[data-pcv-fold]");    // HERESY 1971: folded away or back
       if (fo) { e.stopPropagation(); foldToggle(fo.dataset.pcvFold); return; }
       var cut = e.target.closest(".pcv-hit");          // HERESY 1570
@@ -2451,12 +2458,14 @@
       DIG.first = e.key;
       DIG.timer = setTimeout(function () { DIG.first = ""; digOpen(one); }, 500);
     }, true);
-    document.addEventListener("keydown", function (e) {   // HERESY 1957: Ctrl+S keeps the way (Shift: under a new name), not the browser's page
-      if (!CV.on || document.body.dataset.tab !== "post" || !(e.ctrlKey || e.metaKey) || e.altKey || (e.key || "").toLowerCase() !== "s") return;
-      if (document.querySelector(".hd-back")) return;
-      e.preventDefault(); e.stopPropagation();
-      if (e.shiftKey) pfSaveAs(); else pfKeepAsk();
-    }, true);
+    // HERESY 1957: Ctrl+S keeps the way (Shift: under a new name), not the browser's page; 3573 (A-14): asked by app.js, whose Ctrl+S listens on the window and
+    // never let the key come to the listener that stood here: it said «Saved», and the way was not
+    saveKeyOf = function (as) {
+      if (!CV.on || document.body.dataset.tab !== "post") return false;
+      if (document.querySelector(".hd-back")) return true;
+      if (as) pfSaveAs(); else pfKeepAsk();
+      return true;
+    };
     document.addEventListener("change", function (e) {   // HERESY 1957: a step's setting changed by hand (its sources and cut points are the take's own)
       var t = e.target;
       if (!e.isTrusted || !t || !t.closest || !t.closest("#view-post, #ndBox") || t.closest("#postChain") || (t.id && PF_SKIP.test(t.id))) return;
@@ -2476,13 +2485,10 @@
     }, true);
     box.addEventListener("pointerover", function (e) { var n = e.target.closest(".pcv-node"); CV.hover = n ? n.dataset.node : ""; });
     box.addEventListener("pointerleave", function () { CV.hover = ""; });
-    document.addEventListener("keydown", function (e) {   // HERESY 1951: Esc with no window open lets the selection go
-      if (e.key === "Escape" && !CV.open && CV.on && Object.keys(CV.sel).length && document.body.dataset.tab === "post" && !document.querySelector(".hd-back, .hc-pop, .hm-menu")) { selClear(); }
-    });
+    RuachEsc.on(function () { return CV.on && !CV.open && Object.keys(CV.sel).length > 0 && document.body.dataset.tab === "post"; }, selClear, { id: "nodes picked" });   // HERESY 1951
     document.addEventListener("keydown", function (e) {
       if (!CV.open) return;
       if (document.querySelector(".hd-back, .cmp-back, .ds-back, .hc-pop, .hm-menu") || document.fullscreenElement || document.body.classList.contains("daw-full")) return;   // theirs first (1509: a list, a menu)
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cvClose(); return; }
       if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); e.stopPropagation(); cvStep(e.key === "ArrowRight" ? 1 : -1); }
     }, true);
     window.addEventListener("heresy-derived", function () { cvPaint(); });
@@ -2730,6 +2736,8 @@
   function pluginSay(d, text, bad) { var el = d.querySelector(".pl-state"); el.textContent = text || ""; el.classList.toggle("is-bad", !!bad); }
   function runPlugin(s, d) {
     if (!state.take) return;
+    var bad = window.HeresyFields.wrong(d);          // HERESY 3573: a number out of its bounds said before the start
+    if (bad) { pluginSay(d, bad, true); return; }
     var params = {};
     Array.prototype.forEach.call(d.querySelectorAll("[data-pl-key]"), function (el) {
       params[el.dataset.plKey] = el.type === "checkbox" ? el.checked : el.value;
@@ -2749,10 +2757,10 @@
   function watchPlugin(s, d, name, id) {
     fetch("/lab/derived?name=" + encodeURIComponent(name), { priority: "low" }).then(function (r) { return r.json(); }).then(function (r) {
       var job = (r.running || []).filter(function (j) { return j.id === id; })[0], made = (r.derived || []).some(function (m) { return m.id === id; });
-      if (job && job.status === "failed") { d.querySelector(".pl-run").disabled = false; pluginSay(d, job.error || "failed", true); return; }
+      if (job && job.status === "failed") { d.querySelector(".pl-run").disabled = false; var hand = window.HeresyJobs && window.HeresyJobs.byHand(job.error); pluginSay(d, hand ? tr("Stopped") : job.error || tr("failed"), !hand); return; }   // 3573
       if (made || !job) {
         d.querySelector(".pl-run").disabled = false;
-        pluginSay(d, made ? tr("Done: it is in the tree") : "");
+        pluginSay(d, made ? tr("Done: it is in the tree") : window.HeresyJobs.stoppedIn(r, id) ? tr("Stopped") : "");
         if (window.HeresyDerived) window.HeresyDerived.refresh();
         if (made && window.RuachChime) window.RuachChime.ring(true);
         return;
@@ -3075,7 +3083,8 @@
     paintBar();
     select(STEPS.some(function (s) { return s.id === state.current; }) ? state.current : STEPS[0].id);
   }
-  window.HeresyPost = { init: init, setTake: setTake, select: select, has: function (id) { return STEPS.some(function (s) { return s.id === id; }); },
+  window.HeresyPost = { saveKey: function (as) { return !!(saveKeyOf && saveKeyOf(as)); },   // HERESY 3573
+    init: init, setTake: setTake, select: select, has: function (id) { return STEPS.some(function (s) { return s.id === id; }); },
     plugins: loadPlugins, unplug: unplug,   // HERESY 1460
     pipes: function () { return { list: PIPE.list, on: PIPE.on, off: pipeOff(), body: pipeOf() ? pipeBody() : null, loaded: PIPE.loaded, failed: PIPE.failed }; }, pipeLoad: pipeLoad,   // HERESY 1553; 2127: loaded, failed
     batch: startBatch, batchAsk: batchAsk, watchBatch: watchBatch, bucketAdd: bucketAdd, bucketOpen: bucketOpen, bucket: function () { return BK.names.slice(); },   // HERESY 1955   // HERESY 1562

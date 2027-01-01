@@ -26,6 +26,7 @@
     c.checked = on();
     c.disabled = S.way === "";                       // the stems' models are not here: nothing to hear with
     if (S.way === "") c.closest("label").dataset.tip = "It hears with the stems' models, and they are not here yet: Engine → Models and LoRAs brings them";
+    if (window.HeresyInstru) window.HeresyInstru.paint();   // HERESY 3584: said on the Musician's card too
   }
 
   // ------------------------------------------------------------------ what the lab has heard

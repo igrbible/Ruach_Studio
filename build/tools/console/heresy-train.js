@@ -47,7 +47,22 @@
   function confirmBox(text, opts) { return window.HeresyDialog.confirm(text, opts); }
   function clock(s) { s = Math.round(s || 0); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
   function gb(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB"; }
-  function slug(s) { return String(s || "").normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "set"; }
+  // HERESY 3574 (the audit of 28.12.2026, A-36: «первый набор» and «другой набор» both became «set», the second in the first one's place): a name in any
+  // alphabet, as lab/name_rule.py's plain() takes it; "" when nothing of it is a letter or a digit, and then a name is asked for, never made up
+  function plainName(s) {
+    var out = "", n = 0, size = new TextEncoder();
+    Array.from(String(s || "").normalize("NFC").replace(/[^\p{L}\p{N}\p{M}_.-]+/gu, "-").replace(/^[^\p{L}\p{N}]+/u, "")).forEach(function (c) {
+      n += size.encode(c).length;
+      if (out.length < 60 && n <= 180) out += c;
+    });
+    return out.replace(/[-.]+$/, "");
+  }
+  function nameOf(id, other) {                            // the field's name as it will be, written back into it; "" said
+    var el = $(id), name = plainName(el.value || other || "");
+    if (name && el.value && el.value !== name) el.value = name;
+    if (!name) { toast(tr("Give it a name first: letters and digits of any alphabet, without spaces"), true); el.focus(); }
+    return name;
+  }
   function span(sec) { sec = Math.round(sec || 0); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? h + " h " + ("0" + m).slice(-2) + " min" : m + " min"; }
   function ago(t) {
     if (!t) return "";
@@ -245,6 +260,7 @@
     state.pane = p; keep("yue2.trPane", p);
     Array.prototype.forEach.call(document.querySelectorAll("#view-train .tr-pane"), function (el) { el.classList.toggle("is-on", el.dataset.pane === p); });
     paintPills();
+    if (window.HeresyTrainDrop) window.HeresyTrainDrop.paint({ pane: p, folders: ((state.data || {}).raw || []).length, runs: runs().length, noRuns: !!(state.data || {}).no_runs });   // HERESY 3564
     if (p === "run") paintRun();
     if (p === "stereo") sgPaint();                    // HERESY 2340
     if (!quiet) { var el = document.querySelector('#view-train .tr-pane[data-pane="' + p + '"]'); if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
@@ -539,6 +555,7 @@
       (isLive(r) ? '<button type="button" role="menuitem" class="danger" data-act="stop">Stop…</button>'
                  : r.protected ? "" : '<button type="button" role="menuitem" class="danger" data-act="delete">Delete…</button>');
     document.body.appendChild(pop);
+    RuachEsc.on(pop, closeMenu);
     pop.dataset.run = r.name;
     pop.addEventListener("click", function (e) { var b = e.target.closest("[data-act]"); if (b) { closeMenu(); act(r.name, b.dataset.act); } });
     var under = window.innerHeight - pop.getBoundingClientRect().bottom;
@@ -559,7 +576,7 @@
         '<pre class="mono tr-logdock-body"></pre>';
       document.body.appendChild(logDock);
       logDock.querySelector(".tr-logdock-x").addEventListener("click", hideLog);
-      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && logDock && !logDock.hidden) hideLog(); });
+      RuachEsc.on(logDock, hideLog);
       // HERESY 1298: placed again when the window or the server log's dock changes (folded, unfolded, full height, the other side)
       window.addEventListener("resize", placeLog);
       var dock = document.getElementById("logDock");
@@ -1196,7 +1213,7 @@
             (window.HeresyIcons ? window.HeresyIcons.ui(VIEWS[state.view][2]) : "") + "</button>" +
           '<button type="button" class="btn ghost small tr-hico" data-menu="' + esc(r.name) + '" aria-label="More" data-tip="More">' + ZI("ellipsis", "\u22ef") + "</button></div></div>" +
       nowLine(r) +   // HERESY 2875
-      (r.note ? '<p class="row-hint tr-note' + (nowLine(r) ? " is-old" : "") + '" translate="no" data-tip="' + esc(r.note) + '">' + (nowLine(r) ? '<em>' + esc(tr("Its note from its start")) + ":</em> " : "") + esc(r.note) + "</p>" : "") +
+      (r.note ? '<p class="row-hint tr-note' + (nowLine(r) ? " is-old" : "") + '" translate="no" data-tip-own="1" data-tip="' + esc(r.note) + '">' + (nowLine(r) ? '<em>' + esc(tr("Its note from its start")) + ":</em> " : "") + esc(r.note) + "</p>" : "") +
       '<div class="tr-prog' + (live ? " is-live" : "") + '"><div class="tr-pbar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
         '<span class="mono">' + pct.toFixed(1) + " % · step " + stepOf(r) + " / " + (r.steps || "?") + (r.tracks ? " · " + tr("epoch {0}").replace("{0}", epOf(r, stepOf(r)).replace(/^e/, "")) : "") + "</span></div>" +   // HERESY 2875
       '<div class="tr-tiles">' +
@@ -1333,18 +1350,18 @@
       return '<button type="button" class="tr-pick' + (state.raw === r.name ? " is-on" : "") + '" data-raw="' + esc(r.name) + '"><b translate="no">' + esc(r.name) + "</b><span>" +   // HERESY 1166
         "<span>" + r.tracks + " tracks</span> · <span>" + gb(r.bytes) + "</span>" + (r.captions ? " · <span>" + r.captions + " captions</span>" : "") +
         (voiceShort(r.voice) ? ' · <span translate="no">' + sexIcon(r.voice) + esc(voiceShort(r.voice)) + "</span>" : "") + "</span></button>";   // HERESY 1169, 1314
-    }).join("") : '<p class="row-hint">Put a folder of songs into <code>datasets/raw/</code>, then press Reload.</p>';
+    }).join("") : '<p class="row-hint">No folder yet: drop one above, or put it into <code>datasets/raw/</code> by hand and press Reload.</p>';   // HERESY 3564
   }
   function pickRaw(name) {
     var kept = (rawOf(name) || {}).voice;                 // HERESY 1169: a sex said before is said again
     state.raw = name; state.voiceMode = null; state.voiceSex = kept && kept.voice_by === "given" ? kept.voice : "";
     paintRaw(); paintPills(); paintVoice();
     $("trTracks").innerHTML = '<p class="row-hint">Reading the folder…</p>';
-    api("/train/scan?name=" + encodeURIComponent(name)).then(function (d) {
+    return api("/train/scan?name=" + encodeURIComponent(name)).then(function (d) {
       state.rows = d.tracks.map(function (t) {
         return { file: t.file, seconds: t.seconds, include: (t.seconds || 0) >= 30 || !!t.style, style: t.style || "", lyrics: t.lyrics || "", from: t.lyrics_from || "", hints: t.hints || [] };
       });
-      $("trSetName").value = slug(name);
+      $("trSetName").value = plainName(name);
       paintTracks(); paintPills(); paintVoice();
     }).catch(function (e) { $("trTracks").innerHTML = '<p class="tr-warn">' + esc(e.message) + "</p>"; });
   }
@@ -1446,10 +1463,17 @@
     if (!state.raw) { showPane("raw"); return toast("Pick a raw folder first", true); }
     var style = $("trStyle").value.trim(), trigger = $("trTrigger").value.trim();
     if (!style) return toast("Write the shared style line: what is heard, in the words you will generate with", true);
-    var name = slug($("trSetName").value);
+    var name = nameOf("trSetName");
+    if (!name) return;
     var tracks = state.rows.map(function (r) { return { file: r.file, include: r.include, style: r.style ? (trigger ? trigger + ", " : "") + r.style : "", lyrics: r.lyrics }; });
+    // HERESY 3574: a set of this name is not moved aside unasked
+    var there = ((state.data && state.data.prepared) || []).filter(function (p) { return p.name === name; })[0];
+    var may = there ? confirmBox(tr("A set named {0} is there already: {1} tracks from {2}.").replace("{0}", function () { return name; }).replace("{1}", there.tracks).replace("{2}", function () { return there.from || "?"; }) + "\n\n" +
+      tr("Make it again? The old one steps aside whole, out of this list."), { ok: "Make it again" }) : Promise.resolve(true);
+    may.then(function (yes) { if (yes) go(); });
+    function go() {
     $("trMake").disabled = true;
-    api("/train/prepare", { from: state.raw, name: name, style: (trigger ? trigger + ", " : "") + style, tracks: tracks }).then(function () {
+    api("/train/prepare", { from: state.raw, name: name, style: (trigger ? trigger + ", " : "") + style, tracks: tracks, replace: !!there }).then(function () {
       (function poll() {
         api("/train/prepare?name=" + encodeURIComponent(name)).then(function (j) {
           $("trMakeState").textContent = j.status === "running" ? "making… " + j.done + " / " + j.total : j.status === "done" ? "made: datasets/prepared/" + name : "failed: " + (j.error || "");
@@ -1459,6 +1483,7 @@
         }).catch(function (e) { $("trMake").disabled = false; $("trMakeState").textContent = "failed: " + e.message; toast(e.message, true); });   // HERESY 3463: a lab restarted mid-set
       })();
     }).catch(function (e) { $("trMake").disabled = false; toast(e.message, true); });
+    }
   }
 
   // ------------------------------------------------------------------ 3 Train
@@ -1525,6 +1550,12 @@
       if (el.querySelector("#trRunName, #tr_engine")) return;
       el.hidden = !!ext || (el.id === "trBaseField" && bases < 2) || (el.contains($("tr_transcriber")) && $("tr_cot").value === "off");   // HERESY 2359: Direct writes no sheets
     });
+    // HERESY 3539 (a first start with «Sing now» has no transcriber): Full and Melody write a sheet from every song, so without it the line says so, with
+    // the button that fetches it here; it was the start that refused, naming files
+    var lackT = !ext && $("tr_cot").value !== "off" && window.RuachTranscriber && window.RuachTranscriber.lack ? window.RuachTranscriber.lack() : "", missT = $("trScoreMiss");
+    if (!missT) { missT = document.createElement("div"); missT.id = "trScoreMiss"; missT.className = "tr-warn"; knobs.insertAdjacentElement("afterend", missT); }
+    missT.hidden = !lackT;
+    if (window.HeresyWeights && window.HeresyWeights.packSay) window.HeresyWeights.packSay(missT, lackT, "transcriber");
     if ($("trKinds")) $("trKinds").parentNode.hidden = !!ext;
     var box = $("trExtKnobs");
     if (!box) { box = document.createElement("div"); box.id = "trExtKnobs"; box.className = "tr-knobs"; knobs.insertAdjacentElement("afterend", box); }
@@ -1665,7 +1696,8 @@
     });
   }
   function startExt(set, ext) {
-    var spec = { dataset: set, name: slug($("trRunName").value || set + "-" + ext.id), engine: ext.id };
+    var spec = { dataset: set, name: nameOf("trRunName", set + "-" + ext.id), engine: ext.id };
+    if (!spec.name) return;
     Array.prototype.forEach.call(document.querySelectorAll("#trExtKnobs [data-ext]"), function (el) {
       spec[el.dataset.ext] = el.type === "checkbox" ? el.checked : el.type === "number" ? parseFloat(el.value) : el.value;
     });
@@ -1719,7 +1751,8 @@
     if (!set) return toast("Pick a set (made in step 2)", true);
     var ext = extOf($("tr_engine").value);
     if (ext) return startExt(set, ext);                 // HERESY 2321
-    var spec = { dataset: set, name: slug($("trRunName").value || set + "-" + state.kind), kind: state.kind, engine: $("tr_engine").value };
+    var spec = { dataset: set, name: nameOf("trRunName", set + "-" + state.kind), kind: state.kind, engine: $("tr_engine").value };
+    if (!spec.name) return;
     ["save_epochs", "rank", "lr", "ar_loss_weight", "ar_kl_weight", "ar_lr_multiplier"].forEach(function (k) { spec[k] = parseFloat($("tr_" + k).value); });
     // HERESY 1752: the rate's fade over the run's last epochs, down to a per cent of itself (the lab and the trainer take it as a share)
     spec.lr_tail_epochs = Math.max(0, parseFloat($("tr_lr_tail_epochs") && $("tr_lr_tail_epochs").value) || 0);
@@ -2060,7 +2093,6 @@
     if (!TT) return;
     var back = TT.back;
     clearInterval(TT.timer);
-    document.removeEventListener("keydown", TT.key, true);
     TT = null;
     back.classList.add("is-leaving");
     setTimeout(function () { back.remove(); }, 140);
@@ -2074,9 +2106,8 @@
       '<div class="hd-title">' + esc(tr("Trends")) + ' · <span translate="no">' + esc(name) + "</span></div>" +
       '<div class="tt-body"></div><div class="hd-acts"><button type="button" class="btn ghost small tt-close">Close</button></div></div>';
     document.body.appendChild(back);
-    TT = { back: back, name: name, data: null, err: "", timer: 0, key: null };
-    TT.key = function (e) { if (e.key === "Escape" && TT && !document.querySelector(".hd-back.is-on:not(.tt-back)")) { e.preventDefault(); e.stopPropagation(); ttClose(); } };
-    document.addEventListener("keydown", TT.key, true);
+    TT = { back: back, name: name, data: null, err: "", timer: 0 };
+    RuachEsc.on(back, ttClose);
     back.addEventListener("mousedown", function (e) { if (e.target === back) ttClose(); });
     back.addEventListener("click", function (e) { if (e.target.closest(".tt-close")) ttClose(); });
     requestAnimationFrame(function () { back.classList.add("is-on"); });
@@ -2244,6 +2275,8 @@
     $("trRun").addEventListener("click", startRun);
     setKind("style");
     engineKnobs();
+    if (window.HeresyTrainDrop) window.HeresyTrainDrop.init({ api: api, toast: toast, go: showPane,   // HERESY 3564: a folder of songs dropped here
+      pick: function (name) { state.newRun = true; return load().then(function () { return pickRaw(name); }); } });
   }
 
   window.HeresyTrain = { init: init, reload: load, log: showLog, unlog: hideLog, goOn: goOn, newRun: newRun };   // HERESY 2960: newRun for the suite   // HERESY 1298, 1300: for the suite

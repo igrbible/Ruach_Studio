@@ -1,8 +1,9 @@
 ﻿# HERESY 2649 (the native Windows port): Ruach Studio's Python on Windows, from nothing. Brings uv (Astral's, pinned) into tmp\uv, Python 3.12 and
 # the Studio's .venv with it (nothing installed for the whole machine, nothing outside the Studio's folder), then launcher\setup_win.py: the lab's
-# packages and the models a song needs. RuachStudio.cmd runs it the first time; by hand:
+# packages and the models a song needs. RuachStudio.exe runs it the first time; by hand:
 #     powershell -NoProfile -ExecutionPolicy Bypass -File launcher\install.ps1 [-Cpu] [-Yes]
-param([switch]$Cpu, [switch]$Yes, [switch]$NoModels)
+# HERESY 3539: -Set song (what a song needs) or -Set all (the whole of YuE2); RuachStudio.exe hands its button's choice over in RUACH_SET
+param([switch]$Cpu, [switch]$Yes, [switch]$NoModels, [ValidateSet("", "song", "all")][string]$Set = "")
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 # HERESY 2935 (a tester's console showed Cyrillic as gibberish, code page 866): this console in UTF-8, so what uv, nvidia-smi and the
@@ -126,6 +127,9 @@ try {
     if ($TorchCpu) { $a += "--torch-cpu" }
     if ($Yes) { $a += "--yes" }
     if ($NoModels) { $a += "--no-models" }
+    if ($env:RUACH_NO_MODELS -eq "1" -and -not $NoModels) { $a += "--no-models" }   # HERESY 3599: RuachStudio.exe asks for the packages alone
+    if (-not $Set -and @("song", "all") -contains $env:RUACH_SET) { $Set = $env:RUACH_SET }
+    if ($Set) { $a += @("--set", $Set) }
     & $Py (Join-Path $Root "launcher\setup_win.py") @a
     $code = $LASTEXITCODE
 } catch {

@@ -13,6 +13,11 @@
 /writer/*
 !/writer/.gitkeep
 /writer-*/
+# HERESY 3574: the Narrator's: what was read, the voices given to it, its transcripts (a clone offered them all to «git add», and «git clean» took them)
+/reader/
+/banks/
+/training/*
+!/training/.gitkeep
 
 # ---- weights, downloaded or converted on the machine (tens of GB)
 /models/*
@@ -55,10 +60,12 @@
 /install-record/
 /settings.json
 /start.sh.orig
-/.venv/
-/.venv-art/
+/.venv
+/.venv-*
 /lab/.venv/
 /lab/cache/
+# the Windows package's own engine and programs
+/engine/
 /lab/*.part
 **/__pycache__/
 *.pyc

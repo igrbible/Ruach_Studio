@@ -4,14 +4,15 @@ on deck B. Playback is never started. UDP gives no answer: what is known is that
 
   <export folder>/<song>/               one folder a source song, named in plain ASCII, so the OSC address stays ASCII
       <song>-original.wav               the original, copied once (a take made from nothing here is its own original)
-      <song>-take-01.wav, -take-02…     the takes made from it, numbered; one take sent again keeps its number
+      <song>-take-01.wav, -take-02…     the takes made from it, numbered; one take sent again keeps its number;
+                                        so does a take sent alone as its Remaster: it is no original (HERESY 3584)
       ruach.json                        which take each file is
 
 The settings live in user/virtualdj.json (virtualdj-NAME.json for a page opened with ?scope=NAME), off until turned on.
 
     state(user, scope) → the settings, with «ready», «why» (what is missing) and «note» (letters VirtualDJ may not read)
     put(user, scope, data, keep_off) → the state after a change; ValueError says what was wrong, and nothing is kept then
-    deliver(user, scope, a, b, keep_off) → {"sent", "a", "b", "folder", "host", "port", "note"}; a and b: {"take", "title", "audio"}, b may be None
+    deliver(user, scope, a, b, keep_off) → {"sent", "a", "b", "folder", "host", "port", "note"}; a and b: {"take", "title", "audio"[, "remaster"]}, b may be None
 Standard library only (places.py and winx.py beside it are too)."""
 import ipaddress
 import json
@@ -211,9 +212,11 @@ def export(root, a, b=None):
         takes = ix["takes"] = {k: v for k, v in (ix.get("takes") if isinstance(ix.get("takes"), dict) else {}).items()
                                if isinstance(v, dict) and type(v.get("n")) is int and v["n"] > 0}
         original = f"{d.name}-original{Path(src['audio']).suffix.lower()}"
-        ix["original"] = _copy(Path(src["audio"]), d / original, ix.get("original") if isinstance(ix.get("original"), dict) else {})
+        numbered = b or a.get("remaster")                # HERESY 3584: a Remaster never takes the original's file
+        if not a.get("remaster") or b:
+            ix["original"] = _copy(Path(src["audio"]), d / original, ix.get("original") if isinstance(ix.get("original"), dict) else {})
         name = original
-        if b:
+        if numbered:
             kept = takes.get(a["take"]) or {}
             on_disk = [int(m.group(1)) for f in d.iterdir() if (m := re.search(r"-take-(\d+)\.\w+\Z", f.name))]
             n = kept.get("n") or max(on_disk + [t["n"] for t in takes.values()], default=0) + 1

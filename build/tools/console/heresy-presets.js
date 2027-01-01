@@ -245,8 +245,7 @@
   function onKey(e) {
     if (!pop) return;
     var rows = Array.prototype.slice.call(pop.querySelectorAll(".smp-pi")), at = rows.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeList(); $("presetPick").focus(); }
-    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))]; if (n) n.focus(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))]; if (n) n.focus(); }
     else if (e.key === "Tab") closeList();
   }
   function item(x, cur) {
@@ -285,6 +284,7 @@
     });
     document.addEventListener("mousedown", outside, true);
     document.addEventListener("keydown", onKey, true);
+    RuachEsc.on(pop, function () { closeList(); $("presetPick").focus(); });
     window.addEventListener("resize", closeList);
     var on = pop.querySelector(".smp-pi.is-on") || pop.querySelector(".smp-pi");
     if (on) { on.focus(); if (on.scrollIntoView) on.scrollIntoView({ block: "nearest" }); }

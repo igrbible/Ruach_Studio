@@ -1,0 +1,145 @@
+WEBVTT
+Kind: captions
+Language: pt
+Title: A DAW
+Voice: daw.opus
+
+NOTE title: A DAW
+
+room
+00:00:00.000 --> 00:00:11.668
+Esta é a DAW. As letras querem dizer, em inglês, estação de trabalho de áudio digital, mas pense nela simplesmente como uma mesa de som.
+
+room.2
+00:00:12.088 --> 00:00:25.558
+Nesta mesa, uma canção está aberta nas suas partes, a voz, a bateria, o baixo, cada uma na sua própria faixa. Você decide o volume de cada uma.
+
+room.3
+00:00:25.978 --> 00:00:33.867
+Chega-se aqui pelo Lapidador, pela caixa chamada DAW. E aqui também a canção em si fica intacta.
+
+NOTE title: Primeiro, as partes
+
+split
+00:00:34.617 --> 00:01:04.715
+Para misturar as partes, você precisa das partes. Se a canção nas suas mãos ainda não foi separada, esta janela se oferece para fazer isso: escolha quatro stems e clique em «Separar em faixas». Numa boa placa de vídeo eles chegam em poucos minutos. Seis e oito precisam de modelos extras, e se esses ainda não estão aqui, o Estúdio diz onde buscá-los.
+
+split.2
+00:01:05.135 --> 00:01:15.662
+Se ela já está separada, as faixas simplesmente se abrem. E se você a separou mais de uma vez, escolhe aqui qual conjunto misturar.
+
+split.3
+00:01:16.082 --> 00:01:21.138
+Ainda sem canção? Escolha uma na lista do Lapidador, e volte.
+
+NOTE title: As faixas
+
+lanes
+00:01:21.888 --> 00:01:35.484
+Cada parte tem a sua faixa, com nome e cor. De todos os botõezinhos ao lado do nome, lembre-se de dois: M e S, logo depois do círculo riscado.
+
+lanes.2
+00:01:35.904 --> 00:01:47.395
+M cala uma faixa. S deixa só aquela e faz todas as outras se calarem. É o jeito mais rápido de descobrir quem está fazendo aquele barulho.
+
+lanes.3
+00:01:47.815 --> 00:01:59.244
+Lá embaixo fica uma faixa chamada «Resto». Ela guarda as migalhas que caíram entre os stems. Deixe como está, e nada da canção se perde.
+
+NOTE title: Tocar e repetir
+
+play
+00:01:59.994 --> 00:02:07.002
+A barra de espaço toca e pausa. Clique numa onda, e a canção continua dali.
+
+play.2
+00:02:07.422 --> 00:02:18.023
+Agora arraste ao longo da régua, aqui no alto, acima das faixas. Esse trecho vai tocar em círculos até você apertar L.
+
+play.3
+00:02:18.443 --> 00:02:27.460
+Misture assim: pegue dez segundos do refrão e fique neles até soarem bem. A canção inteira vem depois.
+
+NOTE title: Na própria onda
+
+wave
+00:02:28.210 --> 00:02:45.870
+Você também pode mudar um único momento. Sobre cada onda corre uma linha fina: é o volume dela. Pegue a linha, puxe para cima ou para baixo, e só aquele lugar fica mais alto ou mais baixo.
+
+wave.2
+00:02:46.290 --> 00:03:02.037
+Arraste o mouse ao longo da onda, e você escolheu um trecho. A tecla Delete o silencia, o que ajuda com uma tosse ou uma nota perdida. O botão direito mostra o que mais dá para fazer.
+
+wave.3
+00:03:02.457 --> 00:03:09.972
+Não tenha medo de estragar nada. Control e Z desfazem os seus movimentos, um por um.
+
+NOTE title: O console
+
+console
+00:03:10.722 --> 00:03:22.769
+E este é o console, uma tira para cada faixa. O controle comprido é o volume da parte, e quase toda boa mixagem se faz só com eles.
+
+console.2
+00:03:23.189 --> 00:03:39.665
+Dos botõezinhos redondos acima dele, experimente primeiro «Sala» e «Delay». Um dá à parte o ar de um cômodo, o outro um eco. Um pouco na voz, e ela deixa de ficar separada da música.
+
+console.3
+00:03:40.085 --> 00:03:53.734
+O equalizador, o gate e o compressor esperam no alto da tira. Deixe-os quietos nas primeiras canções. Se girar demais um botão, um clique duplo o põe de volta.
+
+NOTE title: Era melhor antes?
+
+compare
+00:03:54.484 --> 00:04:10.678
+Depois de meia hora, os ouvidos se acostumam com qualquer coisa. Este botão, «Ref», toca a canção como ela era antes de você começar, tão alta quanto a sua mixagem, para o volume não enganar você.
+
+compare.2
+00:04:11.098 --> 00:04:19.925
+A e B, ao lado, guardam duas mixagens. Experimente uma ousada na B, e a A fica a salvo.
+
+compare.3
+00:04:20.345 --> 00:04:24.802
+Vá e volte de vez em quando. Isso mantém você honesto.
+
+NOTE title: A voz de outra canção
+
+voice
+00:04:25.552 --> 00:04:41.654
+Agora algo especial. Digamos que você tem uma versão nova de uma canção, em outro estilo, com os mesmos acordes. Este botão, «Voz de uma música», põe por cima dela a voz da primeira.
+
+voice.2
+00:04:42.074 --> 00:05:03.493
+Você escolhe a canção. O Estúdio tira a voz dela, segue a música batida por batida e pousa a voz numa faixa nova, esticada para caber. Se alguns compassos não combinaram, ele diz quais. Isso ainda é experimental, então escute antes de guardar.
+
+voice.3
+00:05:03.913 --> 00:05:16.934
+O Músico também pode fazer tudo de uma vez, com o cartão «Novo arranjo». E com «MIDI» e «Áudio», ao lado deste botão, você põe arquivos seus como faixas.
+
+NOTE title: Feche a mixagem
+
+mix
+00:05:17.684 --> 00:05:40.743
+Quando gostar do que ouve, clique em «Mixar». Tudo vira um arquivo novo, na árvore da canção, no Lapidador. Se um S com um número estiver aceso na barra de cima, alguma faixa ainda está tocando sozinha, e a mixagem teria só aquela. Clique nele, e todas voltam.
+
+mix.2
+00:05:41.163 --> 00:05:55.724
+Ao lado há um botãozinho, «+take». Acenda, e a mixagem também vira uma canção independente na sua biblioteca. Com «+stems», cada parte é salva num arquivo só dela.
+
+mix.3
+00:05:56.144 --> 00:06:05.373
+Você pode fechar a janela a qualquer momento. A mixagem é lembrada como você a deixou, e vai esperar por você.
+
+NOTE title: Para o mundo lá fora
+
+bye
+00:06:06.123 --> 00:06:24.757
+Uma última porta, no alto do Lapidador: «Exportar para a DAW». Se você tem um programa de música próprio, REAPER, Cubase ou Bitwig por exemplo, o Estúdio embala a canção para ele, com os stems como foram separados.
+
+bye.2
+00:06:25.177 --> 00:06:40.012
+Esta é a mesa. Faixas, controles, e os seus dois ouvidos. Comece por pouco: suba um pouquinho a voz, baixe uma coisa que atrapalha, e clique em «Mixar».
+
+bye.3
+00:06:40.432 --> 00:06:43.749
+Muitas boas mixagens não são mais do que isso.

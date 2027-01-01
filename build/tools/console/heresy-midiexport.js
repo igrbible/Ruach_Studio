@@ -89,6 +89,7 @@
         '<button type="button" class="btn ghost small mxe-stop" hidden>' + esc(tr("Stop")) + "</button>" +
         '<button type="button" class="btn ghost small hd-no">' + esc(tr("Cancel")) + '</button><button type="button" class="btn primary small hd-yes mxe-go">' + esc(tr("Download")) + "</button></div></div>";
     document.body.appendChild(back);
+    RuachEsc.on(back, close);
     W = { back: back, name: name, take: take, title: title, plan: null, score: null, way: last.way || "", size: last.size || "", q: last.quantize || "off", timer: 0, fetching: false, running: false };
     var $ = function (s) { return back.querySelector(s); };
     $(".mxe-q").value = W.q;
@@ -250,25 +251,26 @@
       tick();
     }).catch(function (e) { W.fetching = false; run("", 0); paint(); toast(tr("Not fetched:") + " " + e.message, true); });
   }
-  function ask(again) {
+  function ask(again, first) {
     return "/lab/midi/export?name=" + encodeURIComponent(W.name) + "&way=" + W.way + "&size=" + encodeURIComponent(W.size) + "&quantize=" + encodeURIComponent(W.q) +
-      (again ? "&again=1" : "") + "&title=" + encodeURIComponent(W.title) + (W.hw ? "&hw=" + W.hw : "");
+      (again ? "&again=1" : "") + "&title=" + encodeURIComponent(W.title) + (W.hw ? "&hw=" + W.hw : "") + window.HeresyJobs.by(first);   // HERESY 3573
   }
   function start(again) {
     W.running = true; W.error = ""; paint(); run(tr("Waits its turn"), 0);
-    get(ask(again)).then(function (x) { take(x, again); }).catch(function (e) { fail(e.message); });
+    get(ask(again, true)).then(function (x) { take(x, again); }).catch(function (e) { fail(e.message); });
   }
   function follow() { W.running = true; paint(); get(ask(false)).then(function (x) { take(x, false); }).catch(function (e) { fail(e.message); }); }
   function take(x, again) {
     if (!W) return;
     var d = x.d || {};
+    if (x.code >= 400 && window.HeresyJobs.byHand(d.error)) return stopped();   // HERESY 3573
     if (x.code >= 400) return fail(d.error || "HTTP " + x.code, d.busy);   // HERESY 3020: a refusal with the lab's offer
     if (d.status === "queued" || d.status === "running") {
       run(stage(d), d.progress || 0);
       W.timer = setTimeout(function () { if (W) get(ask(false)).then(function (y) { take(y, false); }).catch(function (e) { fail(e.message); }); }, 1500);
       return;
     }
-    if (d.status === "failed" || d.status === "cancelled") return fail(d.status === "cancelled" ? tr("stopped") : d.error || tr("failed"), d.busy);
+    if (d.status === "failed" || d.status === "cancelled") return d.status === "cancelled" ? stopped() : fail(d.error || tr("failed"), d.busy);
     W.running = false; run("", 1);
     download(d);
     toast(tr("MIDI: {0} parts, {1} notes, on the take's beats ({2})").replace("{0}", (d.parts || []).length).replace("{1}", d.notes || 0)
@@ -281,6 +283,7 @@
     if (d.waiting) return tr("Waits for a card") + " · " + Math.round((d.progress || 0) * 100) + " %";
     return tr(s) + step + " · " + Math.round((d.progress || 0) * 100) + " %" + (d.notes ? " · " + tr("{0} notes").replace("{0}", d.notes) : "");
   }
+  function stopped() { W.running = false; W.hw = ""; run("", 0); say(tr("Stopped")); }   // HERESY 3573: by a hand, here or in another page: no failure
   function fail(why, busy) {
     if (!W) return;
     W.running = false; W.hw = ""; run("", 0);
@@ -332,7 +335,6 @@
     var n = b.dataset.name || (H.current ? H.current() : "");
     if (n) open(n); else toast(tr("Open a take of the library first"), true);
   });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && W && !document.querySelector(".hd-back.is-on:not(.mxe-back)")) { e.preventDefault(); e.stopPropagation(); close(); } }, true);
 
   // the DAW projects (REAPER, DAWproject) take the newest export's MIDI when the take has one: base64, or "" (then the score's, as before)
   function projectMidi(name) {

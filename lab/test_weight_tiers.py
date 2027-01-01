@@ -52,6 +52,14 @@ with tempfile.TemporaryDirectory() as d:
     (P.at(P.REFINER_MIDI, k) / "muscriptor" / "v1" / "muscriptor-large-f16.gguf").write_bytes(b"x")
     r = next(x for x in weights.tiers(k) if x["id"] == "refiner")
     check("an item here counts nothing: the Refiner needs FlashSR alone", near(r["need"], 3.3e9) and near(r["total"], 6.0e9) and [i["here"] for i in r["items"]] == [True, False], r)
+    card(0)
+    t = {x["id"]: x for x in weights.tiers(k)}
+    check("no NVIDIA card: the Artist's 39 GB are not offered, and why (3595)", t["artist"]["items"] == [] and t["artist"]["need"] == 0 and t["artist"]["why"] == "an NVIDIA card", t["artist"])
+    card(24576)
+    was, weights.sys = weights.sys, type("Sys", (), {"platform": "win32"})
+    t = {x["id"]: x for x in weights.tiers(k)}
+    weights.sys = was
+    check("on Windows and a Mac: nor the Trainer's, whose runs start on Linux alone (3595)", t["trainer"]["items"] == [] and t["trainer"]["why"] == "a computer with Linux" and t["artist"]["items"], t["trainer"])
     card(12288)
     t = {x["id"]: x for x in weights.tiers(k)}
     check("a 12 GB card: the writer's quality, the painter at Q4, the trainer's int8 with the listener's Q8_0, no Videographer and why",
@@ -63,7 +71,12 @@ with tempfile.TemporaryDirectory() as d:
     check("an 8 GB card: the compact writer, the listener's Q4_K_M", t["writer"]["items"][0]["variant"] == "compact" and t["trainer"]["items"][1]["variant"] == "Q4_K_M", t)
     card(6144)
     t = {x["id"]: x for x in weights.tiers(k)}
-    check("a 6 GB card: no writer, said why", t["writer"]["items"] == [] and "8 GB" in t["writer"]["why"], t["writer"])
+    weights._ram_mb = lambda: 32000                       # HERESY 3574: the processor's own, where no card has room for it
+    t = {x["id"]: x for x in weights.tiers(k)}
+    check("a 6 GB card and 32 GB of RAM: the compact writer, on the processor", [i["variant"] for i in t["writer"]["items"]] == ["compact"] and not t["writer"]["why"], t["writer"])
+    weights._ram_mb = lambda: 8000
+    t = {x["id"]: x for x in weights.tiers(k)}
+    check("a 6 GB card and 8 GB of RAM: no writer, said why", t["writer"]["items"] == [] and "8 GB" in t["writer"]["why"] and "12 GB of RAM" in t["writer"]["why"], t["writer"])
     (P.at(P.ENGINE_YUE2, k) / "YuE2-3B-BF16.gguf").unlink()
     (P.at(P.ENGINE_YUE2, k) / "YuE2-3B-Q5_K_M.gguf").write_bytes(b"x")
     m = next(x for x in weights.tiers(k) if x["id"] == "merges")

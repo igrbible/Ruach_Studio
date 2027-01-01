@@ -30,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
+import failwords
 import audio_io
 import winx
 
@@ -160,7 +161,7 @@ def stop_with_us():
 
 
 def _last(text):
-    return ((text or "").strip().splitlines() or ["no answer"])[-1]
+    return failwords.cause(text, "no answer")
 
 
 def xruns(text):

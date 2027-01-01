@@ -1,0 +1,185 @@
+WEBVTT
+Kind: captions
+Language: de
+Title: Der Schreiber
+Voice: writer.opus
+
+NOTE title: Der Schreiber
+
+room
+00:00:00.000 --> 00:00:09.746
+Das ist der Schreiber, das Notizbuch des Studios. Hier leben die Worte, bevor sie gesungen oder gelesen werden, und noch lange danach.
+
+room.2
+00:00:10.166 --> 00:00:21.364
+Zwei Dinge gibt es in diesem Raum: ein Notizbuch mit langem Gedächtnis, und einen Helfer, ein Sprachmodell, das mitschreibt, wenn du es darum bittest.
+
+room.3
+00:00:21.784 --> 00:00:27.024
+Du kannst auch nur das Erste benutzen. Viele gute Songs wurden so geschrieben.
+
+NOTE title: Wohin die Worte gehen
+
+links
+00:00:27.774 --> 00:00:33.899
+Von hier geht ein Song zum Musiker, und ein Text zum Vorlesen geht zum Vorleser.
+
+links.2
+00:00:34.319 --> 00:00:47.938
+Es geht auch andersherum. Gib deinem Song beim Musiker einen Titel, und wenn du ihn machst, werden seine Worte hier von selbst aufbewahrt. Auch was der Vorleser liest, wird hier aufbewahrt.
+
+links.3
+00:00:48.358 --> 00:00:56.326
+Wenn du dich also einmal fragst, welche Worte du letzten Dienstag gesungen hast: Hier ist der Ort, um nachzufragen.
+
+NOTE title: Zwei Welten
+
+worlds
+00:00:57.076 --> 00:01:06.135
+Dieser kleine Schalter bestimmt, was du siehst. Links sind die Songs, rechts die Lesungen, und in der Mitte beide zusammen.
+
+worlds.2
+00:01:06.555 --> 00:01:11.391
+Ein neues Dokument kommt in der Welt zur Welt, die du gerade ansiehst.
+
+NOTE title: Eine Seite beginnen
+
+start
+00:01:12.141 --> 00:01:31.165
+Hier beginnt eine neue Seite. Solange kein Dokument offen ist, legt der Raum alles auf Karten aus. „Neuer Song“ und „Neue Lesung“ geben dir je eine leere Seite. „Aus dem Musiker“ nimmt den Song, der dort gerade steht, mit all seinen Einstellungen.
+
+start.2
+00:01:31.585 --> 00:01:39.691
+Und mach ab und zu eine Kopie des Notizbuchs. „Alles exportieren“ legt alles in eine einzige Datei.
+
+NOTE title: Deine Dokumente
+
+list
+00:01:40.441 --> 00:01:46.939
+Hier sind deine Dokumente, das zuletzt geänderte oben. Drück auf eines, und es geht auf.
+
+list.2
+00:01:47.359 --> 00:01:59.087
+Fassungen desselben Songs stehen unter einem Namen beisammen, so bleibt die Liste kurz. Eine Seite, die du löschst, geht in den „Papierkorb“, und du kannst sie zurückholen.
+
+list.3
+00:01:59.507 --> 00:02:08.957
+Die Suche oben schaut in den Titel, den Stil, den Liedtext und die Notizen. Ein Wort, an das du dich erinnerst, genügt oft.
+
+NOTE title: Was auf einer Seite steht
+
+page
+00:02:09.707 --> 00:02:30.036
+Öffne ein Dokument, und du siehst seine Teile: den Stil, den Liedtext und die Notizen. Die Notizen sind nur für dich. Schreib dort hin, worum es im Song geht, oder was du beim nächsten Mal besser machen willst. Darunter sind die Einstellungen des Musikers, die kannst du in Ruhe lassen.
+
+page.2
+00:02:30.456 --> 00:02:39.373
+Die kleinen Balken neben dem Liedtext sind dieselben wie beim Musiker. Sie zeigen, ob deine Zeilen ungefähr gleich lang sind.
+
+page.3
+00:02:39.793 --> 00:02:46.905
+Einen Knopf „Speichern“ musst du nicht suchen. Du hörst auf zu tippen, und schon ist es gespeichert.
+
+NOTE title: Wie es vorher war
+
+versions
+00:02:47.655 --> 00:03:07.686
+Wenn du nach einer Pause zu einer Seite zurückkommst und sie änderst, wird der Text, wie er war, als Version aufbewahrt, mit ihrem Datum, gleich unter dem Titel. Öffne eine, und sie zeigt dir Zeile für Zeile, was sich seither geändert hat. War die alte besser, hol sie zurück.
+
+versions.2
+00:03:08.106 --> 00:03:21.411
+Wenn eine Seite gut gelungen ist, drück oben auf die kleine Flagge und gib der Version einen Namen. Sie wird sofort aufbewahrt, und in einem Monat sagt ein Name mehr als ein Datum.
+
+NOTE title: Auf zum Singen
+
+hand
+00:03:22.161 --> 00:03:30.149
+Wenn die Worte fertig sind, drück „In den Musiker laden“. Titel, Stil und Liedtext gehen zusammen dorthin.
+
+hand.2
+00:03:30.569 --> 00:03:38.466
+Von da an kennen sich die Seite und ihre Songs. Jeder Song, der aus ihr gemacht wurde, steht unten auf der Seite.
+
+hand.3
+00:03:38.886 --> 00:03:43.782
+Eine Lesung hat daneben ihren eigenen Knopf, „Im Vorleser lesen“.
+
+NOTE title: Der Helfer
+
+helper
+00:03:44.532 --> 00:03:54.655
+Nun die zweite Hälfte des Raums, der „Schreibraum“. Hier liest ein Sprachmodell deinen Stil und deinen Liedtext und schlägt eigene vor.
+
+helper.2
+00:03:55.075 --> 00:04:01.147
+Bitte es um einen ganzen Song, nur um den Stil, oder um eine bessere zweite Strophe.
+
+helper.3
+00:04:01.567 --> 00:04:09.705
+Und auf eines kannst du dich verlassen: Es ändert nichts von sich aus. Jedes Wort geht zuerst durch deine Hände.
+
+NOTE title: Wer da hilft
+
+who
+00:04:10.455 --> 00:04:15.150
+Diese Zeile sagt, wer mit dir schreibt, und mit welchem Modell.
+
+who.2
+00:04:15.570 --> 00:04:32.034
+Manche Helfer leben auf deinem eigenen Computer, und deine Worte verlassen ihn nie. OpenRouter ist ein Dienst im Internet. Dort leben die größten Modelle. Sie kosten ein wenig Geld, und dorthin reisen deine Worte tatsächlich.
+
+who.3
+00:04:32.454 --> 00:04:42.942
+Wer helfen darf, bestimmst du: in der Engine, auf der Seite „Schreiber und Artwork“. Wenn hier niemand antwortet, schau zuerst dort nach.
+
+NOTE title: Gut fragen
+
+brief
+00:04:43.692 --> 00:04:54.859
+Sag dem Helfer, was du willst, so wie du es einem Freund sagen würdest, der schreibt. Worum es im Song geht, wer singt, was bleiben muss, wie es ist.
+
+brief.2
+00:04:55.279 --> 00:05:03.574
+„Mach es besser“ bringt dir wenig. „Mach die zweite Strophe kürzer und lass den Refrain in Ruhe“ bringt dir viel.
+
+brief.3
+00:05:03.994 --> 00:05:14.864
+Wähl dann, wobei er helfen soll, und drück „Die Anfrage an das LLM senden“. LLM ist nur ein anderer Name für so ein Sprachmodell.
+
+NOTE title: Die Antwort
+
+answer
+00:05:15.614 --> 00:05:25.735
+Die Antwort öffnet sich hier als Entwurf. Du siehst, welche Zeilen er ändert, die alte über der neuen, und kannst noch jedes Wort verbessern.
+
+answer.2
+00:05:26.155 --> 00:05:35.351
+Nimm alles mit „Entwurf übernehmen“, oder nur den Liedtext, oder nur den Stil. Wenn du es bereust, gibt es „Rückgängig“.
+
+answer.3
+00:05:35.771 --> 00:05:41.611
+Jeder Entwurf wird darunter aufbewahrt. Manchmal stand die beste Zeile im dritten.
+
+NOTE title: Die Musik mit Worten ändern
+
+words
+00:05:42.361 --> 00:05:46.828
+Derselbe Helfer kann auch Musik schreiben, ein paar Takte auf einmal.
+
+words.2
+00:05:47.248 --> 00:06:05.671
+Wenn im Formular des Musikers eine Partitur steht, drück „Mit Worten ändern“. Der Knopf ist hier, neben dem Song, und beim Musiker, unter der Partitur. Auch ein fertiger Song hat einen, einen Zauberstab über seiner eigenen Partitur.
+
+words.3
+00:06:06.091 --> 00:06:22.624
+Markier ein paar Takte und sag, was dort geschehen soll: ein Zwischenspiel für die Geige, oder weichere Akkorde. Das Studio prüft, dass die neuen Takte aufgehen. Du hörst dir die Fassungen an und nimmst eine, oder keine.
+
+NOTE title: Wohin jetzt?
+
+bye
+00:06:23.374 --> 00:06:30.382
+Das ist der Schreiber. Schreib allein oder in Gesellschaft, und überlass dem Notizbuch das Erinnern.
+
+bye.2
+00:06:30.802 --> 00:06:40.473
+Nach den Worten kommt der Klang. Als Nächstes kommt der Veredler, wo ein fertiger Song gereinigt und poliert wird. Gehen wir weiter?

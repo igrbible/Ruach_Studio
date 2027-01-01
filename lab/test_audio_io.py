@@ -134,7 +134,7 @@ with _tf.TemporaryDirectory() as _u:
 # HERESY 3465: the output refusing the tone ends the recorder too (it held the input for its whole -d before)
 import audio_io as _A
 _real_cmd = _A._cmd
-_A._cmd = lambda cmd: ["sleep", "30"] if cmd[0] == "arecord" else (["sh", "-c", "echo no such device >&2; exit 1"] if cmd[0] == "aplay" else _real_cmd(cmd))
+_A._cmd = lambda cmd: ["sleep", "30.3465"] if cmd[0] == "arecord" else (["sh", "-c", "echo no such device >&2; exit 1"] if cmd[0] == "aplay" else _real_cmd(cmd))
 _t0 = __import__("time").time()
 try:
     _A.loop("hw:9,0", "hw:9,0")
@@ -142,7 +142,7 @@ try:
 except ValueError as e:
     _said = str(e)
 _A._cmd = _real_cmd
-_left = __import__("subprocess").run(["pgrep", "-f", "^sleep 30$"], capture_output=True, text=True).stdout.split()
+_left = __import__("subprocess").run(["pgrep", "-f", "^sleep 30[.]3465$"], capture_output=True, text=True).stdout.split()
 check("3465: the output refused: said, and the recorder ended at once", "output refused" in _said and __import__("time").time() - _t0 < 10 and not _left,
       (_said, _left))
 

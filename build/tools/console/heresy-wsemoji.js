@@ -72,7 +72,6 @@
   function onKey(e) {
     if (!open) return;
     var btns = Array.prototype.slice.call(open.el.querySelectorAll("button.wse-e")), at = btns.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(null); return; }
     if (e.key === "Enter" || e.key === " ") { if (at >= 0) { e.preventDefault(); e.stopImmediatePropagation(); btns[at].click(); } return; }
     if (e.key === "Tab") { e.preventDefault(); e.stopImmediatePropagation(); var n = btns.length; if (n) btns[((at < 0 ? -1 : at) + (e.shiftKey ? -1 : 1) + n) % n].focus(); return; }
     var dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key], dy = { ArrowUp: -1, ArrowDown: 1 }[e.key];
@@ -123,7 +122,7 @@
         close(v);
       });
       open = { el: el, anchor: anchor, done: resolve };
-      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("keydown", onKey, true); RuachEsc.on(open.el, function () { close(null); });
       window.addEventListener("mousedown", onDown, true);
       window.addEventListener("resize", onAway, true);
       var first = el.querySelector(".wse-e.is-cur") || el.querySelector(".wse-e");

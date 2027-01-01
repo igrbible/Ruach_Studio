@@ -9,6 +9,7 @@ that moves evenly is alive from its first frame, and so is one that hardly moves
     settled(diffs) the same from the differences themselves, in frames (the tests)"""
 import subprocess
 
+import failwords
 import winx
 
 SIDE, FPS = 64, 24
@@ -21,7 +22,7 @@ def _diffs(video):
                                         "-f", "rawvideo", "-"], capture_output=True, timeout=120)
     n, b = SIDE * SIDE, p.stdout
     if p.returncode != 0 or len(b) < 2 * n:
-        raise OSError("ffmpeg could not read the video: " + p.stderr.decode("utf-8", "replace").strip()[-200:])
+        raise OSError("ffmpeg could not read the video: " + failwords.cause(p.stderr, code=p.returncode))
     return [sum(abs(x - y) for x, y in zip(b[k:k + n], b[k + n:k + 2 * n])) / n for k in range(0, len(b) - 2 * n + 1, n)]
 
 

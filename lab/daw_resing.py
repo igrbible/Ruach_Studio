@@ -25,6 +25,7 @@ said «did not sing: «…»»: the version is made and kept as any other, only 
 deaf to singing: its VAD and its music filter), or there are no lines to look for, no voice stem, no Whisper, the version is «not checked», never
 «passed»: an empty hearing is no evidence that the words were sung.
 """
+import contextlib
 import difflib
 import json
 import os
@@ -39,6 +40,7 @@ import soundfile as sf
 
 import lineage                                     # HERESY 3480: bad_take
 import stem_engines
+import take_audio
 import winx                                        # HERESY 3456: replace
 
 P = {}                      # setup: outputs, section, stems, say, trash, derived_delete, cache, frozen
@@ -158,7 +160,7 @@ def words_in(lyrics, row, words):
 
 def _audio(d):
     """a take's sound: (seconds, rate), or None"""
-    for f in ("audio.wav", "audio.flac"):
+    for f in take_audio.FILES:                           # HERESY 3571
         try:
             i = sf.info(str(Path(d) / f))
             return i.frames / i.samplerate, i.samplerate
@@ -228,7 +230,7 @@ def _check(name, body):
     man = _set_of(d, body.get("set"))
     own = _audio(d)
     if not own:
-        raise ValueError("the take has no audio.wav to measure its versions against")
+        raise ValueError("the take has no sound of its own to measure its versions against")
     lyrics = body.get("lyrics")
     lyrics = str(lyrics) if isinstance(lyrics, str) and lyrics.strip() else str(req.get("lyrics") or "")
     if body.get("row") is not None and body.get("words") is not None:
@@ -375,19 +377,22 @@ def _split(led, ver, run, take):
     """the take split by the set's engines: its set's manifest, named as the DAW's set"""
     mode, eng = led["mode"], led["engines"]
     want = led["set"].split("/", 1)[1]
-    said = False
+    first, asked_by = True, P.get("asked_by") or (lambda who: contextlib.nullcontext())
     while True:
-        r = P["stems"](take, mode, "", led.get("hw") or "", stem_engines.word(eng))
+        with asked_by("press" if first else "look"):   # HERESY 3573: a split a hand stopped is not begun again by the next look
+            r = P["stems"](take, mode, "", led.get("hw") or "", stem_engines.word(eng))
+        first = False
         if r.get("kind") == "stems" and isinstance(r.get("files"), list) and not r.get("status"):   # the set's manifest (a job says its status)
             break
         if r.get("status") == "failed":
             if r.get("busy"):
                 ver["busy"] = r["busy"]
             raise RuntimeError("the split failed: " + str(r.get("error") or "no reason given"))
-        if run["cancel"] and not said:                # a split under way is not cut: its process ends on its own, nothing is made of it
-            said = True
-            P["say"](f"re-sing in the DAW · {take}: its split goes on to its end; nothing is laid beside the set")
-        if run["cancel"]:
+        if run["cancel"]:                             # HERESY 3573: the split of its own child take ends with it (it went on to its end, on a card)
+            try:
+                P.get("stop", lambda key: None)(f"stems:{take}:{mode}{stem_engines.suffix(eng)}")
+            except FileNotFoundError:
+                pass                                  # it ended meanwhile
             raise Stopped()
         ver["phase"] = "split" + (" (waits for a card)" if r.get("waiting") else "")
         _nap(run)

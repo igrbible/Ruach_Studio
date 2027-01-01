@@ -764,7 +764,7 @@ def start(data, scope=""):
         need = found.get("bytes", 0) + sum(found["also"][k]["bytes"] for k in also)
         free = shutil.disk_usage(H["outputs"]).free
         if need and need + MARGIN > free:
-            raise ValueError(f"Not enough room: {need / 2**30:.1f} GB to copy, {free / 2**30:.1f} GB free (1 GB is left to spare). Free some room, or move the songs to another disk in Engine → Folders and Security")
+            raise ValueError(f"Not enough room: {need / 1e9:.1f} GB to copy, {free / 1e9:.1f} GB free (1 GB is left to spare). Free some room, or move the songs to another disk in Engine → Folders and Security")
         fd = _lock()
         if fd is None:
             raise ValueError("songs are being brought back already: wait for the end, or stop it")

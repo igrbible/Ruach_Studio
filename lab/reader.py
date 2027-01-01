@@ -84,6 +84,8 @@ import shutil
 import subprocess
 import threading
 
+import failwords
+import jobtable                                     # HERESY 3573: a Stop reaches the work done in a thread of the lab's own
 import name_rule                                    # HERESY 2462: one rule for every name
 import upload_guard                                 # HERESY 2659: the gate every sound brought in passes
 import time
@@ -210,6 +212,30 @@ def setup(**parts):
     rs.setup(kit())
 
 
+def _go(job, fn, args, name):
+    """HERESY 3573 (its reader's review: a recording stopped was heard to its end and its transcript kept): the job's thread, known to the lab as every other
+    job's (lab._spawn), so what it starts ends with its Stop. A Narrator with no lab around it (its tests): a thread of its own."""
+    if H.get("spawn"):
+        H["spawn"](lambda: fn(*args), job)
+    else:
+        threading.Thread(target=fn, args=args, daemon=True, name=name).start()
+
+
+def _off_table(key, job, failed=False):
+    """The job over: out of the lab's table, which remembers how. HERESY 3573: a stopped one left it as «running», and the activity said «done»."""
+    with H["lock"]:
+        if H["jobs"].get(key) is job:
+            if jobtable.gone(job):
+                job.update(status="failed", error=job.get("error") or jobtable.STOPPED)
+            elif failed:
+                job["status"] = "failed"
+            H["jobs"].pop(key, None)
+
+
+def _gone():
+    return any(jobtable.gone(j) for j in getattr(jobtable.MINE, "jobs", ()))
+
+
 def kit():
     return Path(H["kit"])
 
@@ -225,7 +251,8 @@ def voices_home():
 # HERESY 2403 (Viktor 11.11.2026, A11: «Да, собирай стоковый набор»): the Studio's stock voices, made by Drama 3 itself with no voice given (one for
 # each of the Narrator's twelve languages, six men and six women over the six timbre groups), shipped as clips with their words in
 # lab/reader_voices (voices.json, NOTICE: Fish Audio Community License, «Built with Fish Audio», never for training). Each is put among the user's
-# voices once, as a WAV the engines read as any voice's, kind «stock»; one put aside (voice-remove) stays aside.
+# voices once, as a WAV the engines read as any voice's, kind «stock»; one put aside (voice-remove) stays aside. HERESY 3600: thirteen men more, chosen
+# by ear for their pronunciation (five Ukrainian, three Belarusian, one each Spanish, German, French, Italian, Portuguese); «solo»: chosen by name, in no timbre group.
 STOCK = HERE / "reader_voices"
 
 
@@ -246,7 +273,7 @@ def _stock_sync():
         import soundfile as sf
         y, sr = sf.read(str(src), dtype="int16")
         sf.write(str(home / (vid + ".wav")), y, sr, subtype="PCM_16")
-        _write(home / (vid + ".json"), {k: v.get(k) for k in ("name", "lang", "text", "gender", "f0", "bright", "seconds", "register")} |
+        _write(home / (vid + ".json"), {k: v.get(k) for k in ("name", "lang", "text", "gender", "f0", "bright", "seconds", "register")} | ({"solo": True} if v.get("solo") else {}) |
                {"kind": "stock", "made_by": "drama3", "f0_by": "pyin", "stock": man.get("version"), "no_train": True,
                 "credit": "Built with Fish Audio"})
         n += 1
@@ -605,13 +632,13 @@ def _clean_clip(src, mode, profile, out24):
         p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-t", "30", "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(wav)],
                            capture_output=True, text=True, timeout=300, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not wav.is_file():
-            raise ValueError("ffmpeg could not read it: " + (p.stderr.strip().splitlines() or ["?"])[-1])
+            raise ValueError("ffmpeg could not read it: " + failwords.cause(p.stderr, "?", code=p.returncode))
         outd.mkdir()
         pf.write_text(json.dumps({"mode": mode, "voice": profile if profile in SEXES else "auto"}), encoding="utf-8")
         p = subprocess.run([str(py), str(step), str(wav), str(outd), str(pf)], capture_output=True, text=True, timeout=1800, cwd=str(step.parent), encoding="utf-8", errors="replace")
         res = outd / "tts-upscaled.flac"
         if p.returncode != 0 or not res.is_file():
-            raise ValueError("the clip could not be cleaned: " + ((p.stderr or p.stdout).strip().splitlines() or ["no word from the step"])[-1][-240:])
+            raise ValueError("the clip could not be cleaned: " + failwords.cause(p.stderr or p.stdout, "no word from the step", code=p.returncode))
         try:
             said = json.loads((p.stdout.strip().splitlines() or ["{}"])[-1]).get("summary") or ""
         except ValueError:
@@ -619,7 +646,7 @@ def _clean_clip(src, mode, profile, out24):
         p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(res), "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(out24)],
                            capture_output=True, text=True, timeout=300, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not Path(out24).is_file():
-            raise ValueError("ffmpeg could not write the cleaned clip: " + (p.stderr.strip().splitlines() or ["?"])[-1])
+            raise ValueError("ffmpeg could not write the cleaned clip: " + failwords.cause(p.stderr, "?", code=p.returncode))
         return str(said)[:300]
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -656,6 +683,7 @@ def _voice_rows():
                      "f0": v.get("f0") if v.get("f0_by") == "pyin" else None,
                      "cleaned": (v.get("clip_cleaned") or {}).get("mode") or "",   # HERESY 2894
                      "moods": _moods_of(j.stem, v),   # HERESY 3253
+                     "solo": v.get("solo") is True,   # HERESY 3600
                      "bright": v.get("bright"), "text": str(v.get("text") or "")[:300], "seconds": v.get("seconds")})
     return rows
 
@@ -688,7 +716,7 @@ def _groups(rows, kind=None):
     # Studio's stock voices, and they form them there
     kind = kind or ("made" if any(v["kind"] == "made" for v in rows) else "stock")
     for v in rows:
-        if v["kind"] != kind or v["gender"] not in REG or not v["f0"]:
+        if v["kind"] != kind or v["gender"] not in REG or not v["f0"] or v.get("solo"):
             continue
         reg = next(name for lo, hi, name in REG[v["gender"]] if lo <= v["f0"] < hi)
         by[v["gender"] + "-" + reg].append(v)
@@ -828,7 +856,7 @@ def voice_add(body):
                        capture_output=True, text=True, timeout=300, encoding="utf-8", errors="replace")
     src.unlink(missing_ok=True)
     if p.returncode != 0 or not out.is_file():
-        raise ValueError("ffmpeg could not read it: " + (p.stderr.strip().splitlines() or ["?"])[-1])
+        raise ValueError("ffmpeg could not read it: " + failwords.cause(p.stderr, "?", code=p.returncode))
     v = {"name": name, "lang": str(body.get("lang") or "")[:8], "text": text, "kind": "own", "made_by": "",
          "consent": {"given": True, "at": time.strftime("%Y-%m-%d %H:%M"), "how": "the user's own word in the Reader, under the warning"}}
     if _sex(body) in SEXES:                              # HERESY 2891: its profile set by hand
@@ -929,7 +957,7 @@ def voice_edit(body):
         src.unlink(missing_ok=True)
         if pr.returncode != 0 or not new.is_file():
             new.unlink(missing_ok=True)
-            raise ValueError("ffmpeg could not read it: " + (pr.stderr.strip().splitlines() or ["?"])[-1])
+            raise ValueError("ffmpeg could not read it: " + failwords.cause(pr.stderr, "?", code=pr.returncode))
         changed.append("clip")
     if clean != "off" and new is None:                  # HERESY 2894: the clip it has, cleaned
         changed.append("cleaned")
@@ -1041,7 +1069,7 @@ def voice_mood(body):
     src.unlink(missing_ok=True)
     if pr.returncode != 0 or not new.is_file():
         new.unlink(missing_ok=True)
-        raise ValueError("ffmpeg could not read it: " + (pr.stderr.strip().splitlines() or ["?"])[-1])
+        raise ValueError("ffmpeg could not read it: " + failwords.cause(pr.stderr, "?", code=pr.returncode))
     rec = {"text": text, "at": time.strftime("%Y-%m-%d %H:%M"),
            "consent": {"given": True, "at": time.strftime("%Y-%m-%d %H:%M"), "how": "the user's own word in the Narrator, under the warning, for a mood's sample"}}
     clean = _clean_mode(body)                            # HERESY 2894: cleaned as a voice's clip is
@@ -1443,10 +1471,17 @@ class Worker:
         return stderr_why(list(self.err), n)             # HERESY 2375: the cause first, then the last lines (four lines lost a Traceback's cause)
 
     def _get(self, timeout):
-        try:
-            m = self.q.get(timeout=timeout)
-        except queue.Empty:
-            raise RuntimeError(f"its worker said nothing for {timeout} s")
+        t0 = time.monotonic()
+        while True:                                      # HERESY 3573: a Stop is heard while a piece is read, not after it
+            if _gone():
+                raise H["cancelled"]("stopped")
+            left = timeout - (time.monotonic() - t0)
+            try:
+                m = self.q.get(timeout=max(0.0, min(0.5, left)))
+                break
+            except queue.Empty:
+                if left <= 0:
+                    raise RuntimeError(f"its worker said nothing for {timeout} s")
         if m is None:
             raise RuntimeError("its worker ended: " + (self.tail() or "no word"))
         return m
@@ -1522,6 +1557,12 @@ def _worker(eng, device, card, tier=None, gate=None):
 
 
 def _release(w, keep):
+    if _gone() and w is W["w"]:                          # HERESY 3573: its reading was stopped: it ends in the middle of the piece, not after it
+        keep = False
+        try:
+            winx.kill_group(w.p.pid, 9)
+        except (OSError, AttributeError):                # gone by now, or a stand-in of a test
+            pass
     with W_LOCK:
         w.busy, w.used = False, time.time()
         if not keep and W["w"] is w:
@@ -2187,7 +2228,7 @@ def transcribe(body, q):
     job = {"status": "queued", "started": time.time(), "label": "Transcribe · " + name[:48], "seconds": 0}
     with H["lock"]:
         H["jobs"]["reader:" + tid] = job
-    threading.Thread(target=_tr_work, args=(d, meta, job), daemon=True, name="reader-" + tid).start()
+    _go(job, _tr_work, (d, meta, job), "reader-" + tid)
     _say(f"{tid} · {name}: queued for Whisper")
     return {"id": tid, "status": "queued"}
 
@@ -2218,7 +2259,7 @@ def _tr_work(d, meta, job):
         p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(wav)],
                            capture_output=True, text=True, timeout=7200, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not wav.is_file():
-            raise RuntimeError("ffmpeg could not read the recording: " + (p.stderr.strip().splitlines() or ["no sound in it"])[-1][:200])
+            raise RuntimeError("ffmpeg could not read the recording: " + failwords.cause(p.stderr, "no sound in it", code=p.returncode))
         import soundfile as sf
         dur = float(sf.info(str(wav)).duration)
         if dur < 0.5:
@@ -2235,7 +2276,7 @@ def _tr_work(d, meta, job):
             p = subprocess.run([str(H["whisper_py"]), str(HERE / "whisper_job.py"), str(wav), str(out), meta["lang"], str(H["whisper_dir"])],
                                env=env, capture_output=True, text=True, timeout=max(3600, int(dur * 4)), cwd=str(kit()), encoding="utf-8", errors="replace")
             if p.returncode != 0 or not out.is_file():
-                raise RuntimeError("Whisper failed: " + (p.stderr.strip().splitlines() or ["no output"])[-1][:300])
+                raise RuntimeError("Whisper failed: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         w = _json(out, {})
         if gpu != "cpu" and w.get("device") == "cpu":     # HERESY 3532: the card given could not be used: where it was heard, and why
             meta.update(where="the processor", note="on the CPU: " + str(w.get("why") or "the card could not be used"))
@@ -2243,22 +2284,21 @@ def _tr_work(d, meta, job):
         text = _tr_text(segs)
         if not text.strip():
             raise RuntimeError("Whisper heard no words in it")
+        jobtable.lands()
         meta.update(status="done", lang=meta["lang"] or str(w.get("language") or ""), took=round(time.time() - t0, 1), segments=len(segs),
                     words=len(text.split()), ended=time.time())
         (d / "transcript.txt").write_text(text, encoding="utf-8")
         _say(f"{meta['id']} · {meta['name']}: heard, {meta['words']} words in {meta['took']:.0f} s on {meta.get('where', '')}")
     except Exception as e:                               # noqa: BLE001  said, the recording kept for another try
-        stopped = isinstance(e, H["cancelled"])
+        stopped = isinstance(e, H["cancelled"]) or jobtable.gone(job)   # HERESY 3573: ffmpeg or Whisper ended under it is no failure of theirs
+        if stopped:
+            (d / "whisper.json").unlink(missing_ok=True)
         meta.update(status="stopped" if stopped else "failed", error="" if stopped else str(e)[:400], ended=time.time())
         _say(f"{meta['id']} · {meta['name']}: " + ("stopped" if stopped else f"not heard: {str(e)[:200]}"))
     finally:
         (d / "audio16k.wav").unlink(missing_ok=True)
         _write(d / "meta.json", meta)
-        with H["lock"]:
-            if H["jobs"].get(key) is job:
-                if meta.get("status") == "failed":
-                    job["status"] = "failed"
-                H["jobs"].pop(key, None)
+        _off_table(key, job, meta.get("status") == "failed")
 
 
 def _tr_dir(tid):
@@ -2897,7 +2937,7 @@ def say(body, design=None, air=False):
     job = {"status": "queued", "started": time.time(), "label": title[:60], "seconds": 0}
     with H["lock"]:
         H["jobs"]["reader:" + rid] = job
-    threading.Thread(target=_work, args=(d, run, job), daemon=True, name="reader-" + rid).start()
+    _go(job, _work, (d, run, job), "reader-" + rid)
     _say(f"{rid} · queued: {len(ps)} pieces, {mode}, {eng['label']}")
     out = {"id": rid, "of": len(ps), "status": "queued", "title": title}   # HERESY 2869: the title an untitled reading got, for its Writer document
     if retired:
@@ -3802,6 +3842,7 @@ def _work(d, run, job):
                     arc = None
                 keep = dev == "cuda"
                 run["gen_s"], run["read_s"], run["drifts"] = round(gen, 1), round(time.time() - t1 + t_kept, 1), drifts   # HERESY 3101: with the pieces kept
+                jobtable.lands()                             # HERESY 3573: a Stop up to here leaves no take
                 take = ({"name": "", "seconds": round(sum(float(p.get("seconds") or 0) for p in run["pieces"]), 2)} if run.get("air") else   # HERESY 3566
                         rdz.land(d, run, eng) if run.get("design") else   # HERESY 2455: the builder's candidates, no take
                         _land_book(d, run, eng) if run.get("book") else _land(d, run, eng))   # HERESY 2344: a book lands part by part
@@ -3814,7 +3855,7 @@ def _work(d, run, job):
                      (f" in “{take['workspace']}”" if take.get("workspace") else ""))
                 break
     except Exception as e:                               # noqa: BLE001  the run ends said: stopped or failed, with why
-        stopped = isinstance(e, H["cancelled"])
+        stopped = isinstance(e, H["cancelled"]) or jobtable.gone(job)
         run.update(status="stopped" if stopped else "failed", error=str(e)[:600] if not stopped else "", ended=time.time())
         if w is not None and not stopped and not w.alive():
             run["error"] += (" · " + w.tail()) if w.tail() else ""
@@ -3831,11 +3872,7 @@ def _work(d, run, job):
         try:                                             # HERESY 3357: how it ended on disk before its job leaves the table, as a transcript does:
             _write(d / "run.json", run)                  # whoever sees the job gone (runs(), fix(), a test) reads it ended, never «running»
         finally:
-            with H["lock"]:
-                if H["jobs"].get(key) is job:
-                    if run.get("status") == "failed":
-                        job["status"] = "failed"          # jobtable remembers a failed job popped (the audit's C4)
-                    H["jobs"].pop(key, None)
+            _off_table(key, job, run.get("status") == "failed")   # jobtable remembers a failed job popped (the audit's C4)
 
 
 def _link_doc(run):
@@ -4166,7 +4203,7 @@ def _to_library(d, t, run, by, why):
                        capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
     if p.returncode != 0:
         part.unlink(missing_ok=True)
-        raise RuntimeError("ffmpeg could not write the take: " + (p.stderr.strip().splitlines() or ["?"])[-1])
+        raise RuntimeError("ffmpeg could not write the take: " + failwords.cause(p.stderr, "?", code=p.returncode))
     part.replace(t / "audio.wav")
 
 
@@ -4441,7 +4478,7 @@ def fix(body):
         if "reader:" + r["id"] + "~fix" in H["jobs"]:
             raise ValueError("a piece of this take is being read again: the next fix when it is done")
         H["jobs"]["reader:" + r["id"] + "~fix"] = job
-    threading.Thread(target=_fix_work, args=(d, r["id"], i, text, plain, words, seed, job), daemon=True, name="reader-fix-" + r["id"]).start()
+    _go(job, _fix_work, (d, r["id"], i, text, plain, words, seed, job), "reader-fix-" + r["id"])
     _say(f"{r['id']} · piece {i + 1} queued to be read again")
     return {"id": r["id"], "piece": i, "status": "queued", "said": words, "stress_report": rep}
 
@@ -4466,7 +4503,7 @@ def _ref_for(d, run, p, vs):
 
 
 def _fix_work(d, rid, i, text, plain, words, seed, job):
-    key, w, dev, keep, arc = "reader:" + rid + "~fix", None, None, False, None
+    key, w, dev, keep, arc, v = "reader:" + rid + "~fix", None, None, False, None, None
     try:
         run = _json(d / "run.json")
         eng = _engine(run["engine"])
@@ -4540,6 +4577,7 @@ def _fix_work(d, rid, i, text, plain, words, seed, job):
                     raise RuntimeError(f"piece {i + 1}: {m.get('error')}")
                 keep = dev == "cuda"
                 break
+        jobtable.lands()
         import soundfile as sf
         with FIX_LOCK:
             run = _json(d / "run.json")                  # the run as it is now (a pick or an undo may have come meanwhile)
@@ -4556,7 +4594,9 @@ def _fix_work(d, rid, i, text, plain, words, seed, job):
             _choose(d, run, eng, i, v, "fix")
         _say(f"{rid} · piece {i + 1} read again (version {v}), the take joined anew")
     except Exception as e:                               # noqa: BLE001  said, the take as it was
-        stopped = isinstance(e, H["cancelled"])
+        stopped = isinstance(e, H["cancelled"]) or jobtable.gone(job)
+        for f in d.glob(f"piece-{i:03d}.v{v}.*") if stopped and v is not None else ():   # HERESY 3573: the half-read version
+            f.unlink(missing_ok=True)
         _say(f"{rid} · piece {i + 1} " + ("not read again: stopped" if stopped else f"not read again: {str(e)[:300]}"))
         with FIX_LOCK:
             run = _json(d / "run.json")
@@ -4568,9 +4608,7 @@ def _fix_work(d, rid, i, text, plain, words, seed, job):
             _release(w, keep)
         if isinstance(arc, dict):                        # HERESY 3073 (the review): the Arc's lock after its worker
             _arc_let_go(arc)
-        with H["lock"]:
-            if H["jobs"].get(key) is job:
-                H["jobs"].pop(key, None)
+        _off_table(key, job)
 
 
 def _choose(d, run, eng, i, v, kind):
@@ -4815,9 +4853,10 @@ def stop(body):
     rid = str(body.get("id") or "")
     with H["lock"]:
         job = H["jobs"].get("reader:" + rid)
-        if job:
-            job["cancel"] = True
-    return {"ok": True, "id": rid, "live": bool(job)}
+    live = bool(job) and jobtable.stop(job, "cancel", "stopping")
+    if live and H.get("end"):                            # HERESY 3573: ffmpeg, Whisper, the ear and the worker it started, ended now
+        H["end"](job)
+    return {"ok": True, "id": rid, "live": live}
 
 
 # ---------------------------------------------------------------- HERESY 2434: Whisper's check of a take already made
@@ -4857,7 +4896,7 @@ def check(body):
         if key in H["jobs"]:
             raise ValueError("this take is being heard now")
         H["jobs"][key] = job
-    threading.Thread(target=_check_work, args=(t, req, job), daemon=True, name="reader-check").start()
+    _go(job, _check_work, (t, req, job), "reader-check")
     _say(f"{t.name} · Whisper hears the take (its audio untouched)")
     return {"take": t.name, "status": "running"}
 
@@ -4937,16 +4976,18 @@ def _check_work(t, req, job):
                "flagged": flags[:CHECK_FLAGS], "flagged_n": len(flags), "per_piece": per[:400]}
         if hearer.error:
             res["error"] = hearer.error[:300]
+        jobtable.lands()
         _write(t / CHECK_FILE, res)
         _check_note(t, res, job.get("ui"))
         job["status"] = "done"
         _say(f"{t.name} · Whisper's check: " + _check_line(res))
     except Exception as e:                               # noqa: BLE001  said in the file and the log: a check that could not hear is no clean take
-        stopped = isinstance(e, H["cancelled"])
-        bad = {"take": t.name, "checked": int(time.time()), "cer": None, "error": "stopped" if stopped else str(e)[:300]}
+        stopped = isinstance(e, H["cancelled"]) or jobtable.gone(job)
+        bad = {"take": t.name, "checked": int(time.time()), "cer": None, "error": str(e)[:300]}
         try:
-            _write(t / CHECK_FILE, bad)
-            _check_note(t, bad, job.get("ui"))
+            if not stopped:                              # HERESY 3573: a stopped check leaves the take's note and the check before it as they were
+                _write(t / CHECK_FILE, bad)
+                _check_note(t, bad, job.get("ui"))
         except OSError:
             pass
         _say(f"{t.name} · Whisper's check " + ("stopped" if stopped else f"failed: {str(e)[:300]}"))
@@ -4955,9 +4996,7 @@ def _check_work(t, req, job):
             hearer.close()
         if work is not None:
             shutil.rmtree(work, ignore_errors=True)
-        with H["lock"]:
-            if H["jobs"].get(key) is job:
-                H["jobs"].pop(key, None)
+        _off_table(key, job)
 
 
 def _check_line(res, lang="en"):

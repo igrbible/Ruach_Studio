@@ -27,6 +27,7 @@ sys.path.insert(0, str(LAB))
 import banks as B  # noqa: E402
 import orchestra as O  # noqa: E402
 import paths  # noqa: E402   HERESY 2330: where the weights live
+import take_audio  # noqa: E402
 
 NAMES = "C C# D D# E F F# G G# A A# B".split()
 
@@ -185,7 +186,7 @@ def main():
     rel = sdir.resolve()
     take = rel.parent.parent if rel.parent.name == "derived" else rel.parent
     src = man.get("source") or "the take"
-    song_path = next((take / f for f in ("audio.wav", "audio.flac") if (take / f).is_file()), None) if src == "the take" else take / src
+    song_path = take_audio.of(take) if src == "the take" else take / src   # HERESY 3571: a take sung to MP3 too
     if not song_path or not song_path.is_file():
         raise SystemExit("the set's source is not there to lay the layer under")
     song, rate = sf.read(str(song_path), dtype="float64", always_2d=True)

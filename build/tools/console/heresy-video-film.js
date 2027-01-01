@@ -51,8 +51,7 @@
   }
 
   // ---- the window: four questions on one page
-  function close() { if (F.win) { F.win.remove(); K.unpick(); } F.win = null; F.ask = null; document.removeEventListener("keydown", key, true); }
-  function key(e) { if (e.key === "Escape" && F.win && !document.querySelector(".hd-box, #vdHeroWin") && !document.querySelector("#vdPick:not([hidden])")) { e.preventDefault(); e.stopPropagation(); close(); } }
+  function close() { if (F.win) { F.win.remove(); K.unpick(); } F.win = null; F.ask = null; }
   function open() {
     var t = S.take;
     if (!t || t.session || S.busy) return;
@@ -69,7 +68,7 @@
     document.body.appendChild(back); F.win = back;
     back.addEventListener("click", press);
     back.addEventListener("input", function (e) { if (e.target.id === "vdfWords") { F.a.words = e.target.value; foot(); } });
-    document.addEventListener("keydown", key, true);
+    RuachEsc.on(back, close);
     draw(); foot();
     K.api("/video/film?window=1&name=" + encodeURIComponent(t.name)).then(function (b) { if (F.win === back) { F.ask = b; if (b.can) S.can = b.can; draw(); foot(); } })
       .catch(function (e) { if (F.win === back) { F.ask = { error: e.message }; foot(); } });
@@ -258,7 +257,7 @@
     var at = Math.round((K.now() || 0) * 100) / 100;
     K.say(tr("hearing the song, its chorus and its bars…"));
     return (function ask(n) {
-      return K.api("/video/reel?parts=1&name=" + encodeURIComponent(t.name) + (at > 0 ? "&from=" + at : "")).then(function (b) {
+      return K.api("/video/reel?parts=1&name=" + encodeURIComponent(t.name) + (at > 0 ? "&from=" + at : "") + window.HeresyJobs.by(!n)).then(function (b) {
         need();
         if (b.__status === 202) { if (n > 200) throw new Error(tr("the timing did not come")); return wait(1000).then(function () { return ask(n + 1); }); }
         var p = (b.parts || [])[0] || b.at;

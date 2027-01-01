@@ -25,6 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+import take_audio  # noqa: E402
 import winx  # noqa: E402
 TAKES = {"ru": "20261203-233033-4-6b", "en": "20261118-093125-neon-rivers-running-through-the-night", "uk": ""}   # "": the first take in that language with its voice split
 SEEDS = (351701, 351702, 351703)
@@ -149,7 +150,7 @@ def show(out):
     (out / "watch").mkdir(exist_ok=True)
     made = []
     for p in job["phrases"]:
-        sound = ["-ss", str(p["t0"]), "-t", "5.17", "-i", str(ROOT / "outputs" / p["take"] / "audio.wav")]
+        sound = ["-ss", str(p["t0"]), "-t", "5.17", "-i", str(take_audio.need(ROOT / "outputs" / p["take"]))]
         for x in [x for x in job["films"] if x["phrase"] == p["id"] and (out / (x["id"] + ".mp4")).is_file()]:
             to = out / "watch" / (x["id"] + ".mp4")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(out / (x["id"] + ".mp4")), *sound, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", str(to)], check=True)

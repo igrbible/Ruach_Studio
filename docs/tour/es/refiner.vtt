@@ -1,0 +1,193 @@
+WEBVTT
+Kind: captions
+Language: es
+Title: El Pulidor
+Voice: refiner.opus
+
+NOTE title: El Pulidor
+
+room
+00:00:00.000 --> 00:00:05.048
+Este es el Pulidor, donde una canción terminada recibe su brillo.
+
+room.2
+00:00:05.468 --> 00:00:12.937
+Aquí escuchas de cerca, arreglas lo que molesta al oído y llevas la canción al volumen de un disco acabado.
+
+room.3
+00:00:13.357 --> 00:00:23.026
+Y en esta sala puedes ser valiente. Tu canción misma no cambia nunca. Todo lo que hagas aquí se convierte en un archivo nuevo a su lado.
+
+NOTE title: Lo que entra y lo que sale
+
+links
+00:00:23.776 --> 00:00:37.616
+Las canciones llegan aquí desde el Músico. Pulsa allí el botón derecho del ratón sobre una canción de la lista y elige «Pulir», cerca del principio de su menú. Eso trae la canción a esta sala.
+
+links.2
+00:00:38.036 --> 00:00:48.222
+Una canción de fuera también es bienvenida. La caja «Importar una pista» toma un archivo de sonido normal y lo convierte en una de las tuyas.
+
+links.3
+00:00:48.642 --> 00:00:54.085
+Lo que haces aquí se queda con su canción, y puedes descargarlo en cualquier momento.
+
+NOTE title: Elige una canción
+
+pick
+00:00:54.835 --> 00:01:00.969
+Primero elige qué vas a pulir. Para eso está la lista de la derecha, y basta con un clic.
+
+pick.2
+00:01:01.389 --> 00:01:11.350
+En esta sala solo muestra las canciones que ya has pulido. Si parece vacía, pulsa arriba «Pulidas», y aparecerán también las demás.
+
+NOTE title: La mesa
+
+canvas
+00:01:12.100 --> 00:01:23.959
+Esta es tu mesa. Casi cada caja que hay en ella es un paso: una quita un zumbido metálico, otra separa la canción, una tercera ajusta su volumen.
+
+canvas.2
+00:01:24.379 --> 00:01:30.146
+Haz clic en una caja, y se abre. Ciérrala, y estás otra vez en la mesa.
+
+canvas.3
+00:01:30.566 --> 00:01:49.503
+Hay muchas cajas, pero cinco hacen casi todo el bien, y esas las visitaremos. Las demás pueden esperar a una tarde de lluvia: «Letra» comprueba si las palabras se cantaron como las escribiste, y «Pasarela digital» da a una canción el color de la cinta o del vinilo.
+
+NOTE title: Mira antes de arreglar
+
+look
+00:01:50.253 --> 00:02:02.892
+Un buen médico primero mira. La caja «Artefactos» busca defectos en el sonido: un tono que se queda colgado, chasquidos, un crujido donde suena demasiado fuerte.
+
+look.2
+00:02:03.312 --> 00:02:14.350
+Pulsa «Inspeccionar», y recibes una lista de lo que ha encontrado. Donde hay un tiempo junto a un defecto, púlsalo, y oirás ese punto exacto.
+
+look.3
+00:02:14.770 --> 00:02:20.582
+Si nada de eso te molesta, déjalo estar. La última palabra la tiene tu oído.
+
+NOTE title: El brillo metálico
+
+debuzz
+00:02:21.332 --> 00:02:28.824
+Las canciones hechas aquí tienen a veces un fino temblor metálico en los agudos, como papel de aluminio que vibra.
+
+debuzz.2
+00:02:29.244 --> 00:02:36.661
+«Antizumbido» lo quita. La fuerza ya está puesta en el ochenta por ciento, y es un buen sitio para dejarla.
+
+debuzz.3
+00:02:37.081 --> 00:02:43.918
+Con una canción hecha en el Estudio, empieza por este paso. Una pista de fuera no lo necesita.
+
+NOTE title: Separar la canción
+
+stems
+00:02:44.668 --> 00:02:49.880
+Aquí una canción se separa en stems. Un stem es una parte sola.
+
+stems.2
+00:02:50.300 --> 00:03:12.722
+Para empezar bastan cuatro: la voz, la batería, el bajo y todo lo demás. Con ocho se separan además la voz principal de los coros, y la guitarra, el piano y los vientos entre sí. Para eso el Estudio necesita modelos adicionales, y si aún no están aquí, te dice de dónde traerlos.
+
+stems.3
+00:03:13.142 --> 00:03:18.068
+Si ya has quitado el zumbido, elige primero ese archivo, en «Origen».
+
+stems.4
+00:03:18.488 --> 00:03:30.307
+En una buena tarjeta gráfica tarda varios minutos. Después puedes subir la voz, calmar la batería, o quedarte solo con la música y cantar tú encima.
+
+NOTE title: Un poco más de aire
+
+upscale
+00:03:31.057 --> 00:03:41.366
+A veces una canción suena como si tuviera encima una manta fina. «Reescalado» dibuja de nuevo la parte más alta del sonido, y el aire vuelve.
+
+upscale.2
+00:03:41.786 --> 00:03:51.558
+Lo que queda por debajo sigue como estaba. Empieza con «Sutil», la opción más suave, y elige la mejor de las dos variantes que recibes.
+
+upscale.3
+00:03:51.978 --> 00:03:57.431
+Se toma su tiempo. Si la canción ya es bastante brillante, pasa de largo.
+
+NOTE title: El último toque
+
+remaster
+00:03:58.181 --> 00:04:08.300
+«Remasterizar» suele venir casi al final. Limpia un poco la canción y la lleva más o menos al volumen con el que suenan los servicios de streaming.
+
+remaster.2
+00:04:08.720 --> 00:04:13.929
+Si su origen es un juego de stems, de paso equilibra la voz y los instrumentos.
+
+remaster.3
+00:04:14.349 --> 00:04:31.906
+Hay aquí una casilla que merece una mirada: «432 Hz». Está encendida desde el principio, y hace que toda la canción sea un pelo más grave y más lenta. Si alguien va a tocar encima con un instrumento afinado, quítala.
+
+NOTE title: Caminos ya hechos
+
+way
+00:04:32.656 --> 00:04:41.414
+No hace falta pulsar los pasos uno por uno. Una cadena de pasos se llama camino, y aquí eliges uno ya preparado.
+
+way.2
+00:04:41.834 --> 00:05:02.559
+«Pulido rápido» quita el zumbido y ajusta el volumen. El que se llama «Canción: stems y remasterización» es más a fondo: separa la canción en ocho stems, la arregla y la vuelve a montar. Tarda más, y necesita esos modelos adicionales.
+
+way.3
+00:05:02.979 --> 00:05:06.681
+Para tu primerísima canción, toma «Pulido rápido».
+
+NOTE title: Recorre el camino
+
+run
+00:05:07.431 --> 00:05:15.377
+Luego pulsa este botón, y los pasos van solos, uno detrás de otro. Brilla la caja a la que le toca.
+
+run.2
+00:05:15.797 --> 00:05:21.875
+No hace falta que esperes a su lado. Vete a otra sala, escribe la próxima canción.
+
+NOTE title: Lo que salió de ahí
+
+tree
+00:05:22.625 --> 00:05:38.834
+Todo lo hecho a partir de la canción se reúne aquí, como las ramas de un árbol. El original está arriba, y cada versión tiene su propio reproductor y un botón que la descarga, con el tipo de archivo escrito encima, como FLAC.
+
+tree.2
+00:05:39.254 --> 00:05:49.693
+Pulsa «Comparar todas», y suenan en una sola ventana. Pasa de una a otra en mitad de una frase, y oirás al instante qué ha cambiado.
+
+tree.3
+00:05:50.113 --> 00:05:58.255
+Un aviso. Lo más fuerte siempre parece mejor al principio. Pregúntate cuál te gustaría volver a oír mañana.
+
+NOTE title: Un camino tuyo
+
+own
+00:05:59.005 --> 00:06:11.502
+Cuando ya conozcas los pasos, puedes trazar tu propio camino. Tira de un cable desde el punto de una caja hasta el punto de la siguiente, y el sonido irá en ese orden.
+
+own.2
+00:06:11.922 --> 00:06:16.254
+Un clic en un cable lo corta. Control y Z lo devuelven.
+
+own.3
+00:06:16.674 --> 00:06:21.603
+Con esto no hay ninguna prisa. Muchas canciones nunca lo necesitan.
+
+NOTE title: Y ahora, ¿adónde?
+
+bye
+00:06:22.353 --> 00:06:36.157
+Este es el Pulidor. Elige una canción, dale un pulido rápido, compara, y quédate con la versión que más te guste. A veces es el original, y también esa es una buena respuesta.
+
+bye.2
+00:06:36.577 --> 00:06:46.213
+Hay una caja que merece su propia visita, el DAW. Allí mezclas las partes de la canción con tus propias manos. ¿Miramos dentro?

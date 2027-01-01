@@ -33,6 +33,10 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+import failwords
+import jobtable
+
+import take_audio
 
 RATE = 48000
 SET = "derived/stems-project"
@@ -174,27 +178,34 @@ def _pad(f, fi, frames):
     os.replace(tmp, f)
 
 
-def grow(d, seconds):
-    """The project grown to hold `seconds` (to the end of that bar when it was made in bars): its silence and every sound of its tree of its
-    length and rate (the lanes, their versions, its mixes) padded with silence to the new end, so each stays of the project's length; its meta, its
-    block and its peaks follow. Nothing when it is long enough already. lab.py calls it only while nothing runs on the take."""
-    d = Path(d)
+def grows_to(d, seconds):
+    """What grow() would make of the project, nothing changed: (its block, its sound, the rate, the frames it has, the frames it would have, its bars)."""
     p = of(d)
     if not p:
         raise ValueError("only a DAW project grows: a take keeps its length")
-    src = d / "audio.wav"
+    src = Path(d) / "audio.wav"
     info = sf.info(str(src))
     rate, old = info.samplerate, info.frames
-    want = float(seconds)
+    want, bars = float(seconds), None
     if p.get("bars"):
         bar = bar_seconds(p["bpm"], p["num"], p["den"])
         bars = max(int(p["bars"]), int(math.ceil(want / bar - 1e-6)))
         want = bars * bar
     if want <= old / rate + 1e-3:
-        return {"grown": False, "seconds": round(old / rate, 3)}
+        return p, src, rate, old, old, bars
     if want > MAX_S:
         raise ValueError(f"the project would grow past an hour ({want / 60:.0f} minutes)")
-    frames = int(round(want * rate))
+    return p, src, rate, old, int(round(want * rate)), bars
+
+
+def grow(d, seconds):
+    """The project grown to hold `seconds` (to the end of that bar when it was made in bars): its silence and every sound of its tree of its
+    length and rate (the lanes, their versions, its mixes) padded with silence to the new end, so each stays of the project's length; its meta, its
+    block and its peaks follow. Nothing when it is long enough already. lab.py calls it only while nothing runs on the take."""
+    d = Path(d)
+    p, src, rate, old, frames, bars = grows_to(d, seconds)
+    if frames <= old:
+        return {"grown": False, "seconds": round(old / rate, 3)}
     tree = sorted(x for x in (d / "derived").rglob("*") if x.suffix.lower() in SOUNDS and x.is_file()
                   and not any(q.name.endswith(".part") for q in x.relative_to(d).parents))
     n = 0
@@ -251,9 +262,7 @@ def audio_lane(d, filename, body, grow=None, voice=None):
     …how it followed this one}: named so, and the manifest keeps it."""
     import upload_guard
     d = Path(d)
-    src = next((d / f for f in ("audio.wav", "audio.flac") if (d / f).is_file()), None)
-    if src is None:
-        raise FileNotFoundError("the take has no audio.wav to lay the lane against")
+    src = take_audio.need(d)                             # HERESY 3571
     head = upload_guard.inspect(body)                   # WAV, FLAC, OGG, MP3 or a phone's M4A, AAC, 3GP, AMR by its bytes, never by its name
     rate = sf.info(str(src)).samplerate
     with tempfile.TemporaryDirectory(prefix="audiolane-") as tmp:
@@ -263,13 +272,14 @@ def audio_lane(d, filename, body, grow=None, voice=None):
         p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(kept), "-t", str(int(MAX_S) + 1)] + down + ["-ar", str(rate), "-c:a", "pcm_f32le", str(wav)],
                            capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
         if p.returncode != 0:
-            raise ValueError("ffmpeg could not read it: " + ((p.stderr or "").strip().splitlines() or ["?"])[-1][-200:])
+            raise ValueError("ffmpeg could not read it: " + failwords.cause(p.stderr, "?", code=p.returncode))
         x, _ = sf.read(str(wav), dtype="float32", always_2d=True)
     x = np.repeat(x[:, :1], 2, axis=1) if x.shape[1] == 1 else x[:, :2]   # a mono file at its own level on both sides, as the DAW plays one
     if not len(x):
         raise ValueError("the file holds no sound")
     secs = len(x) / rate
     grown = None
+    jobtable.lands()                                    # HERESY 3573: the last work of a job that lays a voice (3486): a Stop up to here changes nothing
     if of(d) and secs > sf.info(str(src)).frames / rate + 1e-3:
         if secs > MAX_S:
             raise ValueError(f"a file of an hour at most in a project ({secs / 60:.0f} minutes)")

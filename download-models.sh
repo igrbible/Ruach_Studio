@@ -52,7 +52,7 @@ for f in "${files[@]}"; do
     # HERESY 2330: the repo's models/ is flat; the file lands in its room, through models/.incoming/ (the downloader's records stay there)
     new=$(rs_new_of "$f"); dir=$(dirname "$ROOT/$new")
     if hf_complete "$REPO" "$REV" "$dir" --strip "${f%/*}/" --files "$f" >/dev/null; then
-        echo "${G}have${X}      $new  ${D}$(du -h "$ROOT/$new" | cut -f1)${X}"
+        echo "${G}have${X}      $new  ${D}$(du -hL "$ROOT/$new" | cut -f1)${X}"
         skipped=$((skipped + 1))
         continue
     fi
@@ -64,7 +64,7 @@ for f in "${files[@]}"; do
     fi
     # the downloader's exit status is not proof: check the file itself
     if hf_complete "$REPO" "$REV" "$dir" --strip "${f%/*}/" --files "$f" >/dev/null; then
-        echo "${G}done${X}      $new  ${D}$(du -h "$ROOT/$new" | cut -f1)${X}"
+        echo "${G}done${X}      $new  ${D}$(du -hL "$ROOT/$new" | cut -f1)${X}"
         got=$((got + 1))
     else
         echo "${R}failed${X}    $new"
@@ -75,5 +75,5 @@ done
 secs=$(( $(date +%s) - start ))
 echo
 echo "${B}models${X}  downloaded ${G}$got${X}  already here ${skipped}  failed $([ "$failed" -gt 0 ] && echo "$R")$failed${X}  in ${secs}s"
-echo "        folder $(du -sh "$RS_MODELS" | cut -f1), disk free $(df -h "$ROOT" | awk 'NR==2 {print $4}')"
+echo "        folder $(du -shL "$RS_MODELS" | cut -f1), disk free $(df -h "$ROOT" | awk 'NR==2 {print $4}')"
 [ "$failed" = 0 ]

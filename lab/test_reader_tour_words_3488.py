@@ -12,7 +12,6 @@ from pathlib import Path
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
 TOUR = ROOT / "docs" / "tour"
 KINDS = {".opus": (b"OggS",), ".ogg": (b"OggS",), ".mp3": (b"ID3", b"\xff"), ".m4a": ()}   # as lab.py names them under /guide/; how each begins
-WHOLE = ("en", "ru")   # the languages the whole tour is told in
 SLACK = 0.05   # a recording's cues may touch: the next begins this much before the last one ends, no more
 # a language's words that stay out of the guide, as check-i18n keeps them out of the page; the Studio's name is written with its capital
 BANNED = [(("ru", "uk", "be"), r"\b(?:за|пере|раз|об|со|по|вы|до|от|под|при|на|не)?(?:раб|роб)\w*", re.I), (("el",), r"\w*δουλ\w*", re.I), (("ru",), r"\bстуди[яиюейё]\w*", 0), (("en",), r"\bstudio\b", 0)]
@@ -65,7 +64,8 @@ def read(f):
     return {"head": {k.lower(): v for k, v in head.items()}, "cues": cues}
 
 
-rooms = json.loads((TOUR / "rooms.json").read_text(encoding="utf-8"))["rooms"]
+doc = json.loads((TOUR / "rooms.json").read_text(encoding="utf-8"))
+rooms, WHOLE = doc["rooms"], tuple(doc.get("whole") or ())   # whole: the languages with every room; in any other the page says so first and offers English
 told = {r["id"]: [s["id"] for s in r["steps"]] for r in rooms if r.get("steps")}
 wrong = [f"a room twice: {i}" for i in {r["id"] for r in rooms} if [r["id"] for r in rooms].count(i) > 1]
 wrong += [f"{r}: a step twice: {i}" for r, ids in told.items() for i in sorted(set(ids)) if ids.count(i) > 1]
@@ -80,7 +80,11 @@ check(f"rooms.json: {len(told)} rooms told, {sum(map(len, told.values()))} steps
 
 langs = sorted(p.name for p in TOUR.iterdir() if p.is_dir())
 check("English is there, which every other language falls back on", [] if "en" in langs else ["no docs/tour/en"])
+full = sorted(l for l in langs if all((TOUR / l / (r + ".vtt")).is_file() for r in told))
+check("rooms.json says which languages are whole: " + ", ".join(WHOLE), [] if sorted(WHOLE) == full else [f"whole says {sorted(WHOLE)}, every room is there in {full}"])
 voices = []
+packs = TOUR / "voices.json"
+PACKS = {l: {x["name"] for x in p["files"]} for l, p in json.loads(packs.read_text(encoding="utf-8"))["packs"].items()} if packs.is_file() else {}
 for l in langs:
     wrong, total, spoken, here = [], 0.0, 0, 0
     wrong += [f"{l}/{f.name}: no such room in rooms.json" for f in sorted((TOUR / l).glob("*.vtt")) if f.stem not in told]
@@ -122,6 +126,8 @@ for l in langs:
             p = TOUR / l / v
             if not v or "/" in v or "\\" in v or Path(v).suffix.lower() not in KINDS:
                 wrong.append(f"{at}: Voice «{v}» is not the name of a recording beside it ({', '.join(KINDS)})")
+            elif not p.is_file() and v in PACKS.get(l, ()):   # HERESY 3589: a voice fetched when it is asked for; its size and sum are held by test_tour_voice_3589.py
+                pass
             elif not p.is_file():
                 wrong.append(f"{at}: Voice «{v}», and no such file beside it")
             else:

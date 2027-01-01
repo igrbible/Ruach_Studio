@@ -411,10 +411,9 @@
         if (x) { S.ab = null; load(x.name, x.bank || "", true).then(function () { var f = W && W.win.querySelector(".ptq-inst"); if (f) f.focus(); }); }
       }
       function key(e) {
-        if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); close(); }
-        else if (e.key === "Enter" && document.activeElement === find) { var f = list.querySelector(".ptq-b-p"); if (f) { e.preventDefault(); pick(f.dataset.k); } }
+        if (e.key === "Enter" && document.activeElement === find) { var f = list.querySelector(".ptq-b-p"); if (f) { e.preventDefault(); pick(f.dataset.k); } }
       }
-      window.addEventListener("keydown", key, true);
+      window.addEventListener("keydown", key, true); RuachEsc.on(el, close);
       el.addEventListener("click", function (e) {
         var b = e.target.closest(".ptq-b-p"), i = e.target.closest(".ptq-b-i");
         if (b) pick(b.dataset.k); else if (i) inst(i.dataset.i); else if (e.target.closest(".ptq-b-close")) close();
@@ -423,17 +422,9 @@
       inst(at);
       find.focus();
     }
-    function onKey(e) {                               // Esc closes the window, unless it is meant for what is open over it
-      if (e.key !== "Escape" || !W || W.back.querySelector(".ptq-browse")) return;
-      var a = document.activeElement;
-      if (a && a !== document.body && !W.back.contains(a)) return;
-      e.stopImmediatePropagation(); e.preventDefault();
-      close();
-    }
     function close() {
       if (!W) return;
       if (S.soon) write();
-      window.removeEventListener("keydown", onKey, true);
       var w = W; W = null;
       w.back.remove();
       if (w.from && w.from.focus && document.contains(w.from)) w.from.focus();
@@ -449,7 +440,7 @@
       document.body.appendChild(veil);
       W = { back: veil, win: win, from: document.activeElement };
       veil.addEventListener("mousedown", function (e) { if (e.target === veil) close(); });
-      window.addEventListener("keydown", onKey, true);
+      RuachEsc.on(veil, close);
       win.addEventListener("input", function (e) {
         var id = e.target.dataset && e.target.dataset.ptqIn;
         if (!id || e.target.type === "checkbox" || e.target.tagName === "SELECT") return;

@@ -7,12 +7,15 @@ A file Hugging Face does not give comes from the second channels (heresy/hf-chan
     python launcher/fetch_models.py                  the whole of YuE2 (HERESY 2952): the Studio's default backbone (HERESY 3140: YuE2-RS-FTW-4.6B
                                                      at Q8_0, Q6_K for a card that takes Q6_K, from its own repo once heresy/hf-revisions.txt pins it;
                                                      RS-TW 2.0x0.75 before) and m-a-p's own at this card's quant, m-a-p's Standard decoder and ours
-                                                     (RS x3 v1), the transcriber (SheetSage2
+                                                     (RS x3 v2), the transcriber (SheetSage2
                                                      with MERT, F32) and its Refined mode (anime-song's, CC BY-NC 4.0)
                                                      (HERESY 3535: an AMD or Intel card's, by its memory, where the Vulkan engine sees it)
     python launcher/fetch_models.py --quant Q8_0     another quant: BF16, Q8_0, Q6_K, Q5_K_M (m-a-p's own: no fine-tune at it)
     python launcher/fetch_models.py --transcriber-only   the transcriber and its Refined mode alone (Engine -> Models on Windows without
                                                      Git for Windows); --transcriber is kept and changes nothing: the transcriber always comes
+    python launcher/fetch_models.py --set song       HERESY 3539: only what a song needs (the Studio's default backbone and the two decoders), or
+                                                     --set all, the whole of YuE2; with neither, the question offers both and the answer is kept
+                                                     (user/model-set), so an update never brings what was left out
     python launcher/fetch_models.py --plan | --yes   the plan alone | no question
 Exit 0 when every planned file is here, 5 when not asked for, 1 when a download failed; asked by the install in a folder that has a model to sing
 with already, 0 in all three (HERESY 3547).
@@ -154,6 +157,17 @@ def parts_in(folder):
     return out
 
 
+def xet_heard():
+    """HERESY 3595: what Xet says it has received, by its own log (tools/hf_guard.py's XetHeard, 3224), from now on; None where that cannot be read"""
+    try:
+        if str(ROOT / "tools") not in sys.path:
+            sys.path.insert(0, str(ROOT / "tools"))
+        import hf_guard
+        return hf_guard.XetHeard(os.path.join(os.environ.get("HF_XET_CACHE") or str(ROOT / "tmp" / "hf" / "xet"), "logs"))
+    except Exception:  # noqa: BLE001 - the bytes on disk alone, as before
+        return None
+
+
 def ticker(part, size, stop, out=None, every=2.0, line_every=60.0):
     """HERESY 2931 (the 2.1.0-rc1 Windows soak: the backbone's 2.6 GB came with no sign for minutes, a window that looks hung): while a file
     comes, how much of it is here, from the size of the downloader's unfinished part (hf_guard's .ruach-part, its *.incomplete). In a
@@ -162,12 +176,16 @@ def ticker(part, size, stop, out=None, every=2.0, line_every=60.0):
     beside it for the next run (the VM's 25.11.2026 run said «21 MB of 2 KB (922636%)» for ep317's yaml beside its cut-short ckpt).
     HERESY 2986: over a folder (hf_guard's .ruach-part, which every file models/.incomplete/ takes in shares) only the parts this download makes
     or adds to count; another file's part kept there from a run cut short stays as it was and is left out (the check of 2984 saw the twin's
-    hf_guard route say «4 MB of 22 KB (15946%)»)."""
+    hf_guard route say «4 MB of 22 KB (15946%)»).
+    HERESY 3595 (the rehearsal in Windows, 31.12.2026: «8 MB of 2.6 GB (0%)» for minutes, till the file was whole, and the day before a person took that
+    for a dead line and broke it off): Xet keeps what comes out of its order in memory first, so over a folder what it has received counts too, the
+    larger of the two; the last hundredth is said only by the disk."""
     out = out or sys.stdout
     tty = out.isatty()
     said, last = False, 0.0
     one = str(part).endswith(".incomplete")
     before, moving = ({} if one else parts_in(part)), set()
+    heard = None if one else xet_heard()
     while not stop.wait(every):
         got = 0
         if one:
@@ -179,6 +197,11 @@ def ticker(part, size, stop, out=None, every=2.0, line_every=60.0):
             if f in moving or before.get(f) != n:      # made or added to while this download runs
                 moving.add(f)
                 got += n
+        if heard:
+            try:
+                got = max(got, min(heard.bytes() or 0, size * 99 // 100))
+            except Exception:  # noqa: BLE001
+                heard = None
         if not got:
             continue
         line = f"          {hs(got)} of {hs(size)}" + (f" ({100 * got // size}%)" if size else "")
@@ -195,17 +218,80 @@ def ticker(part, size, stop, out=None, every=2.0, line_every=60.0):
         out.flush()
 
 
-def main(argv):
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--quant", choices=("BF16", "Q8_0", "Q6_K", "Q5_K_M"))
-    ap.add_argument("--transcriber", action="store_true")       # HERESY 2952: the transcriber always comes; kept so older lines still run
-    ap.add_argument("--transcriber-only", action="store_true")
-    ap.add_argument("--plan", action="store_true")
-    ap.add_argument("--yes", "-y", action="store_true")
-    ap.add_argument("--no-nvidia", action="store_true")          # HERESY 3535: the install without an NVIDIA card: the AMD or Intel card's memory asked
-    ap.add_argument("--in-install", action="store_true")         # HERESY 3302: asked by the install (setup_win.py), for the words of a «no»
-    a = ap.parse_args(argv)
-    quant = a.quant or (mac_quant() if sys.platform == "darwin" else card_quant(not a.no_nvidia))
+# HERESY 3539 (the first start in two buttons, «Sing now» and «Everything»): the answer is kept in user/model-set, «song» or «all». Everything is the
+# whole of YuE2 (HERESY 2952). What «song» leaves out (m-a-p's own backbone, the transcriber, its Refined mode) is fetched from the room that wants it
+SETS = ("song", "all")
+NOT_NOW = {True: "not downloaded: the Studio cannot sing without them. Start Ruach Studio again when you want them: the install goes on from here and asks again",
+           False: "not downloaded: run this again, or Engine -> Models in the Studio, when you want them"}
+SET_FILE = ROOT / "user" / "model-set"
+
+
+def kept_set():
+    try:
+        s = SET_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    return s if s in SETS else ""
+
+
+def keep_set(s):
+    try:
+        SET_FILE.parent.mkdir(parents=True, exist_ok=True)
+        SET_FILE.write_text(s + "\n", encoding="utf-8")
+    except OSError as e:
+        print(f"the choice could not be kept ({e}): the next start asks again")
+
+
+def wanted(rows, only=None):
+    """the rows to download, and their bytes: of the pack «song» alone where only says so"""
+    r = [x for x in rows if x[0] in ("get", "changed") and (only != "song" or x[6] == "song")]
+    return r, sum(x[1] for x in r)
+
+
+def minutes(n):
+    """how long n bytes take at 100 Mbit/s, in whole minutes"""
+    return max(1, round(n * 8 / 100e6 / 60))
+
+
+def ask_set(song, whole, free, small=False):
+    """the question with both sets, each with its size and its time: «song», «all», or None (not now)"""
+    room = free < 0 or free >= whole * 1.05
+    ours = "m-a-p's YuE2-3B, small enough for this computer, and the decoders" if small else "the Studio's own model and its decoders"
+    print("What shall come now? (the minutes are at 100 Mbit/s)")
+    print(f"  1  Sing now     {hs(song):>8}, about {minutes(song)} min: {ours}. Every song from words, its score, your LoRAs")
+    print(f"  2  Everything   {hs(whole):>8}, about {minutes(whole)} min: that, and covers and scores from a recording" + ("" if small else ", and m-a-p's own YuE2-3B beside ours")
+          + ("" if room else " (no room for it on this disk)"))
+    print("  n  Not now")
+    print("What you leave out says so in its room, with a button that fetches it.")
+    while True:
+        a = input("1, 2 or n? [1] ").strip().lower()
+        if a in ("", "1", "y", "yes", "д", "да"):
+            return "song"
+        if a == "2" and room:
+            return "all"
+        if a in ("n", "no", "н", "нет"):
+            return None
+
+
+def first_sets():
+    """launcher/first-sets.tsv anew, from the pinned lists: its comment kept, a line a quant"""
+    f = Path(__file__).with_name("first-sets.tsv")
+    head = [x for x in f.read_text(encoding="utf-8").splitlines() if x.startswith("#")]
+    out = []
+    for q in ("BF16", "Q8_0", "Q6_K", "Q5_K_M"):
+        rows, _ = plan(entries_for(q))
+        if not rows or any(r[0] == "gone" for r in rows):
+            print(f"{q}: the pinned lists could not be read whole, first-sets.tsv is left as it is")
+            return 1
+        s = [r for r in rows if r[6] == "song"]
+        out.append(f"{q}\t{len(s)}\t{sum(r[1] for r in s)}\t{len(rows)}\t{sum(r[1] for r in rows)}")
+    f.write_text("\n".join(head + out) + "\n", encoding="utf-8")
+    print("\n".join(out))
+    return 0
+
+
+def entries_for(quant, transcriber_only=False):
+    """what an install at this quant wants, a line a file: (repo, revision, path, folder, pack), the pack «song» what a song needs"""
     v2r, ftr, ftwr = rev(V2), rev(FT), rev(FTW)
     entries = []
     # HERESY 2952 (Viktor 23.11.2026, after a tester's «Cover or Remix» stayed dead on Windows: «и под Линь и под наши форки Винды и мака в базовые скачивания включи полный набор всех моделей бекбона YuE2»; asked what the whole set is, «Весь YuE2»):
@@ -216,7 +302,7 @@ def main(argv):
     if refr != "main":
         rest += [(V2, refr, p, ".", "yue2") for p in ("models/SheetSage2-Refined-F16.gguf", "models/SheetSage2-Refined/LICENSE",
                                                      "models/SheetSage2-Refined/NOTICE.md")]   # paths: repo
-    if a.transcriber_only:
+    if transcriber_only:
         entries = rest
     elif quant != "Q5_K_M":
         # HERESY 3140: the Studio's default, the 4.6B at its quant, once its repo is pinned here (a repo of ours comes only at a pin our
@@ -231,23 +317,77 @@ def main(argv):
             if rows and rows[0][0] != "gone":
                 entries.append((FT, ftr, f"YuE2-3B-{m}-{quant}.gguf", "models", "song"))
                 break
-    if not a.transcriber_only:
+    if not transcriber_only:
         if not entries:
             entries.append((V2, v2r, f"models/YuE2-3B-{quant}.gguf", ".", "song"))   # paths: repo
         entries += [(V2, v2r, "models/YuE2-Vae-F32.gguf", ".", "song"),             # paths: repo
-                    (FT, ftr, "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf", ".", "song")]
+                    (FT, ftr, "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf", ".", "song")]   # HERESY 3597: x3 v2, the Studio's decoder (v1 before 2.2.4)
         entries += [(V2, v2r, f"models/YuE2-3B-{quant}.gguf", ".", "yue2")] + rest   # paths: repo
+    return entries
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--quant", choices=("BF16", "Q8_0", "Q6_K", "Q5_K_M"))
+    ap.add_argument("--transcriber", action="store_true")       # HERESY 2952: the transcriber always comes; kept so older lines still run
+    ap.add_argument("--transcriber-only", action="store_true")
+    ap.add_argument("--set", choices=SETS, default="")           # HERESY 3539
+    ap.add_argument("--first-sets", action="store_true")
+    ap.add_argument("--plan", action="store_true")
+    ap.add_argument("--yes", "-y", action="store_true")
+    ap.add_argument("--no-nvidia", action="store_true")          # HERESY 3535: the install without an NVIDIA card: the AMD or Intel card's memory asked
+    ap.add_argument("--in-install", action="store_true")         # HERESY 3302: asked by the install (setup_win.py), for the words of a «no»
+    a = ap.parse_args(argv)
+    if a.first_sets:
+        return first_sets()
+    quant = a.quant or (mac_quant() if sys.platform == "darwin" else card_quant(not a.no_nvidia))
+    entries = entries_for(quant, a.transcriber_only)
     rows, (get_bytes, get_files, free) = plan(entries)
+    # HERESY 3539: two sets, where the choice is one: the song's files, and the rest of YuE2 beside them
+    song, song_bytes = wanted(rows, "song")
+    chosen = a.set or kept_set()
+    two = not a.transcriber_only and 0 < len(song) < get_files and not chosen
+    if chosen == "song" and not a.transcriber_only:
+        left = get_bytes - song_bytes
+        rows, get_bytes, get_files = [x for x in rows if x[6] == "song"], song_bytes, len(song)
+        if left:
+            print(f"left out, as you chose: the rest of YuE2, {hs(left)}: each part says so in its room, with a button that fetches it")
     print(f"Ruach Studio needs these files (the backbone at {quant}):")
     for st, size, repo, r, path, base, pack in rows:
         print(f"  {st:8} {hs(size):>8}  {path}")
     print(f"to download: {get_files} file(s), {hs(get_bytes)}" + (f"; free on this disk: {hs(free)}" if free >= 0 else ""))
-    if a.plan or not get_files:
+    if two:
+        print(f"to sing now: {len(song)} file(s), {hs(song_bytes)}")
+    if a.plan:
+        return 0
+    if a.set and not a.transcriber_only:
+        keep_set(a.set)
+    if not get_files:
         return 0
     # HERESY 3547: an update whose bigger model does not come (a «no», a full disk, a broken line) stops no Studio that has a model to sing with:
-    # the launchers start nothing after any other code than 0. The Standard decoder is the one launcher/start.py cannot start without
+    # the launchers start nothing after any other code than 0. The Standard decoder is the one launcher/start.py cannot start without. It holds for
+    # both questions, the one with two sets (3539) and the plain one
     can_sing = a.in_install and full(paths.at(paths.ENGINE_VAE, ROOT) / "YuE2-Vae-F32.gguf") and any(full(f) for f in paths.backbones(ROOT))
     goes_on = "the Studio goes on with the model that is here; the rest is in Engine -> Models when you want it"
+
+    def not_now(asked):
+        """nothing comes: a «no» (asked), or nobody to ask; the exit code"""
+        if can_sing:
+            print(f"{'not downloaded' if asked else 'nobody to ask'}: {goes_on}")
+        elif asked:
+            print(NOT_NOW[bool(a.in_install)])
+        return 0 if can_sing else 5
+    if two and not a.yes:
+        try:
+            pick = ask_set(song_bytes, get_bytes, free, quant == "Q5_K_M")   # HERESY 3595: no model of ours at Q5_K_M
+        except EOFError:
+            return not_now(False)
+        if pick is None:
+            return not_now(True)
+        keep_set(pick)
+        if pick == "song":
+            rows, get_bytes, get_files = song, song_bytes, len(song)
+        a.yes = True
     if free >= 0 and free < get_bytes * 1.05:
         print("not enough free disk for them: nothing downloaded" + (f"; {goes_on}" if can_sing else ""))
         return 0 if can_sing else 1
@@ -256,16 +396,9 @@ def main(argv):
             if input("Download them now? [Y/n] ").strip().lower() not in ("", "y", "yes", "д", "да"):
                 # HERESY 3302 (the 2.1.2 Windows VM round 3: «or Engine -> Models in the Studio» said where the user could not go, as the Studio
                 # does not start without the models a song needs): in the install, how its next start goes on with them
-                if can_sing:
-                    print(f"not downloaded: {goes_on}")
-                    return 0
-                print("not downloaded: the Studio cannot sing without them. Start Ruach Studio again when you want them: the install goes on "
-                      "from here and asks again" if a.in_install else "not downloaded: run this again, or Engine -> Models in the Studio, when you want them")
-                return 5
+                return not_now(True)
         except EOFError:
-            if can_sing:
-                print(f"nobody to ask: {goes_on}")
-            return 0 if can_sing else 5
+            return not_now(False)
     incoming = Path(paths.at(paths.INCOMING, ROOT))
     failed = 0
     for st, size, repo, r, path, base, pack in rows:

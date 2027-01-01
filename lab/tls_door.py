@@ -58,7 +58,8 @@ def opt(name, default):
 
 
 PORT = int(opt("--port", os.environ.get("RUACH_TLS_PORT", "7443")))
-TO_HOST, TO_PORT = opt("--to", "127.0.0.1:" + os.environ.get("PORT", "7777")).rsplit(":", 1)
+# HERESY 3574 (A-58): the Studio's port by its own name first; it was read from PORT alone, so a Studio on another port had a door to 7777, whoever's that was
+TO_HOST, TO_PORT = opt("--to", "127.0.0.1:" + (os.environ.get("YUE2CPP_PORT") or os.environ.get("PORT") or "7777")).rsplit(":", 1)
 TO_PORT = int(TO_PORT)
 
 

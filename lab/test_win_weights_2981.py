@@ -22,6 +22,7 @@ weights._bash = lambda: None
 check(weights.parts_of(KIT)["transcriber"] == "2.9 GB", "no bash: the transcriber's part says 2.9 GB, what fetch_models.py brings")
 check(weights._bytes(weights.parts_of(KIT)["transcriber"]) == 2_900_000_000, "no bash: the progress expects 2.9 GB")
 weights._bash = lambda: "/usr/bin/bash"
+weights._left_out = lambda kit: False               # HERESY 3539: a kit with the transcriber here (test_first_start_3539.py has the one without)
 check(weights.parts_of(KIT)["transcriber"] == "1.0 GB", "with bash: the transcriber's part keeps fetch-heresy.sh's 1.0 GB (the Q8_0 pair)")
 check(weights.PARTS["transcriber"] == "1.0 GB", "PARTS itself is not changed")
 

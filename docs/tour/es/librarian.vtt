@@ -1,0 +1,185 @@
+WEBVTT
+Kind: captions
+Language: es
+Title: El Bibliotecario
+Voice: librarian.opus
+
+NOTE title: El Bibliotecario
+
+room
+00:00:00.000 --> 00:00:03.840
+Este es el Bibliotecario, y aquí hay más silencio.
+
+room.2
+00:00:04.260 --> 00:00:11.523
+Todo lo que el Estudio ha hecho para ti se guarda en esta sala. Cada canción, y cada lectura.
+
+room.3
+00:00:11.943 --> 00:00:24.416
+Aquí se viene a escuchar, a elegir y a poner orden. En una semana puedes tener cien canciones, y tres de ellas te serán queridas. Es aquí donde encuentras esas tres.
+
+NOTE title: Cómo se une a las otras salas
+
+links
+00:00:25.166 --> 00:00:29.019
+Las otras salas hacen cosas, y todas acaban aquí.
+
+links.2
+00:00:29.439 --> 00:00:37.940
+Una marca que pones aquí se ve al instante en el Músico y en el reproductor. Es la misma marca en todas partes.
+
+links.3
+00:00:38.360 --> 00:00:48.720
+Y desde cualquier tarjeta puedes mandar una canción de vuelta: al Músico, para hacerla otra vez, o al Pulidor, para ocuparte de su sonido.
+
+NOTE title: Los estantes
+
+places
+00:00:49.470 --> 00:00:52.981
+Estos son tus estantes, los espacios de trabajo.
+
+places.2
+00:00:53.401 --> 00:01:06.361
+«Todos los espacios» lo muestra todo. «Favoritas» muestra aquello a lo que diste una estrella. Debajo están tus propios estantes, cada uno con el número de sus canciones.
+
+places.3
+00:01:06.781 --> 00:01:13.516
+Pulsa uno, y solo quedan delante de ti sus canciones. Las nuevas también caerán ahí.
+
+NOTE title: Un estante tuyo
+
+new
+00:01:14.266 --> 00:01:21.393
+Aquí haces uno nuevo. Ponle un nombre: un álbum, un amigo, una estación del año.
+
+new.2
+00:01:21.813 --> 00:01:29.479
+Una canción puede estar en varios estantes a la vez. Sigue siendo una sola canción, y no ocupa más sitio.
+
+new.3
+00:01:29.899 --> 00:01:42.438
+Para mover una canción, arrastra su tarjeta hasta un estante. El Estudio te pregunta antes. Mantén Control mientras arrastras, y la canción se queda también en el estante viejo.
+
+NOTE title: Canciones de un Estudio antiguo
+
+return
+00:01:43.188 --> 00:01:51.440
+¿Tuviste antes un Estudio, en un disco viejo o en una carpeta antigua? Sus canciones no tienen por qué quedarse allí.
+
+return.2
+00:01:51.860 --> 00:02:13.910
+Pulsa esto y enséñale al Estudio esa carpeta. Primero solo mira, y te dice lo que ha encontrado. Después, si dices que sí, copia aquí las canciones, con sus estantes, marcas, notas y álbumes. También pueden venir tus textos, imágenes y voces, cada cosa con su casilla.
+
+return.3
+00:02:14.330 --> 00:02:20.503
+La carpeta vieja se queda como estaba. Y lo que ya tienes aquí nunca se sobrescribe.
+
+NOTE title: Encontrar una canción
+
+search
+00:02:21.253 --> 00:02:30.458
+Escribe aquí una palabra, y solo quedan las canciones que la llevan. Mira en el título, en tu nota y en el nombre del estante.
+
+search.2
+00:02:30.878 --> 00:02:38.530
+Varias palabras afinan la búsqueda. Un signo de exclamación delante de una palabra deja fuera esas canciones.
+
+NOTE title: Una tarjeta
+
+card
+00:02:39.280 --> 00:02:48.406
+Cada canción tiene una tarjeta: su título, su duración y cómo se hizo. Si tiene portada, también la ves.
+
+card.2
+00:02:48.826 --> 00:02:58.529
+El triángulo la reproduce. Una pulsación en el título abre su página, con las palabras, el estilo y todo aquello de lo que se hizo.
+
+card.3
+00:02:58.949 --> 00:03:04.698
+Una línea discontinua alrededor de una tarjeta quiere decir que aún no la has oído.
+
+NOTE title: Las marcas
+
+marks
+00:03:05.448 --> 00:03:07.792
+Al pie de la tarjeta están las marcas.
+
+marks.2
+00:03:08.212 --> 00:03:18.267
+Un pulgar arriba dice que te gusta. El fuego y el diamante son para las que son más que buenas. La estrella la pone entre tus favoritas.
+
+marks.3
+00:03:18.687 --> 00:03:25.696
+Y el escudo la protege. Una canción protegida no se puede tirar, ni siquiera por error.
+
+NOTE title: El menú de la tarjeta
+
+menu
+00:03:26.446 --> 00:03:31.928
+Los tres puntos abren el menú de la tarjeta, y el botón derecho del ratón también.
+
+menu.2
+00:03:32.348 --> 00:03:39.833
+Aquí puedes cambiar el nombre de la canción, escribir una nota sobre ella, descargarla o dibujar su portada.
+
+menu.3
+00:03:40.253 --> 00:03:47.503
+Vale la pena escribir una nota. Una semana después no recordarás por qué te gustó el segundo estribillo.
+
+NOTE title: Varias a la vez
+
+many
+00:03:48.253 --> 00:03:53.844
+Para hacer una misma cosa con muchas canciones, marca esta casillita en cada una.
+
+many.2
+00:03:54.264 --> 00:04:06.126
+Encima de las tarjetas aparece una barra, y lo que pulses allí se hace con todas las marcadas: una marca, un estante nuevo, una descarga o la papelera.
+
+NOTE title: Una junto a otra
+
+compare
+00:04:06.876 --> 00:04:16.232
+Cuando dos canciones son casi iguales, marca las dos y pulsa en esa barra el botón con dos columnas: es «Comparar».
+
+compare.2
+00:04:16.652 --> 00:04:26.500
+Suenan en una sola ventana, desde el mismo segundo, y pasas de una a otra mientras suenan. Entonces tus oídos deciden deprisa.
+
+compare.3
+00:04:26.920 --> 00:04:29.270
+Así puedes comparar hasta veinticuatro.
+
+NOTE title: Lo que está escondido
+
+eye
+00:04:30.020 --> 00:04:37.906
+Las canciones con un pulgar abajo salen de las listas, y así la sala está limpia. Solo están fuera de la vista.
+
+eye.2
+00:04:38.326 --> 00:04:45.935
+Pulsa este ojo, y vuelven, un poco más pálidas. Púlsalo otra vez, y desaparecen de nuevo.
+
+NOTE title: La papelera
+
+trash
+00:04:46.685 --> 00:04:56.110
+Y aquí está la papelera. Nada de lo que cae en ella está perdido todavía. Ábrela, elige una canción y pulsa «Devolver».
+
+trash.2
+00:04:56.530 --> 00:05:03.756
+Se queda ahí hasta que la vacíes tú, a no ser que le digas al Estudio que lo haga por ti al cabo de unos días.
+
+NOTE title: Este es el Bibliotecario
+
+bye
+00:05:04.506 --> 00:05:11.219
+Este es el Bibliotecario. Escucha, marca, y dales a tus canciones un estante.
+
+bye.2
+00:05:11.639 --> 00:05:18.678
+No hace falta hacerlo a la perfección. Marca las que te conmueven, y lo demás encontrará su sitio.
+
+bye.3
+00:05:19.098 --> 00:05:23.135
+Gracias por caminar conmigo. Y ahora ve y haz algo.

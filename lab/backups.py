@@ -32,6 +32,7 @@ No button puts a snapshot back.
     setup(kit, outputs) · start(kit, outputs) · snapshot(kind) · status() · configure(d) · seen(ids) · recover(path) · read_json(path)
     check_all() · write_text(path, text)
 Standard library only: the suite's mock loads this file by itself."""
+import contextlib
 import gzip
 import hashlib
 import json
@@ -339,6 +340,13 @@ def seen(ids):
     return status()
 
 
+def _marks_lock(rel):
+    """HERESY 3572: the Librarian's marks are written by one thread at a time, a snapshot put back among them; the marks' lock is taken first, always (their
+    own read comes here holding it)"""
+    m = sys.modules.get("collection") if rel == "user/collection.json" else None   # not loaded (the suite's mock): nobody writes them
+    return m.LOCK if m else contextlib.nullcontext()
+
+
 def recover(path, why="a read"):
     """True when the file reads whole now: read again half a second later, or put back from the newest snapshot that holds it whole;
     False when it is not a file kept here, or no snapshot holds it whole (then it stays as it is, and the page is told once)"""
@@ -348,7 +356,7 @@ def recover(path, why="a read"):
     rel = _rel(p)
     if rel is None or not _listed(rel):
         return False
-    with FIX_LOCK:
+    with _marks_lock(rel), FIX_LOCK:
         time.sleep(0.5)                                   # a writer's rename on its way, a read half done: read again first
         text, bad = _read_whole(p)
         if not bad:

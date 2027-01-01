@@ -1,5 +1,5 @@
 #!/bin/bash
-# INSTALL.md's install in six steps, in the Studio's folder (HERESY 1259): bash launcher/install.sh [--yes]
+# INSTALL.md's install in six steps, in the Studio's folder (HERESY 1259): bash launcher/install.sh [--yes | --sing-now | --everything]
 # --yes (HERESY 3001): the models come without their question, the plan still said; Pinokio's minimal Linux menu runs it so.
 # Each step says what it does; one that fails ends the install with its reason on the last line, «ruach install stopped: …»,
 # the words a script that runs it can stop on. Safe to run again: what is here stays, a download goes on where it stopped.
@@ -10,8 +10,10 @@ G=$'\e[1;32m' Y=$'\e[1;33m' R=$'\e[1;31m' D=$'\e[2m' X=$'\e[0m'
 if [ -n "${NO_COLOR:-}" ]; then G="" Y="" R="" D="" X=""; fi
 step() { echo; echo "${G}── $1${X}"; }
 stop() { echo; echo "${R}ruach install stopped: $1${X}"; exit 1; }
-YES=""
-for a in "$@"; do case "$a" in --yes|-y) YES=--yes ;; *) stop "no option $a here (bash launcher/install.sh [--yes])" ;; esac; done
+# HERESY 3539: --sing-now takes only what a song needs, --everything the whole of YuE2; with neither the last step asks
+YES=""; SET=()
+for a in "$@"; do case "$a" in --yes|-y) YES=--yes ;; --sing-now) SET=(--set song); YES=--yes ;; --everything) SET=(--set all); YES=--yes ;;
+    *) stop "no option $a here (bash launcher/install.sh [--yes | --sing-now | --everything])" ;; esac; done
 echo "${D}Ruach Studio $(cat VERSION 2>/dev/null) · $ROOT${X}"
 
 step "① the machine"
@@ -62,13 +64,13 @@ echo "  the backbone for a card of $(ruach_vram) MiB: ${Q:-BF16}"
 # HERESY 3140: from 2.1.0 the Studio's default model, YuE2-RS-FTW-4.6B, at Q8_0 (Q6_K for a card under 7 GB) with the two decoders: 6.2 and 5.1 GB;
 # HERESY 2952 (Viktor 23.11.2026, «Весь YuE2»): and the rest of YuE2, m-a-p's own backbone beside ours, the transcriber (F32) and its Refined mode
 case "${Q:-BF16}" in BF16|Q8_0) GBS=6.2 ;; Q6_K) GBS=5.1 ;; *) GBS=4.0 ;; esac
-echo "  about $GBS GB for a song: the Studio's default model and two decoders, m-a-p's Standard and our YuE2-VAE-RS x3 v1 (fetch-models.sh says every file with its size)"
+echo "  about $GBS GB for a song: the Studio's default model and two decoders, m-a-p's Standard and our YuE2-VAE-RS x3 v2 (fetch-models.sh says every file with its size)"
 case "$Q" in Q6_K|Q5_K_M) echo "${Y}  under 7 GB: short songs only (a context of 8 192 rows); the Studio is made for 12 GB and more${X}" ;; esac   # HERESY 1304
 # HERESY 1285: what did not come is named above with its reason; the Studio starts without it, and Install again goes on from there
 # 08.11.2026: the least a song needs, said file by file with the free disk, then asked; the rest from Engine -> Models when wanted
 # HERESY 2879, 3000: the model cards (licences and credits, a few KB) into models/misc/cards/, said card by card; only Pinokio's install.js fetched them until rc3
 .venv/bin/python launcher/fetch_cards.py || echo "${Y}  a model card did not come (said above): the Studio runs without it, and Install again fetches it${X}"
-bash fetch-models.sh ${Q:+--quant "$Q"} $YES; r=$?
+bash fetch-models.sh ${Q:+--quant "$Q"} "${SET[@]}" $YES; r=$?   # HERESY 3539: two sets, «Sing now» and «Everything», asked there
 [ $r = 5 ] && stop "the models were not downloaded: the Studio needs them for a song; Install again asks again"
 [ $r = 0 ] || stop "a download did not complete (the lines marked failed above say which and why): Install again goes on from there"
 

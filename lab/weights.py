@@ -24,6 +24,8 @@ import json
 import os
 import re
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -45,6 +47,8 @@ PARTS["extras"] = "4.1 GB"   # HERESY 3437: with the 256 chain (U1 39 MB, D256 8
 # HERESY 2994: the Refiner's Amp (NAM, 2987): ten captures by their authors (MIT) with captures.json and README.md, from v2 under nam/ at its
 # own pin into models/refiner/nam/ (2 961 589 bytes); small enough to come with every install, so the step has captures out of the box
 PARTS["nam"] = "3.0 MB"
+# HERESY 3597: RS x3 v2 by itself, what decodes the songs and what every install brings; for a Studio installed before 2.2.4 that has only v1
+PARTS["decoder"] = "0.8 GB"
 # HERESY 3085: the stemmer node's other engines (Leap Xe 535.6 MB, the aufr33 karaoke 913.1 MB, DrumSep 437.7 MB, HTDemucs 6s 55.0 MB: 1 941 MB);
 # HERESY 3093: with six and eight's own of 3091 (BS-Roformer-SW 699.4 MB, becruily's karaoke 1 719.1 MB, the winds 223.7 MB), which left «stems»
 # (ep317 and htdemucs_ft, 1.0 GB, as before) so that no install pulls them at its start: 4 583 MB, fetched only when asked
@@ -100,7 +104,7 @@ def parts_of(kit, nt=None):   # (not «parts»: _last_run keeps a list of that n
     q = fw_quant(kit)
     fq = {"BF16": "Q8_0", "Q8_0": "Q8_0", "Q6_K": "Q6_K"}.get(q, "")   # HERESY 3140: the part brings the 4.6B once its repo is pinned here
     d = dict(PARTS, fw=FTW_SIZES[fq] if fq and ftw_pinned(kit) else FW_SIZES[q]) if q else dict(PARTS)
-    if _bash() is None:                             # HERESY 2981: Windows without Git for Windows fetches the transcriber through
+    if _bash() is None or _left_out(kit):           # HERESY 3539; 2981: Windows without Git for Windows fetches the transcriber through
         d["transcriber"] = TRANSCRIBER_PY_SIZE      # launcher/fetch_models.py (2952): the F32 pair and the Refined mode, not the Q8_0 pair
     if os.name == "nt" if nt is None else nt:       # HERESY 2989: FFmpeg and FluidSynth, as the Windows package brings them
         d["programs"] = PROGRAMS_SIZE
@@ -320,19 +324,28 @@ LINE = re.compile(r"^(here|differs|missing|fetched|unknown|failed)\s+(.*)$")
 SUM = re.compile(r"^here (\d+) · unknown (\d+) · differs (\d+) · fetched (\d+) · missing (\d+) · failed (\d+)$")
 JOB = {}
 LOCK = threading.Lock()
+PROC = [None]                       # HERESY 3574: the downloader under way, for Stop
 _BIG = []
 
 
 def _biggest_card_mb():
-    """The biggest card's memory, as fetch-heresy.sh --artwork judges it (0 without nvidia-smi); asked once."""
+    """The biggest card's memory, as fetch-heresy.sh --artwork judges it (0 without nvidia-smi); asked once. HERESY 3574: a driver that did not answer is
+    asked again next time: its 0 MB was kept until the lab's restart, and every tier said «it needs a card» beside a 3090."""
     if not _BIG:
         try:
-            out = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
-                                 capture_output=True, text=True, timeout=20, encoding="utf-8", errors="replace").stdout
-            _BIG.append(max([int(x) for x in out.split() if x.strip().isdigit()] or [0]))
-        except (OSError, subprocess.SubprocessError):
+            _BIG.append(max([int(r[0]) for r in winx.smi_rows("memory.total") if r[0].isdigit()] or [0]))
+        except RuntimeError as e:
+            if not winx.no_card(e):
+                return 0
             _BIG.append(0)
     return _BIG[0]
+
+
+def _ram_mb():
+    try:
+        return winx.meminfo_mb()[1]
+    except (OSError, ValueError, ImportError):
+        return 0
 
 
 _HFX = []
@@ -560,15 +573,20 @@ def _picks(kit, tid):
     """The items [(extra, variant)] a tier takes on this machine, and why it takes none ("" when it takes some)."""
     v = _biggest_card_mb()
     if tid == "writer":
-        return ([("writer", "quality" if v >= 11500 else "compact")], "") if v >= 7500 else ([], "a card of 8 GB or more")
+        # HERESY 3574 (A-120: «it needs a card of 8 GB» beside a writer that stood here and answered): since 2463 it runs on the processor where no card
+        # has room, the compact one there, in 8 GB of the machine's memory
+        return ([("writer", "quality" if v >= 11500 else "compact")], "") if v >= 7500 or _ram_mb() >= 11500 else ([], "a card of 8 GB, or 12 GB of RAM")
     if tid == "refiner":
         import muscriptor
         return [("muscriptor", muscriptor.suggest(kit)), ("flashsr", "all")], ""
     if tid == "artist":
-        return [("artwork", "all"), ("qwen", "2512-q6" if v >= 23000 else "2512-q4")], ""
+        # HERESY 3595: 39 GB were offered to a computer whose Artist cannot paint, and the Trainer's 13 where no run can start
+        return ([("artwork", "all"), ("qwen", "2512-q6" if v >= 23000 else "2512-q4")], "") if v else ([], "an NVIDIA card")
     if tid == "videographer":
         return ([("h3", "int8"), ("upscaler", "7b")], "") if v >= 23000 else ([], "a card of 24 GB and 64 GB of RAM")
     if tid == "trainer":
+        if sys.platform != "linux":                  # HERESY 3595: a run is a systemd unit
+            return [], "a computer with Linux"
         # HERESY 3281 (Viktor 04.12.2026: «База у Тренера по умолчанию - 4.6B»): on a card of 24 GB the 4.6B's own trainer file (3277), the Trainer's
         # default base; a smaller card the 3B's int8, as before (the 3B's bf16 stays a variant of its own). HERESY 3491: the default by trainer_bases.py
         return [("trainer", trainer_bases.BASES[trainer_bases.DEFAULT]["pack"] if v >= 23000 else "int8"), ("listener", "Q8_0" if v >= 12000 else "Q4_K_M")], ""
@@ -612,11 +630,12 @@ def _fetch_tier(kit, tid, token=None):
     if free is not None and t["need"] + SPARE > free:
         raise ValueError(f"not enough room on this disk: the {t['label']} tier takes up to {t['need'] / 1e9:.1f} GB and 2 GB to spare, "
                          f"{free / 1e9:.1f} GB are free")
+    _reach(kit)
     runs = [_args({i["extra"]: i["variant"]})[0] for i in todo]
     return _start(kit, runs, f"the {t['label']} tier", "fetch", False, {"tier": tid}, t["need"], token)
 
 
-NAMES = {"extras": "our decoders", "whisper": "Whisper", "stems": "the stems' models", "upscale": "UniverSR",
+NAMES = {"extras": "our decoders", "decoder": "the Studio's decoder", "whisper": "Whisper", "stems": "the stems' models", "upscale": "UniverSR",
          "loras": "the LoRAs", "fw": "the Studio's default model", "transcriber": "the transcriber",
          "programs": "the Windows programs (FFmpeg, FluidSynth)", "nam": "the NAM amps",
          "stemmers": "the stemmer engines and six and eight's own"}   # HERESY 1794; 08.11.2026; 2989; 2994; 3085; 3093
@@ -671,6 +690,92 @@ def _which(body, kit=None):
     return {}, None
 
 
+# HERESY 3574 (the audit of 28.12.2026, A-56: «fetching 0 MB» for 25 minutes without a network, and nothing to stop it with): a fetch says at once that no
+# server answers, gives up when the network goes in the middle (each file was tried twice, half a minute apart, one after another), and has a Stop
+NO_NET = "the internet does not answer here: neither Hugging Face nor the other places the models come from could be reached. Nothing was fetched; try again when the network is back"
+
+
+def _hosts(kit):
+    """Whoever gives the models: Hugging Face (or the mirror the user's environment names), then the second channels' own hosts, then GitHub (some parts)."""
+    out = [os.environ.get("HF_ENDPOINT") or "https://huggingface.co"]
+    try:
+        for line in (Path(kit) / "heresy" / "hf-channels.tsv").read_text(encoding="utf-8").splitlines():
+            out += [] if line.lstrip().startswith("#") else re.findall(r"https?://[^\s/]+", line)
+    except OSError:
+        pass
+    return list(dict.fromkeys(re.sub(r"^(https?://[^/\s]+).*$", r"\1", x) for x in out + ["https://github.com"]))
+
+
+def _net(kit, wait=6.0):
+    """Whether any of them takes a connection. Asked all at once; behind a proxy the machine's own connections say nothing, so it is not judged."""
+    if any(os.environ.get(k) for k in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy")):
+        return True
+    got = threading.Event()
+    left = []
+
+    def ask(url):
+        m = re.match(r"^(https?)://(?:[^@/]*@)?\[?([^\]/]+?)\]?(?::(\d+))?$", url)
+        try:
+            if m:
+                socket.create_connection((m.group(2), int(m.group(3) or (443 if m.group(1) == "https" else 80))), timeout=wait).close()
+                got.set()
+        except OSError:
+            pass
+        left.pop()
+        if not left:
+            done.set()
+    done = threading.Event()
+    hosts = _hosts(kit)
+    left.extend(hosts)
+    for h in hosts:
+        threading.Thread(target=ask, args=(h,), daemon=True).start()
+    end = time.time() + wait + 1
+    while time.time() < end and not got.is_set() and not done.is_set():
+        got.wait(0.1)
+    return got.is_set()
+
+
+def _reach(kit):
+    with LOCK:
+        if JOB.get("status") == "running":           # said by _start as one at a time
+            return
+    if not _net(kit):
+        raise RuntimeError(NO_NET)
+
+
+def _end(why):
+    """The run under way ended, whatever it is at: its downloader with all it started. False when nothing runs."""
+    with LOCK:
+        if JOB.get("status") != "running":
+            return False
+        JOB["stopping"] = JOB.get("stopping") or why
+        p = PROC[0]
+    if p is not None and p.poll() is None:
+        def end(sig):
+            try:
+                winx.kill_group(p.pid, sig)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        end(signal.SIGTERM)
+
+        def insist():                                # one that does not listen: killed after eight seconds
+            try:
+                p.wait(8)
+            except subprocess.TimeoutExpired:
+                end(getattr(signal, "SIGKILL", signal.SIGTERM))
+        threading.Thread(target=insist, daemon=True).start()
+    return True
+
+
+def stop(kit, scope=""):
+    """POST /weights/stop: the fetch (or the check) under way ended by hand. What came stays; a file cut short goes on from its part at the next fetch."""
+    if scope:
+        raise ValueError("a test page fetches nothing: open the Studio without ?scope= to fetch")
+    if not _end("hand"):
+        raise ValueError("nothing is being fetched")
+    return listing(kit)
+
+
 def _start(kit, args, what, kind, then_check, which=None, expect=None, token=None):
     with LOCK:
         if JOB.get("status") == "running":
@@ -699,6 +804,7 @@ def fetch(kit, body, scope=""):
     if body.get("tier") is not None:                # HERESY 1984: a room's models at once
         return _fetch_tier(kit, str(body["tier"]), token)
     args, what = _args(body)
+    _reach(kit)
     which, expect = _which(body, kit)               # HERESY 1302: the page's progress at the row pressed (1794: the kit, for the fine-tune's size)
     # a part fetched alone leaves the whole list as it was: a check after it says where everything stands
     return _start(kit, args, what, "fetch", bool(args and args[0] == "--only" and args[1] != "none"), which, expect, token)
@@ -737,6 +843,45 @@ def _base_only(args):
     return args in (["--only", "transcriber"], ["--only", "none", "--refined", "F16", "--yes"])
 
 
+def _open(p):
+    """HERESY 3574: the downloader in a group of its own, known to Stop; one asked for before it began ends it here."""
+    with LOCK:
+        PROC[0], late = p, bool(JOB.get("stopping"))
+        JOB["lost"] = 0
+    if late:
+        _end("hand")
+    return p
+
+
+def _shut(p):
+    PROC[0] = None
+    return winx.end_proc(p)
+
+
+def _heard(kit, line):
+    """HERESY 3574: two files in a row that failed with no network behind them: the rest would fail one by one, a minute each, so the run is ended and says it."""
+    if "failed once (" not in line:
+        if re.match(r"^(fetched|done)\s", line):
+            with LOCK:
+                JOB["lost"] = 0
+        return
+    if _net(kit):
+        return
+    with LOCK:
+        JOB["lost"] = JOB.get("lost", 0) + 1
+        gone = JOB["lost"] >= 2
+    if gone:
+        _end("network")
+
+
+def _left_out(kit):
+    """HERESY 3539: an install that took «Sing now» has no transcriber at all, neither the F32 pair an install of everything brings nor the lighter
+    Q8_0 one: the room that asks for it then fetches what was left out, the F32 pair with its Refined mode (launcher/fetch_models.py
+    --transcriber-only), on every system, not the lighter pair alone."""
+    here = lambda q: all((kit / paths.MISC / f"{n}-{q}.gguf").is_file() for n in ("SheetSage2", "MERT-v2-FullSong"))
+    return (kit / "launcher" / "fetch_models.py").is_file() and not here("F32") and not here("Q8_0")
+
+
 def _say_py(kit, env):
     """HERESY 2952 (Windows without Git for Windows, where fetch-heresy.sh has no bash): the transcriber and its Refined mode through
     launcher/fetch_models.py --transcriber-only, the base set's own downloader, its lines into JOB["lines"]; its exit status."""
@@ -745,11 +890,12 @@ def _say_py(kit, env):
         with LOCK:
             JOB["lines"].append("launcher/fetch_models.py is not here: this install cannot download without Git for Windows")
         return 1
-    p = subprocess.Popen([sys.executable, str(script), "--transcriber-only", "--yes"], cwd=str(kit), env=env, stdin=subprocess.DEVNULL,
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", encoding="utf-8")
+    p = _open(subprocess.Popen([sys.executable, str(script), "--transcriber-only", "--yes"], cwd=str(kit), env=env, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", encoding="utf-8", **winx.group_kwargs()))
     try:                                            # HERESY 3469: a throw while reading ends the run and closes its pipe
         for line in p.stdout:
             line = hf_access.scrub(_strip(kit, line.rstrip("\n")))
+            _heard(kit, line)
             with LOCK:
                 JOB["lines"].append(line)
                 del JOB["lines"][:-1000]
@@ -757,7 +903,7 @@ def _say_py(kit, env):
                     JOB["restart"] = True
         p.wait()
     finally:
-        rc = winx.end_proc(p)
+        rc = _shut(p)
     return rc
 
 
@@ -773,13 +919,16 @@ def _say(kit, args, token=None):
     """One run of fetch-heresy.sh (HERESY 2983: of its Python twin where there is no bash) into JOB["lines"]; its exit status (0: nothing
     failed). A token goes into its environment alone."""
     env = dict(os.environ, NO_COLOR="1", HF_HUB_DISABLE_TELEMETRY="1")
+    with LOCK:
+        if JOB.get("stopping"):                     # HERESY 3574: stopped between two of its runs
+            return -15
     if token:                                       # else whatever the user's own environment holds, as before
         env["HF_TOKEN"] = token
     bash = _bash()
     if (os.name == "nt" or sys.platform == "darwin") and _twin(kit):   # HERESY 3460 (kagefu, #42; the audit of 17.12): the twin wherever bash is not
         bash = None                                 # Linux's own: Git Bash refused a regex and runs uv's audio-separator.exe launcher; macOS's /bin/bash 3.2
                                                     # kept quotes in every path and has no mapfile. The twin is what the VM rounds drove
-    if bash is None and _base_only(args):           # HERESY 2952: the transcriber and its Refined mode come without Git for Windows too
+    if _base_only(args) and (bash is None or _left_out(kit)):   # HERESY 3539: what «Sing now» left out; 2952: the transcriber and its Refined mode come without Git for Windows too
         return _say_py(kit, env)
     twin = _twin(kit) if bash is None else None
     if bash is None and twin is None:               # HERESY 2924: Windows without Git for Windows; said, not a crash
@@ -792,11 +941,12 @@ def _say(kit, args, token=None):
     if twin:                                        # HERESY 2983: its words in UTF-8, read as UTF-8 (a Windows pipe is the system's code page)
         env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     cmd = [sys.executable, str(twin)] + args if twin else [bash, str(kit / "heresy" / "fetch-heresy.sh")] + args
-    p = subprocess.Popen(cmd, cwd=str(kit), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                         errors="replace", encoding="utf-8" if twin else None)
+    p = _open(subprocess.Popen(cmd, cwd=str(kit), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               errors="replace", encoding="utf-8" if twin else None, **winx.group_kwargs()))
     try:                                            # HERESY 3469: a throw while reading ends the run and closes its pipe
         for line in p.stdout:
             line = hf_access.scrub(_strip(kit, line.rstrip("\n")))
+            _heard(kit, line)
             with LOCK:
                 JOB["lines"].append(line)
                 del JOB["lines"][:-1000]
@@ -809,7 +959,7 @@ def _say(kit, args, token=None):
                     JOB["restart"] = True
         p.wait()
     finally:
-        rc = winx.end_proc(p)
+        rc = _shut(p)
     return rc
 
 
@@ -820,6 +970,7 @@ def _signed(rc):
 
 
 def _run(kit, args, then_check, token=None):
+    left_out = _left_out(kit)                       # HERESY 3539: before the run, which brings it
     try:
         runs = args if args and isinstance(args[0], list) else [args]   # HERESY 1984: a tier is a run an item, their counts summed
         rc, total, stopped = 0, {}, None
@@ -833,6 +984,11 @@ def _run(kit, args, then_check, token=None):
             with LOCK:
                 for k, c in (JOB["counts"] or {}).items():
                     total[k] = total.get(k, 0) + c
+            with LOCK:
+                why = JOB.get("stopping")
+            if why:                                     # HERESY 3574: by hand, or the network went
+                stopped = why
+                break
             if isinstance(one, int) and one < 0:        # HERESY 3206: ended from outside (-1 on Windows, a signal elsewhere): said, and nothing more run
                 stopped = "exit -1" if one == -1 else f"signal {-one}"
                 break
@@ -840,12 +996,19 @@ def _run(kit, args, then_check, token=None):
             JOB["rc"] = rc
             if stopped:
                 JOB["stopped"] = True
-                JOB["lines"].append(f"stopped: the download was ended from outside ({stopped}), not a failure of its own; what came stays, and "
-                                    "pressing again goes on from it")
+                if stopped == "hand" and JOB["kind"] == "check":
+                    JOB["lines"].append("stopped by you: the check did not finish")
+                elif stopped == "hand":              # HERESY 3574
+                    JOB["lines"].append("stopped by you; what came stays, and pressing again goes on from it")
+                elif stopped == "network":
+                    JOB["lines"].append("stopped: the internet does not answer any more; what came stays, and pressing again when it is back goes on from it")
+                else:
+                    JOB["lines"].append(f"stopped: the download was ended from outside ({stopped}), not a failure of its own; what came stays, and "
+                                        "pressing again goes on from it")
                 then_check = False
             if len(runs) > 1:
                 JOB["counts"] = total
-        if then_check and _bash() is None and all(_base_only(a) for a in runs):
+        if then_check and all(_base_only(a) for a in runs) and (_bash() is None or left_out):
             # HERESY 2981 (the 2.1.0-rc2 Windows soak): the check is fetch-heresy.sh's and needs bash; without it, it printed «install Git
             # for Windows, then press again» under a fetch that worked. fetch_models.py has already said what is here.
             then_check = False

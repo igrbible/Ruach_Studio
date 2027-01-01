@@ -1,0 +1,145 @@
+WEBVTT
+Kind: captions
+Language: es
+Title: El DAW
+Voice: daw.opus
+
+NOTE title: El DAW
+
+room
+00:00:00.000 --> 00:00:10.693
+Este es el DAW. Las letras vienen del inglés y quieren decir estación de trabajo de audio digital, pero piensa sencillamente en una mesa de mezclas.
+
+room.2
+00:00:11.113 --> 00:00:24.185
+En esta mesa, una canción está desplegada en sus partes, la voz, la batería, el bajo, cada una en su propia pista. Tú decides lo fuerte que suena cada una.
+
+room.3
+00:00:24.605 --> 00:00:31.770
+Aquí se llega desde el Pulidor, por la caja que se llama DAW. Y también aquí la canción misma queda intacta.
+
+NOTE title: Primero, las partes
+
+split
+00:00:32.520 --> 00:00:59.644
+Para mezclar las partes, hacen falta las partes. Si la canción que tienes en las manos aún no se ha separado, esta ventana se ofrece a hacerlo: elige cuatro stems y pulsa «Separar en pistas». En una buena tarjeta gráfica están aquí en unos minutos. Seis y ocho necesitan modelos adicionales, y si aún no están, el Estudio te dice de dónde traerlos.
+
+split.2
+00:01:00.064 --> 00:01:09.083
+Si ya está separada, sus pistas se abren sin más. Y si la has separado más de una vez, aquí eliges qué juego mezclar.
+
+split.3
+00:01:09.503 --> 00:01:14.082
+¿Aún no hay canción? Elige una de la lista del Pulidor, y vuelve.
+
+NOTE title: Las pistas
+
+lanes
+00:01:14.832 --> 00:01:27.484
+Cada parte tiene su pista, con su nombre y su color. De todos los botoncitos junto al nombre, recuerda dos: M y S, justo después del círculo tachado.
+
+lanes.2
+00:01:27.904 --> 00:01:38.669
+M deja muda una pista. S la deja sola y hace callar a todas las demás. Es la manera más rápida de averiguar quién hace ese ruido.
+
+lanes.3
+00:01:39.089 --> 00:01:50.494
+Abajo del todo hay una pista que se llama «Resto». Guarda las migas que cayeron entre los stems. Déjala como está, y no se pierde nada de la canción.
+
+NOTE title: Reproducir y repetir
+
+play
+00:01:51.244 --> 00:01:58.198
+La barra espaciadora pone en marcha y detiene. Haz clic en una onda, y la canción sigue desde ahí.
+
+play.2
+00:01:58.618 --> 00:02:08.686
+Ahora arrastra a lo largo de la regla, aquí arriba, encima de las pistas. Ese trozo sonará una y otra vez hasta que pulses L.
+
+play.3
+00:02:09.106 --> 00:02:18.344
+Mezcla así: toma diez segundos del estribillo y quédate en ellos hasta que suenen bien. La canción entera viene después.
+
+NOTE title: Sobre la propia onda
+
+wave
+00:02:19.094 --> 00:02:34.208
+También puedes cambiar un solo instante. Sobre cada onda corre una línea fina: es su volumen. Agarra la línea, tira hacia arriba o hacia abajo, y solo ese sitio suena más fuerte o más suave.
+
+wave.2
+00:02:34.628 --> 00:02:48.974
+Arrastra el ratón a lo largo de la onda, y habrás elegido un trozo. La tecla Suprimir lo silencia, que viene muy bien para una tos o una nota perdida. El botón derecho muestra qué más se puede hacer.
+
+wave.3
+00:02:49.394 --> 00:02:56.050
+No tengas miedo de estropear nada. Control y Z deshacen tus pasos, uno por uno.
+
+NOTE title: La consola
+
+console
+00:02:56.800 --> 00:03:07.490
+Y esta es la consola, con una tira para cada pista. El control largo es el volumen de su parte, y casi toda una buena mezcla se hace solo con ellos.
+
+console.2
+00:03:07.910 --> 00:03:22.832
+De las ruedecitas que hay encima, prueba primero «Sala» y «Delay». Una da a la parte el aire de una habitación, la otra un eco. Un poco en la voz, y ya no se queda aparte de la música.
+
+console.3
+00:03:23.252 --> 00:03:37.536
+El ecualizador, la puerta y el compresor esperan en lo alto de la tira. Déjalos en paz en las primeras canciones. Si giras una ruedecita demasiado, un doble clic la devuelve a su sitio.
+
+NOTE title: ¿Estaba mejor antes?
+
+compare
+00:03:38.286 --> 00:03:52.337
+Al cabo de media hora, los oídos se acostumbran a todo. Este botón, «Ref», reproduce la canción como era antes de que empezaras, y tan fuerte como tu mezcla, para que el volumen no te engañe.
+
+compare.2
+00:03:52.757 --> 00:04:00.510
+A y B, a su lado, guardan dos mezclas. Prueba una atrevida en B, y A queda a salvo.
+
+compare.3
+00:04:00.930 --> 00:04:05.022
+Ve y vuelve de vez en cuando. Eso te mantiene sincero.
+
+NOTE title: La voz de otra canción
+
+voice
+00:04:05.772 --> 00:04:19.993
+Ahora, algo especial. Pongamos que tienes una versión nueva de una canción, en otro estilo y con los mismos acordes. Este botón, «Voz de una canción», le pone encima la voz de la primera.
+
+voice.2
+00:04:20.413 --> 00:04:40.025
+Tú eliges la canción. El Estudio saca su voz, sigue la música pulso a pulso y coloca la voz en una pista nueva, estirada para que encaje. Si algunos compases no coincidieron, te dice cuáles. Todavía es experimental, así que escucha antes de quedártela.
+
+voice.3
+00:04:40.445 --> 00:04:52.734
+El Músico también puede hacerlo todo de una vez, con la tarjeta «Nuevo arreglo». Y con «MIDI» y «Audio», junto a este botón, pones archivos tuyos como pistas.
+
+NOTE title: Haz la mezcla
+
+mix
+00:04:53.484 --> 00:05:13.884
+Cuando te guste lo que oyes, pulsa «Mezclar». Todo se convierte en un archivo nuevo, en el árbol de la canción, en el Pulidor. Si en la barra de arriba está encendida una S con un número, alguna pista sigue sonando sola, y la mezcla solo tendría esa. Púlsala, y vuelven todas.
+
+mix.2
+00:05:14.304 --> 00:05:28.432
+A su lado hay un botoncito, «+toma». Enciéndelo, y la mezcla se convierte además en una canción propia en tu biblioteca. Con «+stems», cada parte se guarda en un archivo aparte.
+
+mix.3
+00:05:28.852 --> 00:05:35.326
+Puedes cerrar la ventana cuando quieras. La mezcla se recuerda como la dejaste, y te esperará.
+
+NOTE title: Hacia el mundo
+
+bye
+00:05:36.076 --> 00:05:53.358
+Una última puerta, arriba en el Pulidor: «Exportar a un DAW». Si tienes un programa de música propio, por ejemplo REAPER, Cubase o Bitwig, el Estudio empaqueta la canción para él, con sus stems tal como se separaron.
+
+bye.2
+00:05:53.778 --> 00:06:06.922
+Esta es la mesa. Pistas, controles y tus dos oídos. Empieza por poco: sube un poco la voz, baja una cosa que le estorbe y pulsa «Mezclar».
+
+bye.3
+00:06:07.342 --> 00:06:10.362
+Muchas buenas mezclas no son más que eso.

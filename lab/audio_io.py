@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+import failwords
 import winx                                               # HERESY 3469: a program ended and its pipes closed
 
 SOFT = ("null", "default", "dmix", "dsnoop", "pulse", "pipewire", "jack", "lavrate", "samplerate", "speexrate", "upmix", "vdownmix")
@@ -615,7 +616,7 @@ def probe(device, rate=48000, seconds=2, channels=2):
         except (OSError, subprocess.SubprocessError) as e:
             raise ValueError(f"arecord could not run: {e}")
         if r.returncode != 0 or not out.is_file():
-            raise ValueError("the input refused: " + (r.stderr.strip().splitlines() or ["no answer"])[-1])
+            raise ValueError("the input refused: " + failwords.cause(r.stderr, "no answer", code=r.returncode))
         res = levels(out, skip=SETTLE)
     res.update(device=device, rate=int(rate), seconds=seconds, settled_s=SETTLE)
     return res
@@ -704,14 +705,14 @@ def loop(out_dev, in_dev, rate=48000, level_db=-20.0):
             _t.sleep(SETTLE)
             pl = subprocess.run(_cmd(["aplay", "-q", "-D", play_dev, str(tone)]), capture_output=True, text=True, timeout=secs + 10, encoding="utf-8", errors="replace")
             if pl.returncode != 0:                 # HERESY 3465: said at once, the recorder ended below (not its whole -d waited for)
-                raise ValueError("the output refused: " + (pl.stderr.strip().splitlines() or ["no answer"])[-1])
+                raise ValueError("the output refused: " + failwords.cause(pl.stderr, "no answer", code=pl.returncode))
             _, rerr = r.communicate(timeout=secs + 15)
         except (OSError, subprocess.SubprocessError) as e:
             raise ValueError(f"the loop could not run: {e}")
         finally:                                   # HERESY 3465: aplay refused or hung: the recorder ended too, not left holding the input
             winx.end_proc(r)                       # HERESY 3469: and its pipes closed
         if r.returncode != 0 or not rec.is_file():
-            raise ValueError("the input refused: " + ((rerr or "").strip().splitlines() or ["no answer"])[-1])
+            raise ValueError("the input refused: " + failwords.cause(rerr, "no answer", code=r.returncode))
         with wave.open(str(rec), "rb") as f:
             raw, ch, sw = f.readframes(f.getnframes()), f.getnchannels(), f.getsampwidth()
     data = np.frombuffer(raw, dtype={2: np.int16, 4: np.int32}[sw]).astype(np.float64).reshape(-1, ch) / float(2 ** (8 * sw - 1))

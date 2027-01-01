@@ -25,6 +25,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+import failwords
 
 HERE = Path(__file__).resolve().parent
 EVERY = 3600               # an automatic scan when the cached tree is older than this
@@ -450,11 +451,10 @@ def _running():
     if p.returncode:
         err = ""
         try:
-            err = (p.stderr.read() or b"").decode("utf-8", "replace").strip().splitlines()[-1:]
-            err = err[0] if err else ""
+            err = failwords.cause(p.stderr.read(), "")
         except (OSError, ValueError, AttributeError):
             pass
-        S["error"] = f"the measure stopped ({p.returncode})" + (f": {err[:300]}" if err else "")
+        S["error"] = f"the measure stopped ({p.returncode})" + (f": {err}" if err else "")
         H["say"](f"[storage] {S['error']}")
     else:
         S["error"] = ""

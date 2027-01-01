@@ -1,0 +1,193 @@
+WEBVTT
+Kind: captions
+Language: de
+Title: Der Veredler
+Voice: refiner.opus
+
+NOTE title: Der Veredler
+
+room
+00:00:00.000 --> 00:00:04.349
+Das ist der Veredler, wo ein fertiger Song seinen Schliff bekommt.
+
+room.2
+00:00:04.769 --> 00:00:13.100
+Hier hörst du genau hin, besserst aus, was das Ohr stört, und bringst den Song auf die Lautstärke einer fertigen Platte.
+
+room.3
+00:00:13.520 --> 00:00:23.649
+Und in diesem Raum darfst du mutig sein. Dein Song selbst wird nie verändert. Was immer du hier machst, wird eine neue Datei daneben.
+
+NOTE title: Was hereinkommt, was hinausgeht
+
+links
+00:00:24.399 --> 00:00:37.946
+Songs kommen vom Musiker hierher. Drück dort in der Liste die rechte Maustaste auf einem Song und wähl „Veredeln“, ziemlich weit oben in seinem Menü. Das bringt den Song in diesen Raum.
+
+links.2
+00:00:38.366 --> 00:00:48.959
+Auch ein Song von draußen ist willkommen. Das Kästchen „Einen Track Importieren“ nimmt eine gewöhnliche Klangdatei und macht einen von deinen daraus.
+
+links.3
+00:00:49.379 --> 00:00:55.116
+Was du hier machst, bleibt bei seinem Song, und du kannst es jederzeit herunterladen.
+
+NOTE title: Such einen Song aus
+
+pick
+00:00:55.866 --> 00:01:02.919
+Such zuerst aus, was du polieren willst. Dafür ist die Liste rechts da, und ein Klick genügt.
+
+pick.2
+00:01:03.339 --> 00:01:14.272
+In diesem Raum zeigt sie nur Songs, die du schon poliert hast. Wenn sie leer aussieht, drück oben auf „Veredelt“, und auch die anderen kommen zum Vorschein.
+
+NOTE title: Der Tisch
+
+canvas
+00:01:15.022 --> 00:01:27.524
+Das ist dein Tisch. Fast jedes Kästchen darauf ist ein Schritt: Eines nimmt ein Schimmern heraus, ein anderes teilt den Song auf, ein drittes stellt seine Lautstärke ein.
+
+canvas.2
+00:01:27.944 --> 00:01:33.832
+Klick auf ein Kästchen, und es geht auf. Mach es zu, und du bist wieder am Tisch.
+
+canvas.3
+00:01:34.252 --> 00:01:55.166
+Es sind viele Kästchen, aber fünf tun das meiste Gute, und die besuchen wir. Die übrigen können auf einen verregneten Abend warten: „Liedtext“ prüft, ob die Worte so gesungen wurden, wie du sie geschrieben hast, und „Digitales Gateway“ gibt einem Song die Farbe von Tonband oder Vinyl.
+
+NOTE title: Erst schauen, dann ausbessern
+
+look
+00:01:55.916 --> 00:02:09.057
+Ein guter Arzt schaut zuerst. Das Kästchen „Artefakte“ durchsucht den Klang nach Fehlern: ein Ton, der hängen bleibt, Klicks, ein Knistern, wo es zu laut ist.
+
+look.2
+00:02:09.477 --> 00:02:20.907
+Drück „Untersuchen“, und du bekommst eine Liste von dem, was es gefunden hat. Wo neben einem Fehler eine Zeit steht, drück darauf, und du hörst genau diese Stelle.
+
+look.3
+00:02:21.327 --> 00:02:26.753
+Wenn dich davon nichts stört, lass es in Ruhe. Dein Ohr hat das letzte Wort.
+
+NOTE title: Das metallische Schimmern
+
+debuzz
+00:02:27.503 --> 00:02:35.111
+Songs, die hier entstehen, haben in den Höhen manchmal ein feines metallisches Schimmern, wie zitternde Folie.
+
+debuzz.2
+00:02:35.531 --> 00:02:43.095
+„Entbrummer“ nimmt es heraus. Die Stärke steht schon auf achtzig Prozent, und dort ist sie gut aufgehoben.
+
+debuzz.3
+00:02:43.515 --> 00:02:50.590
+Bei einem Song aus dem Studio fang mit diesem Schritt an. Ein Track von draußen braucht ihn nicht.
+
+NOTE title: Den Song zerlegen
+
+stems
+00:02:51.340 --> 00:02:56.948
+Hier zerfällt ein Song in Stems. Ein Stem ist ein Teil für sich allein.
+
+stems.2
+00:02:57.368 --> 00:03:19.921
+Vier genügen für den Anfang: die Stimme, das Schlagzeug, der Bass und alles Übrige. Acht trennen auch die Hauptstimme von den Chorstimmen, und die Gitarre, das Klavier und die Bläser voneinander. Dafür braucht das Studio zusätzliche Modelle, und wenn sie noch nicht da sind, sagt es dir, wo du sie holst.
+
+stems.3
+00:03:20.341 --> 00:03:26.317
+Wenn du das Schimmern schon herausgenommen hast, wähl zuerst diese Datei, unter „Quelle“.
+
+stems.4
+00:03:26.737 --> 00:03:38.811
+Auf einer guten Grafikkarte dauert es mehrere Minuten. Dann kannst du die Stimme anheben, das Schlagzeug leiser machen, oder nur die Musik behalten und selbst darüber singen.
+
+NOTE title: Ein wenig mehr Luft
+
+upscale
+00:03:39.561 --> 00:03:50.071
+Manchmal klingt ein Song, als läge eine dünne Decke darüber. „Upscale“ zeichnet das Oberste des Klangs neu, und die Luft kommt zurück.
+
+upscale.2
+00:03:50.491 --> 00:04:00.993
+Was darunter liegt, bleibt, wie es war. Fang mit „Dezent“ an, der sanftesten Wahl, und nimm die bessere der beiden Varianten, die du bekommst.
+
+upscale.3
+00:04:01.413 --> 00:04:06.584
+Es lässt sich Zeit. Wenn der Song schon hell genug ist, geh daran vorbei.
+
+NOTE title: Der letzte Handgriff
+
+remaster
+00:04:07.334 --> 00:04:17.332
+„Remaster“ kommt meistens gegen Ende. Es reinigt den Song ein wenig und bringt ihn ungefähr auf die Lautstärke, mit der die Streamingdienste spielen.
+
+remaster.2
+00:04:17.752 --> 00:04:24.645
+Wenn seine Quelle ein Satz Stems ist, bringt es unterwegs die Stimme und die Instrumente ins Gleichgewicht.
+
+remaster.3
+00:04:25.065 --> 00:04:42.281
+Ein Häkchen hier ist einen Blick wert: „432 Hz“. Es ist von Anfang an gesetzt, und es macht den ganzen Song eine Spur tiefer und langsamer. Wenn jemand auf einem gestimmten Instrument mitspielen will, nimm es weg.
+
+NOTE title: Fertige Wege
+
+way
+00:04:43.031 --> 00:04:50.487
+Du musst die Schritte nicht einzeln drücken. Eine Kette von Schritten heißt Weg, und hier wählst du einen fertigen.
+
+way.2
+00:04:50.907 --> 00:05:12.056
+„Schnelle Politur“ nimmt das Schimmern heraus und stellt die Lautstärke ein. Der Weg namens „Song: Stems und Remaster“ ist gründlich: Er zerlegt den Song in acht Stems, bessert ihn aus und setzt ihn wieder zusammen. Das dauert länger, und es braucht diese zusätzlichen Modelle.
+
+way.3
+00:05:12.476 --> 00:05:16.435
+Für deinen allerersten Song nimm „Schnelle Politur“.
+
+NOTE title: Den Weg gehen
+
+run
+00:05:17.185 --> 00:05:27.262
+Dann drück diesen Knopf, und die Schritte laufen von selbst, einer nach dem anderen. Das Kästchen, das gerade an der Reihe ist, leuchtet.
+
+run.2
+00:05:27.682 --> 00:05:33.960
+Du musst nicht danebenstehen und warten. Geh in einen anderen Raum, schreib den nächsten Song.
+
+NOTE title: Was daraus wurde
+
+tree
+00:05:34.710 --> 00:05:52.895
+Alles, was aus dem Song entstanden ist, sammelt sich hier, wie Zweige an einem Baum. Das Original steht oben, und jede Fassung hat ihren eigenen Player und einen Knopf, der sie herunterlädt, mit der Art der Datei darauf, zum Beispiel FLAC.
+
+tree.2
+00:05:53.315 --> 00:06:04.039
+Drück „Alle vergleichen“, und sie spielen in einem Fenster. Spring mitten in einer Phrase von einer zur anderen, und du hörst sofort, was sich geändert hat.
+
+tree.3
+00:06:04.459 --> 00:06:12.617
+Eine Warnung. Lauter wirkt am Anfang immer besser. Frag dich, welche du morgen noch einmal hören möchtest.
+
+NOTE title: Ein eigener Weg
+
+own
+00:06:13.367 --> 00:06:26.060
+Wenn du die Schritte kennst, kannst du deinen eigenen Weg legen. Zieh ein Kabel vom Punkt eines Kästchens zum Punkt des nächsten, und der Klang läuft in dieser Reihenfolge.
+
+own.2
+00:06:26.480 --> 00:06:31.742
+Ein Klick auf ein Kabel trennt es. Steuerung und Z holt es zurück.
+
+own.3
+00:06:32.162 --> 00:06:36.127
+Damit hat es keine Eile. Viele Songs brauchen es nie.
+
+NOTE title: Wohin jetzt?
+
+bye
+00:06:36.877 --> 00:06:51.671
+Das ist der Veredler. Such einen Song aus, lass eine schnelle Politur laufen, vergleich, und behalt die Fassung, die dir am besten gefällt. Manchmal ist das das Original, und auch das ist eine gute Antwort.
+
+bye.2
+00:06:52.091 --> 00:07:01.956
+Ein Kästchen hat einen eigenen Besuch verdient, die DAW. Dort mischst du die Teile des Songs mit eigenen Händen. Schauen wir hinein?

@@ -91,7 +91,7 @@
     S.busy = true;
     fetch("/lab/sys/live?since=" + S.since).then(function (r) {
       if (r.status === 403) { S.gone = true; apply(); throw null; }      // a proxy refused it: not ours to see, and no asking again
-      if (r.status === 404) { S.missing = Date.now() + 30000; S.error = tr("This lab does not report the machine yet (restart it)"); throw null; }
+      if (r.status === 404) { S.missing = Date.now() + 30000; S.error = "This lab does not report the machine yet (restart it)"; throw null; }
       return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "HTTP " + r.status); return d; });
     }).then(function (d) {
       S.missing = 0;
@@ -102,7 +102,7 @@
       if (S.ring.length > KEEP) S.ring.splice(0, S.ring.length - KEEP);
       (d.cores || []).forEach(function (c) { S.cores.push(c); });
       if (S.cores.length > CORE_KEEP) S.cores.splice(0, S.cores.length - CORE_KEEP);
-    }).catch(function (e) { if (e) S.error = tr("The lab does not answer") + ": " + e.message; })
+    }).catch(function (e) { if (e) S.error = "The lab does not answer: " + e.message; })
       .then(function () { S.busy = false; paint(); });
   }
 
@@ -168,7 +168,7 @@
       for (var t = 0; t <= 4; t++) { S.tight = t; el.dataset.tight = t; texts(host); if (host.scrollWidth <= host.clientWidth + 1) break; }   // HERESY 2523: 3, the disks' marks; 4, the cards' percent alone
     } else texts(host);
     var note = $("sbNote");
-    if (note) { if (note.hidden !== !S.error) note.hidden = !S.error; say(note, S.error); }
+    if (note) { if (note.hidden !== !S.error) note.hidden = !S.error; say(note, S.error ? tr(S.error) : ""); }   // HERESY 3570: kept in English, said in the language of the page now
     if (S.hover) paintPop();
   }
   function texts(host) {

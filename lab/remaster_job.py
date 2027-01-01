@@ -14,13 +14,15 @@ SETTINGS: {"source": "" | "derived/stems-four" | "derived/stems-vocals" | "deriv
            "formats": ["wav", "flac"]}
 Prints one line of JSON: the files, the loudness in and out, the log.
 """
-import contextlib, io, json, os, shutil, sys, time
+import contextlib, io, json, os, re, shutil, sys, time
 from pathlib import Path
 
 take, outdir, cfg = Path(sys.argv[1]), Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text(encoding="utf-8"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import debunker as db  # noqa: E402
+import failwords  # noqa: E402
 import winx  # noqa: E402
+import take_audio  # noqa: E402   HERESY 3571
 
 try:
     winx.need("ffmpeg", "ffprobe")               # HERESY 2989: the Remaster is ffmpeg's filters and ffprobe's measures: their absence said first
@@ -45,6 +47,11 @@ elif src:
     # the stems the Debunker mixes: with drums, bass and other present, the instrumental is
     # their sum already and would count twice — it stays out
     names = [p.stem for p in sd.glob("*.flac")]
+    try:                                           # HERESY 3576: in a set the user brought, a lane summed here of its parts (an instrumental without «other») is never played beside them
+        summed = {f["name"] for f in json.loads((sd / "manifest.json").read_text(encoding="utf-8"))["files"] if f.get("summed")}
+    except (OSError, ValueError, KeyError, TypeError):
+        summed = set()
+    names = [x for x in names if x not in summed]
     use = [x for x in names if not (x == "instrumental" and {"drums", "bass", "other"} <= set(names))
            and not (x == "vocals" and "lead_vocal" in names)   # HERESY 1477: the whole voice beside its lead and backing, once
            and not (x in ("kick", "snare", "toms", "hihat", "ride", "crash") and "drums" in names
@@ -73,9 +80,9 @@ elif src:
         if key in (cfg.get("levels") or {}):
             s["db_adjust"] = float(cfg["levels"][key])
     n.update(input=str(mixdir), stems=stems, stems_tuned=True)
-    reference = str(take / "audio.wav")
+    reference = str(take_audio.wav(take))
 else:
-    n.update(input=str(take / "audio.wav"))
+    n.update(input=str(take_audio.wav(take)))
     reference = n["input"]
 n.update(output=str(outdir), name="remaster", preset=cfg.get("preset", "balanced"),
          cleanup=bool(cfg.get("cleanup", True)), fade=float(cfg.get("fade", 0)),
@@ -91,8 +98,16 @@ with contextlib.redirect_stdout(log):
     ok = db.gnat(n)
 shutil.rmtree(outdir / ".stems", ignore_errors=True)
 if not ok:
-    sys.stderr.write(log.getvalue()[-2000:])
-    raise SystemExit("the Debunker stopped: see its log")
+    # HERESY 3573: which step stopped and why, not «see its log» (nobody can: the log went with the folder); the first refusal, the ones after it follow from it
+    step, why = "", ""
+    for ln in log.getvalue().splitlines():
+        m = re.match(r"\s*\u2717\s*(?:FFMPEG \((.*?)\)|(\S+)): (.*)", ln)
+        if m:
+            step, why = m.group(1) or m.group(2), m.group(3) if m.group(1) else "the loudness under it could not be measured"
+            break
+    sys.stderr.write(log.getvalue()[-2000:] + "\n")
+    step = {"\u041e\u043a\u0440\u0430\u0441\u043a\u0430": "colour", "metadata": "first copy"}.get(step, step)   # the Debunker speaks Russian
+    raise SystemExit("the remaster stopped" + (f" at its {step} step: " + failwords.cause(why, "no word") if step else ": its source has no sound to work on"))
 files = []
 for fmt in n["formats"]:
     p = outdir / f"remaster_FINAL.{fmt}"

@@ -37,7 +37,7 @@ import hero_rules
 import paths                                 # HERESY 2330: where the weights live
 import videographer as vg
 
-WORDS, HERO, POLISH = "qwen2512-q6", "qwen21", "qwen2512-q6"
+WORDS, HERO, POLISH = "qwen2512-q6", "qwen21", "qwen2512-q6"   # what the figures and the probes were measured with; the shots' own painter is painter()
 REFINE = 0.35
 # HERESY 1915 (Viktor 30.10.2026: «лучше к 2512 прикручивать LoRA реализма, чтобы меньше пластика было на коже»): 2512's passes with the skin detailer
 # and film photography (probed 30.10 on the hero's stage: pores, lines and the shirt's weave come back, the face is the same), each only where its file is
@@ -60,6 +60,38 @@ SHOT = re.compile(r"\b(?:photo(?:graph)?|film (?:photo\w*|grain|still)|still fra
 NOT_SKIN = re.compile(r"\b(?:wood(?:en)?|carved|puppet|marionette|doll|robot|android|cyborg|statue|sculpture|clay|plasticine|metal(?:lic)?|toy|"
                       r"plush|cartoon|animated|anime|creature|animal|dog|cat|fox|wolf|bear|bird|skeleton|mannequin|porcelain|figurine|stone|golem|"
                       r"alien|monster|lego|dragon)\b", re.I)
+
+
+def _here():
+    """The painters of a shot from words that are on this machine, the first the best: 2512's, else 2.1."""
+    return [p for p in ("qwen2512-q6", "qwen2512-q4", "qwen2512-fp8") if artist.qwen_ready(p)] or [p for p in (HERO,) if artist.qwen_ready(p)]
+
+
+def _room():
+    return max((artist.H["job_cards"]() if artist.H.get("job_cards") else []) or [0])
+
+
+def painter():
+    """HERESY 3574 (the audit of 28.12.2026, A-09): (the painter of the shots from words and of the pass over a hero's shot, its fp8 file or ""): the Studio
+    fetches Q4 itself for a card under 23 GB, and the shots asked for Q6 by name, so not one was drawn there. 2512 at Q6, Q4 or fp8 (its own BASE, else a
+    fine-tune), the first of those here that a card of the lab's jobs takes whole; none does: the lightest here, its blocks streamed from RAM, as the
+    Artist's own runs do; no 2512 at all: Qwen-Image 2.1, which paints from words too (its hero's shots then stand as it drew them). ("", "") with none."""
+    here = _here()
+    room = _room() if len(here) > 1 else 0
+    fit = [p for p in here if not room or artist.NEED[p] <= room]
+    p = fit[0] if fit else min(here, key=lambda p: artist.STREAM_NEED.get(p, artist.NEED[p]), default="")
+    return p, next(iter(sorted(artist.qwen_models(), key=lambda m: not artist.is_base(m))), "") if p == "qwen2512-fp8" else ""
+
+
+def missing(hero):
+    """The words when a painter the pictures need is not here, "" when they are. HERESY 3574: any painter will do, named by the one this card would be given;
+    asked by every way in (the room's 🎨, the night queue, «Film it for me»), not by the last alone."""
+    gone = []
+    if not _here():
+        gone.append(artist.QWEN["qwen2512-q4" if 0 < _room() < artist.NEED["qwen2512-q6"] else "qwen2512-q6"][0])
+    if hero and not artist.qwen_ready(HERO):
+        gone.append(artist.QWEN[HERO][0])
+    return "" if not gone else " and ".join(gone) + " not on this machine: Engine → Models and LoRAs → Qwen painters fetches it"
 
 
 def hero_words(prompt):
@@ -225,7 +257,7 @@ def _shaped(job):
     return {} if job.get("shape", "16:9") == "16:9" else {"shapes": [job["shape"]]}
 
 
-def _phase(job, step, painter, items, extra, put):
+def _phase(job, step, brush, items, extra, put):
     """One step of the drawing: items [(shot, words, seed, reference or None)] as batch runs of one painter (BATCH at most each), every picture
     handed to put(shot, run, row) as it comes; a picture the content filter kept back, or a run that failed, said for its shots."""
     for k in range(0, len(items), BATCH):
@@ -233,9 +265,9 @@ def _phase(job, step, painter, items, extra, put):
         if job.get("cancel") or not part:
             return
         with LOCK:
-            job.update(step=step, of=len(part), painted=0, drawing=[x[0] for x in part], cards=[])
+            job.update(step=step, painter=artist.QWEN[brush][0], of=len(part), painted=0, drawing=[x[0] for x in part], cards=[])
         try:
-            rid = _run(dict(extra, painter=painter, by="videographer", **_cards(job), **_shaped(job), **({"patient": True} if job.get("patient") else {}),
+            rid = _run(dict(extra, painter=brush, by="videographer", **_cards(job), **_shaped(job), **({"patient": True} if job.get("patient") else {}),
                             batch=[{"prompt": w[:artist.PROMPT_MAX], "seed": s, "ref": ref} for _, w, s, ref in part]), job)
         except Exception as e:  # noqa: BLE001
             with LOCK:
@@ -271,7 +303,7 @@ def _batch(kit, name, job):
     """HERESY 2322 (Viktor 10.11.2026: «держать художника загруженным… максимальная оптимизация ресурсов, а не просто на одной карте все херачить и
     перезагружать модели»): the shots drawn as two batch runs, each over every card of the lab's jobs with room, each card's painter loaded once:
     first the hero's shots by Qwen-Image 2.1 from the hero's picture, then 2512 over those (at «refine») together with the shots from words alone,
-    one painter with the same adapters for both, so it is loaded once a card for all of them. Each picture is set into its shot as it comes."""
+    one painter with the same adapters for both, so it is loaded once a card for all of them (HERESY 3574: 2512 at Q6, Q4 or fp8, by painter()). Each picture is set into its shot as it comes."""
     try:
         plan = vg.get(kit, name)
         h = plan.get("hero")
@@ -281,9 +313,13 @@ def _batch(kit, name, job):
         plain = [i for i in job["todo"] if i not in heroes]
         job["todo"] = []
         polish = []
+        by, model = painter()                          # HERESY 3574: by what is here, at the hour it is drawn
+        if not by:
+            raise FileNotFoundError(missing(bool(heroes)))
+        over = refine and by != HERO                    # 2.1 paints no pass over its own pictures
 
         def from_hero(i, rid, row):
-            if refine:
+            if over:
                 polish.append((i, words(i), seed + i, {"id": rid, "file": row["file"]}))
             else:
                 _set(kit, name, job, i, rid, row, True)
@@ -297,7 +333,7 @@ def _batch(kit, name, job):
             hero_of = {x[0] for x in polish}
             with LOCK:
                 job["skin"] = human(h) if h else True   # HERESY 2356: no Skin Detailer over a hero without a person's skin
-            _phase(job, "paint", POLISH, second, {"strength": refine or 0.6, "loras": _real(kit, job["skin"])},
+            _phase(job, "paint", by, second, {"strength": refine or 0.6, "loras": _real(kit, job["skin"]) if by != HERO else [], **({"model": model} if model else {})},
                    lambda i, rid, row: _set(kit, name, job, i, rid, row, i in hero_of))
     except Exception as e:  # noqa: BLE001
         with LOCK:
@@ -348,6 +384,9 @@ def start(kit, name, shots, prompts, heroes, refine=REFINE, seed=None, cards=Non
     heroes = {int(i) for i in heroes or []}
     if heroes & set(shots) and not plan.get("hero"):
         raise ValueError("the hero's picture first: pick it in «The look of the clip»")
+    gone = missing(bool(heroes & set(shots)))             # HERESY 3574: said before anything is taken on; it was «drew 0 of 8», the reason in a tooltip
+    if gone:
+        raise FileNotFoundError(gone)
     with LOCK:
         old = JOBS.get(name)
         if old and old["state"] == "running":

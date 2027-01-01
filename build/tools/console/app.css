@@ -591,6 +591,21 @@ body:has(#view-engine:not(.is-hidden)) #engineToggle { background: var(--amber);
    not here listed under it; an extra a row (its name and what it is | its variant | its Fetch); a run's words under them */
 .wt-line.is-good { color: var(--good); }
 .wt-line.is-bad { color: var(--bad); }
+/* HERESY 3563: the one recommendation, large; the rest of the card under a fold */
+.wt-rec { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin: 10px 0 14px; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--amber) 7%, transparent); }
+.wt-rec[hidden] { display: none; }
+.wt-rec.is-first { display: block; margin: 0 0 10px; }
+.wt-rec-main { flex: 1 1 320px; min-width: 0; }
+.wt-rec-for { font-size: 13px; color: var(--muted); }
+.wt-rec-model { margin: 3px 0 8px; font-size: 23px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.wt-rec-say { margin: 3px 0 0; font-size: 14px; line-height: 1.45; }
+.wt-rec-say.is-note { color: var(--muted); }
+.wt-rec-act { flex: none; }
+.wt-rec-act .btn { justify-content: center; min-height: 44px; padding: 0 24px; font-size: 15.5px; text-align: center; }
+.wt-more > summary, .wt-rec-more > summary { cursor: pointer; padding: 8px 0; font-size: 14px; font-weight: 600; }
+.wt-more > summary:hover, .wt-rec-more > summary:hover { color: var(--amber); }
+@media (max-width: 760px) { .wt-rec { padding: 14px; } .wt-rec-model { font-size: 19px; } .wt-rec-act, .wt-rec-act .btn { width: 100%; } }
 .wt-parts, .wt-extras { display: flex; flex-direction: column; }
 .wt-part, .wt-extra { padding: 7px 0; border-top: 1px solid var(--line-soft); }
 .wt-part:first-child, .wt-extra:first-child { border-top: 0; }
@@ -606,6 +621,10 @@ body:has(#view-engine:not(.is-hidden)) #engineToggle { background: var(--amber);
 @keyframes wt-slide { from { margin-left: -28%; } to { margin-left: 100%; } }
 .wt-prog-say { margin-top: 4px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .wt-extra .wt-prog, .wt-extra .wt-prog-say { grid-column: 1 / -1; }
+/* HERESY 3574 */
+.wt-prog-foot { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.wt-prog-foot .wt-prog-say { margin-top: 0; }
+.wt-extra .wt-prog-foot { grid-column: 1 / -1; }
 /* night 11→12.11.2026: the one-time token's dialog (heresy-weights.js askToken) */
 .wt-gate-steps { margin: 4px 0 10px; padding-left: 20px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
 .wt-gate-steps li { margin: 0 0 6px; }
@@ -812,9 +831,9 @@ html[data-hover="accent"] { --btn2-hover-line: color-mix(in oklab, var(--amber) 
   text-decoration: none;
   transition: border-color .13s ease, background .13s ease, transform .08s ease;
 }
-.btn:hover { border-color: var(--btn2-hover-line, var(--hover-line, var(--dim))); background: var(--hover); }
+.btn:not(:where(:disabled)):hover { border-color: var(--btn2-hover-line, var(--hover-line, var(--dim))); background: var(--hover); }
 .btn:active { transform: translateY(1px); }
-.btn.ghost:hover { color: var(--ink); }
+.btn.ghost:not(:where(:disabled)):hover { color: var(--ink); }
 /* HERESY 3077: the frame they had: a button of an icon (its class; HeresyIcons' data-ui on it, or its one child an SVG or a data-ui; 1593's
    .btn-icon) or of a sign alone (a close ✕, the roll; the Librarian's filter with its count; the Refiner's ⤢), a plain one raised and a ghost one
    clear with muted lines; a tab, or a segment (a toggle among its fellows in a role=group: its look is its group's; a toggle alone, as Listen
@@ -826,8 +845,8 @@ html[data-hover="accent"] { --btn2-hover-line: color-mix(in oklab, var(--amber) 
 .btn.ghost:where(.icon-only, .icon-btn, .btn-icon, .icon-act, [data-ui], :has(> svg:only-child, > [data-ui]:only-child), .roll-btn, .coll-filter-btn, .dw-close, .ptq-close, .ptq-b-close, .vdl-x, .mxl-x, .tr-logdock-x, .run-cancel, #pcvZoomFit,
   [role="tab"], [aria-selected], [role="group"] > [aria-pressed], [role="menu"] *, .topbar .head-actions *) { background: transparent; color: var(--muted); --btn2-hover-line: var(--hover-line, var(--dim)); --btn2-bad-line: var(--bad-line); }
 .btn.small { padding: 5px 10px; font-size: 12px; }
-.btn.danger:hover { color: var(--bad); border-color: var(--btn2-bad-line, var(--bad-line)); }
-.btn.danger:where(:not(.primary, .danger-fill)):hover { background: transparent; }   /* HERESY 3077 (the review): red words on no ground, 4.5:1 and more in every theme */
+.btn.danger:not(:where(:disabled)):hover { color: var(--bad); border-color: var(--btn2-bad-line, var(--bad-line)); }
+.btn.danger:where(:not(.primary, .danger-fill)):not(:where(:disabled)):hover { background: transparent; }   /* HERESY 3077 (the review): red words on no ground, 4.5:1 and more in every theme */
 .btn.is-on { color: var(--amber); border-color: var(--amber-dim); }
 
 .btn.primary {
@@ -836,8 +855,8 @@ html[data-hover="accent"] { --btn2-hover-line: color-mix(in oklab, var(--amber) 
   color: var(--on-amber);
   font-weight: 600;
 }
-.btn.primary:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 32%, transparent); }
-.btn[disabled] { opacity: .45; pointer-events: none; }
+.btn.primary:not(:where(:disabled)):hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 32%, transparent); }
+.btn[disabled] { opacity: .45; cursor: default; }   /* HERESY 3570: the pointer reaches it, so its tip can say why (heresy-why.js); its hover lights nothing */
 .btn-glyph { font-size: 11px; }
 
 /* small drop-down menus (Save, library actions) */
@@ -907,6 +926,7 @@ html[data-hover="accent"] { --btn2-hover-line: color-mix(in oklab, var(--amber) 
   background-color: color-mix(in srgb, var(--amber) 8%, transparent);
 }
 .row-hint { margin: -6px 0 0; font-size: 11.5px; color: var(--dim); }
+.row-hint:first-child { margin-top: 0; }   /* HERESY 3570: first in a box that scrolls, its line was cut by 6 px */
 
 .label {
   font-size: 11px;
@@ -1131,8 +1151,8 @@ select:disabled { opacity: .7; }
   color: var(--patina);
   background: color-mix(in srgb, var(--patina) 7%, transparent);
 }
-.btn.writer:hover { background: color-mix(in srgb, var(--patina) 14%, transparent); border-color: var(--patina); }
-.btn.writer[data-busy="1"] { pointer-events: none; opacity: .8; }
+.btn.writer:not(:where(:disabled)):hover { background: color-mix(in srgb, var(--patina) 14%, transparent); border-color: var(--patina); }
+.btn.writer[data-busy="1"] { opacity: .8; }
 .btn.writer[data-busy="1"] #museGlyph { display: inline-block; animation: spin 1.1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -1397,13 +1417,16 @@ pre.paper { font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; word-br
 
 .lib-head {
   display: flex;
+  flex-wrap: wrap;            /* HERESY 3570: a column narrower than its buttons takes a second row of them, at the right end; the ⋯ stood past the window's edge */
+  justify-content: flex-end;
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   padding: 18px 14px 12px 18px;
   border-bottom: 1px solid var(--line-a);
 }
+@media (max-width: 1659px) { .lib-head { column-gap: 5px; } }
 .lib-head h3 { margin: 0; font: 500 16px/1.35 var(--heading); }
-.count { font-size: 11px; color: var(--dim); }
+.count { font-size: 11px; color: var(--dim); white-space: nowrap; }
 
 .lib-toggle {
   padding: 3px 9px;
@@ -1497,6 +1520,7 @@ pre.paper { font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; word-br
 .toasts { position: fixed; right: 18px; bottom: calc(var(--playbar-h) + 14px); z-index: 40; display: flex; flex-direction: column; gap: 8px; }
 
 .toast {
+  overflow-wrap: anywhere;    /* HERESY 3570: a name of one long word was cut by its edge */
   padding: 11px 15px;
   background: var(--raise);
   border: 1px solid var(--line-a);
@@ -1679,9 +1703,8 @@ textarea:hover::-webkit-scrollbar-thumb,
   border-top: 1px solid var(--line-a);
   box-shadow: 0 -14px 30px -24px var(--shadow-lg);
 }
-/* dim what is on the empty bar, not its background: pages scroll under it */
+/* dim what is on the empty bar, not its background: pages scroll under it. HERESY 3570: Play and the volume answer there too (an empty Play says what to do first) */
 .playbar.is-empty > * { opacity: .55; }
-.playbar.is-empty .play, .playbar.is-empty .volume { pointer-events: none; }
 
 /* the player bar's status: one fixed size whatever it says; a coloured dot for what is happening */
 .status-pill { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 7px; width: 104px; height: 28px;
@@ -1859,6 +1882,9 @@ select:disabled { cursor: not-allowed; }
 .pack-say { color: var(--muted); }
 .btn.pack-get, .cover-act .btn.pack-get { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 26px; padding: 0 10px; vertical-align: middle; font-size: 12px; }
 .btn.pack-get .ib-svg { width: 14px; height: 14px; flex: none; }
+/* HERESY 3539: a part «Sing now» left out, fetched in the room that needs it: its button, its progress, the engine's restart, all in the room's line */
+.pack-here:has(.wt-prog) { display: block; width: min(420px, 100%); }
+.pack-next { color: var(--good, var(--muted)); }
 .pack-line { margin: 6px 0 0; }
 .wt-part.is-asked, .wt-extra.is-asked { box-shadow: inset 3px 0 0 var(--amber); background: color-mix(in srgb, var(--amber) 7%, transparent); }
 .wt-asked-note { grid-column: 1 / -1; padding: 4px 0 0; font-size: 12px; color: var(--muted); }
@@ -2298,6 +2324,7 @@ body[data-tab="read"] .col-grip.left { display: none; }
 
 /* ------------------------------------------------ HERESY 1019: the key beside the title */
 .title-row { flex-wrap: nowrap; align-items: flex-start; }
+.title-row .titlefield { min-width: 96px; }   /* HERESY 3570: at 1280-1600 the Key box was cut by its card's edge: the title is the one that gives way */
 .keyfield { flex: none; width: 9.15em; }   /* HERESY 1169 · 1254: 128 px at 14 px, in em so a lifted frame's larger key fits */
 
 /* HERESY 1614: the version beside the title; the versions' branches */
@@ -2771,7 +2798,6 @@ body.coll-dragging .coll-peek { display: none; }
 .hm-menu { position: fixed; z-index: 90; min-width: 210px; max-width: min(360px, calc(100vw - 12px)); padding: 4px; border: 1px solid var(--line-strong-a); border-radius: var(--r-md); background: var(--panel); box-shadow: 0 12px 34px var(--shadow-lg); font-size: 13px; }
 .hm-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 10px 5px 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .hm-item:hover, .hm-item:focus { background: var(--hover); outline: none; }
-.hm-item[disabled] { color: var(--dim); cursor: default; background: none; }
 .hm-item.is-danger { color: var(--bad); }
 .hm-icon { width: 20px; flex: none; text-align: center; color: var(--muted); }
 /* HERESY 2940: a workspace's emoji in the menu, a column of its own as the Librarian's column holds it; its faint icon where it has none */
@@ -2909,7 +2935,6 @@ html[data-icons="duo"] :is([aria-pressed="true"] > .ui-like, [aria-pressed="true
 .coll-place.is-frozen .coll-n { opacity: .5; }
 .coll-ice { margin-left: 4px; font-size: 11px; color: var(--dim); }
 .coll-card.is-frozen { filter: grayscale(.85); opacity: .62; }
-.coll-card.is-frozen .coll-check, .coll-card.is-frozen .coll-ren, .coll-card.is-frozen .coll-acts { pointer-events: none; }
 .coll-card.is-frozen:hover { opacity: .8; }
 /* HERESY 1166: an instrument's own LoRA, its A/B by epoch under what the sheet says of it */
 .hi-lora { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line-soft); display: flex; flex-direction: column; gap: 6px; }
@@ -3003,7 +3028,7 @@ select { padding-top: 6px; padding-bottom: 6px; }
 @keyframes pc-blink { 50% { opacity: .55; } }
 /* HERESY 1169: five steps in the chain now: when Run wraps to a line of its own, it keeps to the right */
 .pc-row #pcRun { margin-left: auto; }
-#pcRun.is-magic { opacity: 1 !important; pointer-events: none; background: linear-gradient(90deg, var(--amber), var(--amber-hi), var(--amber)); background-size: 200% 100%; animation: pc-flow 2s linear infinite; }
+#pcRun.is-magic { opacity: 1 !important; background: linear-gradient(90deg, var(--amber), var(--amber-hi), var(--amber)); background-size: 200% 100%; animation: pc-flow 2s linear infinite; }
 
 /* HERESY 1059: the player fits a narrow window (and a zoomed one): the 1042 rule had brought the
    title block back over the 1150 px query; below 900 px the bar sheds what it can spare */
@@ -3058,6 +3083,39 @@ body[data-tab="train"] .library, body[data-tab="train"] .col-grip { display: non
 .tr-step h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .tr-step h3 em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--muted); }
 .tr-step .ps-mark { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sunk); font-size: 12px; }
+/* HERESY 3564: a folder of songs dropped here: large in the Material step and while there is no folder yet, one line in The set and Train */
+.tr-drop { margin: 0 0 14px; border: 2px dashed color-mix(in srgb, var(--amber) 40%, var(--line)); border-radius: var(--r-md); background: var(--panel); transition: background .15s ease, border-color .15s ease; }
+.tr-drop[hidden] { display: none; }
+.tr-drop.is-line { border-width: 1px; }
+.tr-drop.is-busy { border-style: solid; border-width: 1px; }
+.tr-drop.is-over { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 10%, var(--panel)); }
+.td-rest { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 20px; text-align: center; }
+.td-rest .td-ico .ib-svg { width: 38px; height: 38px; color: var(--amber); }
+.td-title { font-size: 21px; font-weight: 600; }
+.td-say { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.td-say.is-note { color: var(--ink); font-weight: 600; }
+.td-acts, .td-next { display: flex; flex-wrap: wrap; gap: 8px; }
+.td-acts { justify-content: center; margin-top: 4px; }
+.td-path { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; width: min(680px, 100%); text-align: start; }
+.td-path .field { flex: 1 1 260px; margin: 0; }
+.td-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 12px; font-size: 13px; color: var(--muted); }
+.td-line .ib-svg { width: 17px; height: 17px; vertical-align: middle; }
+.td-line .btn { margin-inline-start: auto; }
+.td-going, .td-done { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 16px 18px; }
+.td-going .btn { align-self: flex-start; }
+.td-going .wt-prog { margin: 0; height: 6px; }
+.td-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.td-head b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.td-count { font-size: 12.5px; color: var(--muted); }
+.td-now { min-height: 1.4em; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 12px 24px; }
+.td-cols h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.td-list { list-style: none; margin: 0; padding: 0; max-height: 230px; overflow: auto; border-top: 1px solid var(--line-soft); }
+.td-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 4px 6px 4px 0; font-size: 12.5px; border-bottom: 1px solid var(--line-soft); }
+.td-file { min-width: 0; overflow-wrap: anywhere; }
+.td-why { color: var(--muted); }
+.td-list.is-out .td-file { color: var(--muted); }
+.td-list.is-out .td-why { color: var(--ink); }
 .tr-picks { display: flex; flex-wrap: wrap; gap: 8px; }
 .tr-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border: 1px solid var(--line-a); border-radius: var(--r-md); background: none; color: var(--ink); font: inherit; cursor: pointer; }
 .tr-pick span { font-size: 12px; color: var(--muted); }
@@ -3618,14 +3676,16 @@ body[data-tab="train"] .workspace { height: calc(100vh - var(--bar-h) - 8px); }
 .tour-back.is-self .tour-panel { box-shadow: 0 0 0 2px var(--amber), 0 0 26px 4px color-mix(in srgb, var(--amber) 55%, transparent); }
 .tour-head, .tour-foot { display: flex; align-items: center; gap: 6px; flex: none; }
 .tour-name { font: 500 13px/1.3 var(--rooms); color: var(--amber); letter-spacing: .04em; }
+.tour-head > .tour-early { margin-left: 0; margin-inline-start: 4px; vertical-align: 0; flex: none; cursor: default; }
 .tour-count { flex: 1; font-size: 12px; color: var(--muted); }
-.tour-body { overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 0 4px; font-size: 15.5px; line-height: 1.6; }
+.tour-body { overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 0 4px 4px; font-size: 15.5px; line-height: 1.6; }
 .tour-body h3 { margin: 0 0 4px; font: 600 17px/1.35 var(--sans); }
 .tour-body p { margin: 0; }
 .tour-text [data-cue] { border-radius: var(--r-xs); transition: background .2s ease; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .tour-text .is-now { background: color-mix(in srgb, var(--amber) 20%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 20%, transparent); }   /* its 3 px on the left were cut off by the scrolling body's edge, those on the right were not (26.12.2026): the body has 4 px each side for it */
 .tour-note[hidden] { display: none; }
 .tour-body .tour-note { margin: 0 0 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.tour-body .tour-follow { margin: 10px 0 0; }
 .tour-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .tour-line { flex: none; height: 2px; border-radius: 2px; background: var(--line-soft); overflow: hidden; }
 .tour-line i { display: block; height: 100%; width: 0; background: var(--amber); }
@@ -3645,6 +3705,7 @@ body.tour-on :is(.rd-credit, .rd-design-credit) { visibility: hidden; }   /* Vik
 .head-more-items .hm-one[hidden] { display: none; }
 .head-more-items .hm-one .btn { justify-content: center; gap: 6px; padding: 0 6px; min-width: 0; white-space: nowrap; }
 .hm-one .hm-ico { display: inline-flex; }
+#headMorePop .hm-one .btn .beta-badge { margin: 0; padding: 0 4px; font-size: 7px; line-height: 1.5; letter-spacing: 0; vertical-align: 0; }   /* HERESY 3488: a button's letters grow by 2 pt and more (--fs), and the mark stood louder than the name, past the row in Russian */
 .hm-one .hm-ico svg { width: 14px; height: 14px; }
 .hg-lead { font-size: 12.5px; color: var(--muted); }
 .hg-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px 10px; border-bottom: 1px solid var(--line-a); }
@@ -3760,7 +3821,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--check, var(--a
 #playbar #muteGlyph { display: grid; place-items: center; }
 #playbar #muteGlyph .ui-ico { width: 18px; height: 18px; }
 #playbar .volume #volume { width: 110px; }
-@media (max-width: 1360px) { #playbar .pb-side .speed-pick, #playbar .volume #volume { display: none; } }
+@media (max-width: 1360px) { #playbar .pb-side .speed-pick + .hc-box, #playbar .volume #volume { display: none; } }
 @media (max-width: 1150px) { #playbar .pb-row { grid-template-columns: auto 1fr; } #playbar .playbar-id { display: none; } }
 
 /* HERESY 1150 (Viktor, 03.10.2026: «при скейле, когда лого минимальное, компактируем плеер, сдвигаю верхнюю часть с волной
@@ -4051,11 +4112,12 @@ body[data-tab="post"] .lib-refined { display: inline-flex; }
 .or-picks.is-hidden { display: none; }
 
 /* HERESY 1135: the undo pill: above the player, in the middle, for ten seconds after a change in the Librarian */
-.coll-undo { position: fixed; left: 50%; bottom: calc(var(--playbar-h, 60px) + 18px); transform: translateX(-50%); z-index: 60;
+.coll-undo { position: fixed; left: 50%; bottom: calc(var(--playbar-h, 60px) + 18px + var(--jobs-strip-room, 0px)); transform: translateX(-50%); z-index: 60;
   display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border-radius: var(--r-pill); border: 1px solid var(--amber-a);
   background: var(--panel); box-shadow: 0 12px 30px -14px var(--shadow-lg, rgba(0,0,0,.45)); font-size: 13px; }
 .coll-undo[hidden] { display: none; }
 .coll-undo kbd { font: 500 10.5px/1 var(--mono); padding: 2px 4px; border-radius: var(--r-sm); border: 1px solid var(--line-a); margin-left: 4px; color: var(--dim); }
+.coll-undo { width: max-content; max-width: calc(100vw - 24px); }   /* HERESY 3572: a phone's width, not half of it */
 
 /* HERESY 1136 */
 .about-version { font: 500 12px/1 var(--mono); color: var(--amber); margin-left: 6px; }
@@ -4249,7 +4311,7 @@ body[data-tab="post"] .lib-refined { display: inline-flex; }
    (shuffle, repeat, play on click, play on, the speed and the volume: the phone has its own keys for the volume) */
 @media (max-width: 600px) {
   #playbar .pb-row { justify-content: space-between; gap: 6px; }
-  #playbar #pbShuffle, #playbar #pbRepeat, #playbar #clickPlay, #playbar #autoplay, #playbar #runChime, #playbar #playSpeed, #playbar .volume { display: none; }
+  #playbar #pbShuffle, #playbar #pbRepeat, #playbar #clickPlay, #playbar #autoplay, #playbar #runChime, #playbar #playSpeed + .hc-box, #playbar .volume { display: none; }
   #playbar .pb-ctrl { position: static; transform: none; margin: 0; }
   #playbar .pb-side { margin-left: auto; gap: 6px; }
   #playbar .time { font-size: 11.5px; white-space: nowrap; }
@@ -4473,7 +4535,7 @@ body[data-frame="compose"] .k-plan #setupLibRow { flex-wrap: wrap; }
 .coll-grid:not(.list) .coll-title { grid-area: title; align-items: flex-start; }
 .coll-grid:not(.list) .coll-title-text { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .coll-grid:not(.list) .coll-play { grid-area: play; align-self: start; }
-.coll-grid:not(.list) .coll-meta { grid-area: meta; align-self: center; }
+.coll-grid:not(.list, .artbin) .coll-meta { grid-area: meta; align-self: center; }
 .coll-grid:not(.list) .coll-badges { grid-area: badges; align-self: start; margin-top: 1px; }
 .coll-grid:not(.list) .coll-check { grid-area: check; }
 .coll-grid:not(.list) .coll-acts { grid-area: acts; }
@@ -4669,7 +4731,8 @@ html.i18n-wait .boot-veil > * { visibility: hidden; }
 #playbar #wave { background: none; border-color: transparent; }
 /* (Viktor: «В паспорте трека сделай бекграунд отрендеренной партитуры белым как и в Творце»): the datasheet's staff on the
    Creator's white sheet (#scoreStaff.paper), its ink the Creator's */
-.ds-staff { --paper: #ffffff; --paper-ink: #111111; --paper-line: #d0d0d0; background: #fff; box-shadow: inset 0 0 0 1px #e4e4e4; }
+.ds-staff { --paper: #ffffff; --paper-ink: #111111; --paper-line: #d0d0d0; background: #fff; color: #111; box-shadow: inset 0 0 0 1px #e4e4e4; }
+.ds-staff :is(path, text) { fill: var(--paper-ink); }   /* HERESY 3570: at night the parts' names were white on its white paper */
 
 /* HERESY 1167 (Viktor: «Перепроверь бекграунды в селекторах в ночных темах»): every dropdown's open list in the theme's own
    colours: Chrome on Linux drew it in the system's light colours with the page's light text on it (1065 had taken this off
@@ -4910,6 +4973,7 @@ html.booting .boot-veil .boot-ver { position: absolute; left: 0; right: 0; botto
 @media (max-width: 1000px) { .hi-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* HERESY 1167: a song's own tools beside New song (Open, Save, Example, Clear), their menus under them */
 .compose-tools { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
+@media (max-width: 1400px) { .compose-col > .col-head { flex-wrap: wrap; row-gap: 8px; } .compose-col > .col-head > .col-note { flex: 0 1 100%; } }   /* HERESY 3570: Open, Save and New song stood out of sight */
 .compose-tools .menu-wrap { position: relative; }
 .compose-tools .menu-pop { left: auto; right: 0; top: calc(100% + 4px); }
 /* HERESY 1167 (Viktor: «В Out of the Studio (DAW) у тебя жёсткие переносы строк. И здесь +2pt на тексты. Три колонки DAW -
@@ -5077,9 +5141,9 @@ body[data-frame="compose"] #view-compose, body[data-frame="take"] #view-take {
    десять»; «плеерные кнопки не трогаем… Крошечные замочки не трогай»): every icon button but the player's in a frame with
    2px corners; on hover the frame takes the hover colour and the icon grows a tenth */
 .btn.icon-only, .frame-tools .icon-btn, .lib-fold, .dice, .hi-open, .lib-toggle, .coll-chip-ico { border: 1px solid var(--line-a); border-radius: var(--r-xs); }
-:is(.btn.icon-only, .frame-tools .icon-btn, .lib-fold, .dice, .hi-open, .lib-toggle, .coll-chip-ico):hover { border-color: var(--hover-line, var(--line-strong)); }
+:is(.btn.icon-only, .frame-tools .icon-btn, .lib-fold, .dice, .hi-open, .lib-toggle, .coll-chip-ico):not(:where(:disabled)):hover { border-color: var(--hover-line, var(--line-strong)); }
 :is(.btn.icon-only, .frame-tools .icon-btn, .lib-fold, .dice, .hi-open, .lib-toggle, .coll-chip-ico) :is(.hz-icon, .ui-ico, svg) { transition: transform .12s ease; }
-:is(.btn.icon-only, .frame-tools .icon-btn, .lib-fold, .dice, .hi-open, .lib-toggle, .coll-chip-ico):hover :is(.hz-icon, .ui-ico, svg) { transform: scale(1.1); }
+:is(.btn.icon-only, .frame-tools .icon-btn, .lib-fold, .dice, .hi-open, .lib-toggle, .coll-chip-ico):not(:where(:disabled)):hover :is(.hz-icon, .ui-ico, svg) { transform: scale(1.1); }
 @media (prefers-reduced-motion: reduce) { :is(.btn.icon-only, .frame-tools .icon-btn, .lib-fold, .dice, .hi-open, .lib-toggle, .coll-chip-ico) :is(.hz-icon, .ui-ico, svg) { transition: none; } }
 /* New song: its double icon twice as wide, and the button with it */
 #newSong .hz-icon { width: 34px; }
@@ -5254,7 +5318,7 @@ body[data-frame] :is(#view-compose, #view-take) { scrollbar-gutter: stable; }
 .ar-up-row { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding-top: 4px; }   /* HERESY 1353: «Выставь эту строку в центральную позицию» */
 .ar-up-row select { max-width: 22em; }
 .ar-ref-as select { max-width: 100%; }               /* HERESY 1388: edited by words or its style: the strength and the mask are not 2.1's */
-.ar-ref.is-q21 .ar-ref-str input[type="range"], .ar-ref.is-q21 #arRefSay, .ar-ref.is-q21 .ar-ref-fit { opacity: .45; pointer-events: none; }
+.ar-ref.is-q21 .ar-ref-str input[type="range"], .ar-ref.is-q21 #arRefSay, .ar-ref.is-q21 .ar-ref-fit { opacity: .45; }
 .ar-reg-list { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }   /* HERESY 1387: the regions */
 .ar-reg { display: grid; grid-template-columns: 44px minmax(7em, auto) 1fr auto; align-items: center; gap: 6px; }
 .ar-reg-map { position: relative; width: 44px; height: 25px; border: 1px solid var(--line-a); border-radius: var(--r-sm); background: var(--wash); }
@@ -5727,7 +5791,7 @@ body[data-tab="artist"] .col-grip.left { display: none; }
 .ar-mask-stage canvas { display: block; }
 .ar-mask-stage canvas + canvas { position: absolute; inset: 0; cursor: none; opacity: .5; }
 /* HERESY 1310: the Artist's trash in the library */
-.ar-trun { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line-soft, var(--line)); }
+.ar-trun { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line-soft, var(--line)); }
 .ar-trun:first-child { border-top: 0; }
 .ar-trun-pics { display: flex; gap: 6px; grid-column: 1 / -1; }
 .ar-trun-pics img { width: 64px; height: 64px; object-fit: cover; border-radius: var(--r-md); opacity: .8; background: var(--ground); }
@@ -5754,7 +5818,7 @@ body.ar-cmp-picking #arRuns .ar-thumb, body.ar-cmp-picking #arRuns .ar-gpic butt
 .ar-knobs { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
 .ar-shapes { display: flex; gap: 6px; flex-wrap: wrap; }
 /* HERESY 2278: the Advanced size of one's own; the shapes greyed while it is on */
-.ar-shapes.is-off { opacity: .45; pointer-events: none; }
+.ar-shapes.is-off { opacity: .45; }
 .ar-adv { display: flex; gap: 8px 14px; align-items: flex-end; flex-wrap: wrap; margin-top: 6px; }
 .ar-adv-size { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .ar-adv-size input { width: 7.5em; }
@@ -6318,7 +6382,7 @@ body:has(.ar-view) .hm-tip { z-index: 131; }
 .ar-stage-acts > .ar-up-row { flex-basis: 100%; }
 
 /* HERESY 1427: the line numbers and the spelling by the Lyrics' title; the meter's counts in blocks, their numbers bold */
-.k-lyrics [data-fold="lyrics"] > .label { display: flex; align-items: center; min-width: 0; }
+.k-lyrics [data-fold="lyrics"] > .label { display: flex; align-items: center; min-width: 0; flex-wrap: wrap; row-gap: 6px; }
 .lyr-head-togs { gap: 2px; order: 9; }   /* last in the row whatever help.js adds after it (the (i), the fold peek) */
 .lyr-head-tog[aria-pressed="true"] { color: var(--amber); }
 .lyr-head-tog[aria-pressed="false"] { color: var(--dim); opacity: .75; }
@@ -6407,7 +6471,7 @@ body:has(.ar-view) .hm-tip { z-index: 131; }
   font: inherit; font-size: 11.5px; border: 1px solid var(--line-a); }
 .split-btn > .mp3-rate:hover { color: var(--ink); }
 /* the bar's ☰: its labels (MODEL, VAE) whole in every language */
-.head-more-pop { width: 360px; }
+.head-more-pop { width: min(360px, calc(100vw - 16px)); }
 .head-more-row { grid-template-columns: 84px minmax(0, 1fr); }
 /* a folded takes list opened over the take by the mouse */
 .library.is-folded.is-peek { width: var(--lib-peek-w, 440px); margin-left: calc(40px - var(--lib-peek-w, 440px));   /* 1624: 380 cut the star */
@@ -6667,7 +6731,7 @@ body:has(#view-engine:not(.is-hidden)) :is(.topbar, #playbar) { z-index: 37; }
 .take-tools .tg-dl .split-btn > .btn { flex: 1; min-width: 0; justify-content: flex-start; }
 .take-tools .tl-ico { display: inline-flex; flex: none; color: var(--muted); }
 .take-tools .tl-ico .ui-ico { width: 15px; height: 15px; }
-.take-tools .btn:hover .tl-ico, .take-tools .btn:focus-visible .tl-ico { color: var(--amber); }
+.take-tools .btn:not(:where(:disabled)):hover .tl-ico, .take-tools .btn:focus-visible .tl-ico { color: var(--amber); }
 .take-tools .tl-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: start; }   /* HERESY 3485: a long name takes a second line, never cut */
 .take-tools .btn.small { height: auto; min-height: 28px; }
 .take-tools .tg-again .btn { white-space: normal; text-align: start; }
@@ -6726,10 +6790,10 @@ body:has(#view-engine:not(.is-hidden)) :is(.topbar, #playbar) { z-index: 37; }
 .mx-split-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .mx-head .mx-mixed { align-self: center; }
 .mx-head .mx-mixed[hidden] { display: none; }   /* HERESY 3123: 3116's «two splits» shown only while a lane plays another split (.beta-badge's display hid its hidden) */
-.mx-head .mx-midi.is-disabled { opacity: .5; pointer-events: none; }   /* HERESY 3118 */
+.mx-head .mx-midi.is-disabled { opacity: .5; cursor: default; }   /* HERESY 3118 */
 /* HERESY 3123: a project of one's own: the way to it where no set is open, the sound file's button, the project's badge, its lanes not yet laid */
 .mx-proj-or { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 0; }
-.mx-head .mx-audio.is-disabled { opacity: .5; pointer-events: none; }
+.mx-head .mx-audio.is-disabled { opacity: .5; cursor: default; }
 .mx-head .mx-proj-badge { align-self: center; }
 .mx-proj-empty { margin: 10px 2px; }
 .mx-head .mx-set select { min-width: 200px; }
@@ -6764,13 +6828,15 @@ body:has(#view-engine:not(.is-hidden)) :is(.topbar, #playbar) { z-index: 37; }
 #collSelCount.is-all { color: var(--bad, #e06c5a); }
 
 /* HERESY 1494: a tip's part worked out when it shows (the chosen backbone's merge), under its own words */
+.tip .tip-why { white-space: normal; font-weight: 600; }   /* HERESY 3570: why it is grey, before what it does */
+.tip .tip-why:not(:last-child) { margin-bottom: .5em; }
 .tip .tip-more { white-space: normal; }
 .tip .tip-more:not(:first-child) { margin-top: .8em; padding-top: .6em; border-top: 1px solid var(--line-a); }
 /* HERESY 1494 (Viktor 16.10.2026: «Когда мы в активированных LoRA в Творце скипаем адаптер, добавь полную деактивацию всех изменяемых
    элементов в таком блоке — ползунок, волну. Только перетаскивание активно и удаление из тайлов»): a skipped adapter's strengths, wave
    and trigger word faded and out of reach; its name (dragged in order, a right-click brings it back) and its ✕ as in any row */
 .lora-row.is-muted, .lora-row.is-muted:hover { opacity: 1; }
-.lora-row.is-muted > :not(.lora-who):not([data-remove-lora]), .lora-row.is-muted .lora-trigger { opacity: .32; filter: grayscale(1); pointer-events: none; }
+.lora-row.is-muted > :not(.lora-who):not([data-remove-lora]), .lora-row.is-muted .lora-trigger { opacity: .32; filter: grayscale(1); }
 .lora-row.is-muted .lora-name { opacity: .6; }
 /* HERESY 1494 («эффект раздвижения между блоками адаптеров — как воронку для передвигаемого»): the rows part under a dragged one */
 .lora-active > .lora-row { position: relative; transition: margin .18s ease, opacity .12s ease; }
@@ -7161,7 +7227,7 @@ body.daw-full #dawPanel .mx-wave.mx-ruler { height: 22px; }
 .mc-tab b { font-weight: 700; }
 .mc-how { margin-left: auto; }
 .mc { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; align-items: stretch; }
-.mc-strip { flex: 0 0 80px; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 5px 6px; background: var(--sunk); border: 1px solid var(--line-soft); border-top: 3px solid var(--mc-hue, var(--line)); border-radius: 6px; }
+.mc-strip { flex: 0 0 90px; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 4px 6px; background: var(--sunk); border: 1px solid var(--line-soft); border-top: 3px solid var(--mc-hue, var(--line)); border-radius: 6px; }
 .mc-strip.is-sel { box-shadow: inset 0 0 0 1px var(--mc-hue, var(--amber)); }
 .mc-strip.is-quiet .fd-meter, .mc-strip.is-quiet .mc-name { opacity: .45; }
 .mc-name { margin: 4px -4px 0; padding: 2px 0; border: 0; background: none; color: var(--mc-hue, var(--ink)); font-weight: 600; font-size: 12px; line-height: 1.25; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
@@ -7194,11 +7260,13 @@ body.daw-full #dawPanel .mx-wave.mx-ruler { height: 22px; }
 /* a knob */
 .kn { display: flex; flex-direction: column; align-items: center; width: 40px; cursor: ns-resize; user-select: none; touch-action: none; outline: none; }
 .kn svg { width: 34px; height: 34px; display: block; }
-.kn.kn-s { width: 34px; }
+.kn.kn-s { width: 41px; }
 .kn.kn-s svg { width: 27px; height: 27px; }
 .kn-track { fill: none; stroke: color-mix(in srgb, var(--ink) 18%, transparent); stroke-width: 3.4; stroke-linecap: round; }
 .kn-val { fill: none; stroke: var(--amber); stroke-width: 3.4; stroke-linecap: round; }
 .kn-ptr { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+/* HERESY 3570: boxes cut to the English words: a long name goes in small letters and, when it is of two words, on two lines or three; the whole of it heads the tip */
+.kn .kn-lab.is-long { text-transform: none; font-size: 8.5px; letter-spacing: -.035em; hyphens: manual; white-space: normal; text-align: center; line-height: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .kn-lab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 9px; line-height: 1.1; color: var(--dim); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
 .kn-out { font-size: 10px; line-height: 1.2; color: var(--muted); white-space: nowrap; }
 /* HERESY 1758: a value typed over a knob's or a fader's number */
@@ -7368,6 +7436,7 @@ body:not(.has-monitor) .dv-mon { display: none; }
   background: color-mix(in srgb, var(--ground) 82%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   border: 1px solid var(--line-a); border-radius: var(--r-md); box-shadow: 0 6px 24px rgba(0, 0, 0, .12); }
 .job-strip[hidden] { display: none; }
+.job-strip:not(.is-folded) .js-fold + .js-row .js-head { padding-right: 18px; }   /* HERESY 3570: the arrow stood on the percent */
 /* HERESY 1569: the strip folded to one thin line, its button the one thing in it that takes a click */
 .js-fold { position: absolute; top: 3px; right: 6px; pointer-events: auto; border: 0; background: none; color: var(--dim); cursor: pointer; font-size: 12px; line-height: 1; padding: 2px 4px; }
 .js-fold:hover { color: var(--amber); }
@@ -7385,6 +7454,53 @@ body:not(.has-monitor) .dv-mon { display: none; }
 .js-row.is-waiting .js-bar i { opacity: .5; }
 @keyframes js-run { to { background-position: 22.6px 0; } }
 .js-more { font-size: 11px; text-align: center; }
+/* HERESY 3562: the engine's start, step by step: the jobs' strip's own look, a list in it; above that strip when both stand */
+/* at the foot of the first column, which is empty there on a wide page: neither Generate nor the words under it */
+.start-strip { left: auto; inset-inline-start: calc(var(--page-x, 0px) + 20px); transform: none; width: min(440px, calc(100vw - 24px)); z-index: 41;
+  background: var(--panel, var(--ground)); -webkit-backdrop-filter: none; backdrop-filter: none; padding: 10px 14px 11px; transition: opacity .16s ease, bottom .16s ease; }
+.start-strip.is-folded { display: block; padding: 6px 12px; }
+.start-strip[hidden] { display: none; }
+.start-strip .js-head { font-size: 13px; padding-inline-end: 52px; }
+.start-strip .js-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.start-strip .js-name { font-size: 12px; }
+.start-strip .js-time { font-size: 12px; }
+.ss-dot { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); animation: ss-breath 1.4s ease-in-out infinite; }
+.start-strip.is-ok .ss-dot { background: var(--good, #2e7d32); animation: none; }
+.start-strip.is-bad .ss-dot { background: var(--bad, #b3261e); animation: none; }
+.start-strip.is-bad { border-color: color-mix(in srgb, var(--bad, #b3261e) 55%, var(--line-a)); }
+@keyframes ss-breath { 50% { opacity: .35; } }
+.ss-acts { position: absolute; top: 7px; inset-inline-end: 8px; display: inline-flex; gap: 2px; }
+.start-strip.is-folded .ss-acts { top: 3px; }
+.ss-acts button { position: static; pointer-events: auto; border: 0; border-radius: var(--r-sm, 4px); background: none; color: var(--dim); cursor: pointer; font-size: 12px; line-height: 1; min-width: 22px; padding: 4px; }
+.ss-acts button:hover, .ss-acts button:focus-visible { color: var(--amber); }
+.ss-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
+.ss-step { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 6px; font-size: 12.5px; }
+.ss-mark { font-size: 11px; color: var(--good, #2e7d32); }
+.ss-step.is-now .ss-mark::before { content: ""; display: inline-block; width: 7px; height: 7px; border: 1.5px solid var(--amber); border-radius: 50%; }
+.ss-step.is-now .ss-name { font-weight: 600; }
+.ss-step.is-failed .ss-mark, .ss-step.is-failed .ss-name { color: var(--bad, #b3261e); }
+.ss-what { grid-column: 3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--dim); }
+.ss-time { grid-column: 4; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+.ss-step .js-bar { grid-column: 2 / -1; margin-top: 4px; }
+.ss-say { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--ink); }
+.ss-say button { pointer-events: auto; }
+/* where the first column's foot is not empty: a band above the player over the whole width, its steps side by side, and every room, panel and note ends
+   above it: they all reckon by --playbar-h, which is that much more for everything in the page but the player itself */
+.start-strip.is-band { inset-inline: 0; width: auto; padding: 8px 20px 9px; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+.start-strip.is-band.is-folded { padding: 6px 20px; }
+.start-strip.is-band .ss-acts { inset-inline-end: 14px; }
+.start-strip.is-band .ss-steps { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 3px 32px; margin-top: 5px; }
+.start-strip.is-band.is-load .ss-steps { grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); }
+body { --playbar-own: var(--playbar-h); --start-band: 0px; }
+body.has-start-band { padding-bottom: calc(var(--playbar-h) + var(--start-band)); }
+body.has-start-band > :not(#playbar) { --playbar-h: calc(var(--playbar-own) + var(--start-band)); }
+@media (max-width: 1150px) {
+  body.has-start-band { padding-bottom: 0; }
+  body.has-start-band > #playbar { margin-top: var(--start-band); }
+}
+.ss-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.is-idle-ui .ss-dot { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ss-dot { animation: none; } }
 
 /* HERESY 1617: the training runs over the Server log, a run a line, the whole bar a way into the Trainer */
 .train-strip { position: fixed; z-index: 36; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
@@ -7454,7 +7570,7 @@ body:not(.has-monitor) .dv-mon { display: none; }
 .pcv-wire.is-lit { stroke: color-mix(in srgb, var(--ink) 40%, transparent); stroke-width: 1.5; stroke-dasharray: none; }
 .pcv-wire.is-chosen { stroke: var(--amber); stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; }
 .pcv-wire.is-lit.is-chosen { stroke: var(--amber); stroke-dasharray: 2 5; stroke-width: 1.5; }
-.pcv-wire.is-way { stroke: var(--amber); stroke-width: 3; stroke-dasharray: none; opacity: 1; }
+.pcv-wire.is-way, .pcv-wire.is-lit.is-chosen.is-way { stroke: var(--amber); stroke-width: 3; stroke-dasharray: none; opacity: 1; }
 .pcv-wire.is-hint { display: none; }
 .post-canvas.is-linking .pcv-wire.is-hint { display: inline; stroke: color-mix(in srgb, var(--ink) 28%, transparent); stroke-width: 1.2; stroke-dasharray: 4 5; }
 .post-canvas.is-linking .pcv-node.can-take { box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber) 70%, transparent), 0 6px 18px var(--shadow-sm, rgba(0, 0, 0, .12)); }
@@ -7648,7 +7764,19 @@ body:not(.has-monitor) .dv-mon { display: none; }
 .drawer-act #rollOpen { padding: 0 6px; }
 .job-strip { transition: opacity .16s ease; }
 .job-strip.is-thin { opacity: .06; }
-.job-strip.is-thin .js-fold { pointer-events: none; }
+.job-strip.is-thin .js-fold, .job-strip.is-thin .js-stop { pointer-events: none; }
+/* HERESY 3573: a job's Stop where it is shown: the strip's own takes the pointer, the strip still does not */
+.job-strip .js-stop { pointer-events: auto; }
+.js-stop { flex: none; align-self: center; height: 20px; min-width: 22px; line-height: 1; }
+.job-strip .js-row:first-of-type .js-head { padding-inline-end: 22px; }   /* the fold's own corner */
+.job-strip.is-folded .js-row:first-of-type .js-head { padding-inline-end: 0; }
+.js-stopping { flex: none; font-size: 11px; color: var(--dim); }
+@media (max-width: 760px) {   /* a phone: the words give way, never the Stop */
+  .js-head b, .js-head .js-time { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.dv-live-head b { flex: 1 1 auto; min-width: 0; }
+.dv-live-row:not(.is-failed) .dv-live-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-live-row:not(.is-failed) .dv-live-say { flex: none; white-space: nowrap; }
 
 /* HERESY 1589: Engine → Machine → MIDI: its ports, each with what it is taken for */
 .midi-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 6px; }
@@ -7719,8 +7847,8 @@ html.fonts-buttons .topbar .ws-btn { font-family: var(--rooms, var(--sans)); }
 /* HERESY 1632 (Viktor: «Дальше справа в баре убери бордюры с кнопок. Пусть при наведении мышки хайлайтятся только иконки и селектор языков. Бекграунд с
    кнопки выгрузки модели тоже убери. Достаточно свечения самой кнопки»): the bar's right buttons with no frame and no ground; the pointer lights their
    icon (and the language's letters) in the accent; the unload button, a model loaded, glows red by itself */
-.topbar .head-actions .btn, .topbar .head-actions .btn:hover, .topbar .head-actions .btn[aria-expanded="true"] { border-color: transparent; background: transparent; box-shadow: none; }
-.topbar .head-actions .btn:hover, .topbar .head-actions .btn:focus-visible { color: var(--amber); }
+.topbar .head-actions .btn, .topbar .head-actions .btn:not(:where(:disabled)):hover, .topbar .head-actions .btn[aria-expanded="true"] { border-color: transparent; background: transparent; box-shadow: none; }
+.topbar .head-actions .btn:not(:where(:disabled)):hover, .topbar .head-actions .btn:focus-visible { color: var(--amber); }
 #unloadModel.is-loaded { background: transparent; border-color: transparent; color: var(--bad-ink, var(--bad));
   filter: drop-shadow(0 0 3px color-mix(in srgb, var(--bad) 80%, transparent)) drop-shadow(0 0 7px color-mix(in srgb, var(--bad) 45%, transparent)); }
 #unloadModel.is-loaded:hover { color: var(--bad); }
@@ -8126,8 +8254,8 @@ body.has-train-strip .coll-col::after { height: 0; }
 .coll-col .coll-layout { padding-bottom: 0; }
 .coll-col #collGrid { padding-bottom: calc(60px + var(--train-strip-room, 0px)); }
 /* HERESY 1802 (Viktor: «когда кнопка || (играет) на карточке активна - заполни бекграунд кнопки кружка цветом, а саму кнопку в инверсию»): found at a glance */
-.coll-play.is-playing, .pl-play.is-playing { background: var(--amber); color: var(--on-amber); border-radius: 50%; box-shadow: none; }
-.coll-play.is-playing:hover, .pl-play.is-playing:hover { background: var(--amber-hi); color: var(--on-amber); }
+/* HERESY 3570: 2873 took the ground off every play button, so the sign on it is the accent again and not the ink meant for that ground */
+.coll-play.is-playing, .pl-play.is-playing { color: var(--amber); }
 .art-cap .coll-play.is-playing, .art-cap .coll-play.is-playing:hover { color: #f5b84a; }   /* HERESY 3587: no disc under it any more (3000s, «html body .art-cap»): dark on the dark back, it looked switched off while the song played */
 /* HERESY 1802: 🔥 and 💎, each lit in its own colour */
 .hmark-fire[aria-pressed="true"] { opacity: 1; color: #e8742a; }
@@ -8248,7 +8376,7 @@ body.has-train-strip .coll-col::after { height: 0; }
 .up-next .un-in { flex: none; margin-left: 4px; color: var(--muted); font-size: 12px; }
 @keyframes up-next-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .up-next { animation: none; } }
-.pl-only { display: inline-flex; align-items: center; gap: 6px; }
+.pl-only { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .pl-only select { max-width: 12em; }
 .up-next .un-cover:empty { display: grid; place-items: center; }
 .up-next .un-cover:empty::before { content: "\266A"; color: var(--muted); font-size: 20px; }   /* HERESY 1814: a take without artwork shows the note, as the playlist cards do */
@@ -8915,11 +9043,11 @@ html.log-nowrap .log-dock-body, html.log-nowrap .log-body, html.log-nowrap [data
 .pcv-prog.is-unknown > i { width: 30%; animation: pcvSweep 1.6s ease-in-out infinite; transition: none; }
 .pcv-prog.is-over > i { background: repeating-linear-gradient(-45deg, var(--amber) 0 6px, color-mix(in srgb, var(--amber) 55%, transparent) 6px 12px); }
 @keyframes pcvSweep { 0% { left: -30%; } 100% { left: 100%; } }
-.pcv-eta { flex: none; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.pcv-eta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; color: var(--muted); white-space: nowrap; }   /* HERESY 3570: words of any length give way to the Stop beside them, which went under the next node */
 .pcv-stop { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid color-mix(in srgb, var(--bad) 55%, transparent); border-radius: 4px;
   color: var(--bad); font-size: 10px; line-height: 1; cursor: pointer; background: var(--panel); }
 .pcv-stop:hover { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
-.pcv-stop.is-stopping { opacity: .5; pointer-events: none; }
+.pcv-stop.is-stopping { opacity: .5; cursor: default; }
 .pc-st.is-stopped { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .pcv-prog.is-unknown > i { animation: none; left: 35%; } }
 
@@ -9224,6 +9352,7 @@ body.mx-pop .mc-tabs { flex-wrap: wrap; row-gap: 4px; }
 .ln-list { gap: 3px; }
 .ln-li { margin-left: calc(var(--d, 0) * 22px); }
 .ln-row { grid-template-columns: 10px 24px minmax(0, 1fr) minmax(0, 300px) 120px 44px auto 26px; padding: 5px 10px; cursor: default; }
+.ln-row .cmp-group { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* HERESY 3570: kin told in many words ran over the date and the length */
 .ln-row.is-focus { box-shadow: inset 3px 0 0 var(--amber); }
 .ln-row.is-gone { opacity: .6; }
 .ln-play { width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--amber); cursor: pointer; display: grid; place-items: center; }
@@ -9285,6 +9414,7 @@ body.mx-pop .mc-tabs { flex-wrap: wrap; row-gap: 4px; }
 .cmp-off { margin-left: 8px; padding: 0 5px; border-radius: 999px; background: color-mix(in oklab, var(--amber) 14%, transparent); color: var(--amber); font-size: 11px; vertical-align: 1px; }
 .cmp-off[hidden] { display: none; }
 .cmp-box.is-blind .cmp-group, .cmp-box.is-blind .cmp-lufs, .cmp-box.is-blind .cmp-dur, .cmp-box.is-blind .cmp-off, .cmp-box.is-blind .cmp-sheet-btn { visibility: hidden; }
+.cmp-box.is-blind .cmp-li.is-veiled .hreact { visibility: hidden; }   /* HERESY 3572: its reaction told which was which; its marks show unlit (paintRates) */
 .cmp-box.is-blind.sheet-same .cmp-sheet-btn { visibility: visible; }   /* HERESY 2057: the same style and lyrics in every version: nothing to give away */
 .cmp-ruler { cursor: ew-resize; }
 
@@ -9562,7 +9692,7 @@ body:has(.cmp-back) .coll-sheet, body:has(.cmp-back) .ds-back { z-index: 85; }
 .cmp-head .row-hint { margin-top: 6px; }
 .cmp-blind { margin-left: 10px; }   /* HERESY 2043c: 20 px from the flag with the strip's own 10 px gap */
 #collCompare.is-over { opacity: .45; }
-.coll-blind .ui-ico, .when-blind .ui-ico, .meta-blind .ui-ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
+.coll-blind .ui-ico, .when-blind .ui-ico, .meta-blind .ui-ico { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.2em; }
 
 /* HERESY 2044: the compare window's second round: Play on, Ring, Shuffle; its volume to 150 %, red past 100 %; the memory a small graph (a column a
    version), half seen, at the strip's end (its ×2 wave and its Wide to 2000 px went with HERESY 3331) */
@@ -9704,8 +9834,8 @@ html.by-pointer .mode input:focus-visible + .mode-body { outline: none; }
    колонку с чекбоксом, после него с отступом»): the ☰'s Engine, Theme and Guide in one row of three equal columns, each its icon and its word in
    the middle, whole on one line; Own plugins its box where the fields start (under the model's and the VAE's), its word after it, the row's gap
    between them */
-.head-more-items .hm-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.head-more-items .hm-three .btn { justify-content: center; gap: 6px; padding: 0 6px; min-width: 0; }
+.head-more-items .hm-three { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); gap: 2px; }   /* HERESY 3570: equal while each word fits, never «Gui…» */
+.head-more-items .hm-three .btn { justify-content: center; gap: 5px; padding: 0 2px; min-width: 0; }
 .head-more-items .hm-three .theme-word { white-space: nowrap; }
 .head-more-row.hm-pro { grid-template-columns: 84px 16px minmax(0, 1fr); }
 .head-more-row.hm-pro input { grid-column: 2; margin: 0; }   /* the browser's own margin of a checkbox moved it off the field's edge, into the gap */
@@ -9843,7 +9973,7 @@ html.by-pointer .mode input:focus-visible + .mode-body { outline: none; }
     position: absolute; left: 18px; right: 18px; bottom: 8px; }
 }
 /* the steps past the marks: what the bar can spare, the least asked for first; the title goes whole rather than a sliver */
-#playbar[data-fit~="3"] #playSpeed { display: none; }
+#playbar[data-fit~="3"] #playSpeed + .hc-box { display: none; }
 #playbar[data-fit~="4"] .volume #volume { display: none; }
 #playbar[data-fit~="6"] :is(#waveScopeBtn, #waveEarBtn, #eqBtn:not(.is-on)) { display: none; }   /* HERESY 3288 · 3289: the equalizer bypassed with them */
 #playbar[data-fit~="7"] .pb-names { display: none; }
@@ -10092,7 +10222,7 @@ html[data-motion="reduced"] .sb-job.is-open .sb-jbar > i { animation: none; }
 .vd-mon-none { display: grid; gap: 12px; justify-items: center; }
 .vd-others { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .vd-others .btn { color: #fff; border-color: #8a8a8a; background: rgba(255, 255, 255, .08); }   /* the viewer is black by day too */
-.vd-others .btn:hover, .vd-others .btn:focus-visible { background: rgba(255, 255, 255, .2); border-color: #fff; }
+.vd-others .btn:not(:where(:disabled)):hover, .vd-others .btn:focus-visible { background: rgba(255, 255, 255, .2); border-color: #fff; }
 .vd-one { display: none; }
 .vd-one [aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 .vd-monitors.is-theatre { grid-template-columns: minmax(0, 1fr); }
@@ -10378,6 +10508,23 @@ input[type="range"] { accent-color: var(--amber); }
 /* HERESY 2527 (№97): a select marked data-hc-pick="1" anywhere is the Studio's button and list (heresy-menu.js); the select stays, unseen */
 select.hc-src[data-hc-pick="1"] { display: none !important; }
 select.hc-src[data-hc-pick="1"] + .hc-box { display: block; min-width: 0; }
+/* HERESY 3570: the ones nobody marked: in a line of words as the browser's own stood, in a field the field's width */
+select.hc-src[data-hc-auto="1"] + .hc-box { display: inline-block; vertical-align: middle; width: var(--hc-w, auto); max-width: 100%; flex-shrink: 0; }
+.field > select.hc-src[data-hc-auto="1"] + .hc-box { display: block; width: auto; }
+select.hc-src + .hc-box[hidden] { display: none; }
+/* small ones beside small buttons: the MP3's bitrate as its button's right half, the paper of a sheet */
+.mp3-rate.hc-src[data-hc-auto="1"] + .hc-box { width: auto; flex: none; }
+.mp3-rate.hc-src[data-hc-auto="1"] + .hc-box > .hc-pick { height: 100%; min-height: 26px; padding: 0 20px 0 8px; font-size: 12px; background-color: transparent; color: var(--muted);
+  background-position: calc(100% - 11px) 52%, calc(100% - 6px) 52%; border-radius: var(--r-sm); }
+.split-btn > .mp3-rate.hc-src + .hc-box { align-self: stretch; }
+.split-btn > .btn:not(.is-hidden) ~ .hc-box > .hc-pick { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; }
+/* the player's speed: as small as its words, and it does not shrink; where the player has two rows (1660 px and up) its right end draws together under 2100 px, so
+   the speed stays in sight at 1920 too, where it was the first to go (the audit, A-73) */
+#playbar #playSpeed + .hc-box { flex: none; width: 64px; opacity: var(--pb-rest, .6); transition: opacity .15s ease; }
+#playbar #playSpeed + .hc-box:is(:hover, :focus-within), #playbar #playSpeed.is-on + .hc-box { opacity: 1; }
+#playbar #playSpeed + .hc-box > .hc-pick { height: 28px; padding: 0 16px 0 7px; background-color: transparent; background-position: calc(100% - 9px) 52%, calc(100% - 4px) 52%; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#playbar #playSpeed.is-on + .hc-box > .hc-pick { color: var(--amber); border-color: var(--amber); }
+@media (min-width: 1660px) and (max-width: 2099px) { #playbar .pb-side { gap: 6px; } #playbar .volume #volume { width: 100px; } }
 :where(select.hc-src[data-hc-pick="1"] + .hc-box) > .hc-pick { box-sizing: border-box; height: var(--ctl-h); min-width: 0; width: 100%; padding-top: 0; padding-bottom: 0; }
 .post-head .hc-pick { height: auto; }
 .hc-pick .hc-chev { flex: none; width: 15px; height: 15px; color: var(--dim); }
@@ -10958,7 +11105,7 @@ body:has(#seBack) :is(.topbar, #playbar) { z-index: 31; }
 /* the vertical line-up, measured at 1920: the note's button sat 2 px under the bar's other icons (it took .coll-note's margin-top of 4 px and its
    -webkit-box display, a rule for a note's text); the time's row is centred on ▶ (it sat 4.7 px above ▶'s centre, its row shorter than ▶) */
 .coll-acts > .coll-act.coll-note { margin-top: 0; display: inline-grid; }
-.coll-grid:not(.list) .coll-meta { align-self: start; min-height: 30px; align-content: flex-start; padding-top: 4px; box-sizing: border-box; }   /* its first line on ▶'s centre, wrapped or not */
+.coll-grid:not(.list, .artbin) .coll-meta { align-self: start; min-height: 30px; align-content: flex-start; padding-top: 4px; box-sizing: border-box; }   /* its first line on ▶'s centre, wrapped or not */
 /* a list's own second action at a row's end (the take's workspaces: ✕ takes it out of one) */
 .hd-row { display: flex; align-items: stretch; gap: 4px; }
 .hd-row[hidden] { display: none; }
@@ -10991,10 +11138,10 @@ body:has(#seBack) :is(.topbar, #playbar) { z-index: 31; }
 .hd-x.x-head { margin-left: auto; flex: none; }   /* the sheet's ✕ at its head row's end */
 .hd-x.x-head .ib-svg { width: 16px; height: 16px; }
 /* (Viktor about 23:25) the row beside ▶ 12 px further from it and 3 pt over its old 12 px; the kind (raw, re-rendered…) at the row's right end */
-.coll-grid:not(.list) .coll-meta { padding-left: 12px; flex-wrap: nowrap; min-width: 0; }
+.coll-grid:not(.list, .artbin) .coll-meta { padding-left: 12px; flex-wrap: nowrap; min-width: 0; }
 /* one line at any scale (at 110 % the kind fell to a line of its own): the time gives way first, cut with «…», then the length's way */
-.coll-grid:not(.list) .coll-meta > span:not(.coll-kind):not(.coll-dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
-.coll-grid:not(.list) .coll-meta > .coll-dot, .coll-grid:not(.list) .coll-meta > .coll-kind { flex: none; white-space: pre; }
+.coll-grid:not(.list, .artbin) .coll-meta > span:not(.coll-kind):not(.coll-dot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.coll-grid:not(.list, .artbin) .coll-meta > .coll-dot, .coll-grid:not(.list, .artbin) .coll-meta > .coll-kind { flex: none; white-space: pre; }
 .coll-grid.list .coll-meta .coll-kind { margin-left: 8px; }
 /* HERESY 2873 (Viktor 19.11.2026, about 23:20: every player button of the Studio in the mega-player's one style): ▶ and ⏸ drawn as the player
    bar draws them, outlined at 1.4 and never filled, wherever they stand; a take's own play button bare as the bar's (no ring, no ground), the
@@ -11468,6 +11615,35 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 #backCard:not(.is-on) > #backPart, #arrCard:not(.is-on) > #arrPart { display: none; }
 #backCard > #backPart, #arrCard > #arrPart { margin: 0; }
 .arr-names { display: flex; flex-wrap: wrap; gap: 6px; }   /* HERESY 3486 */
+/* HERESY 3584: the card «Instrumental» under the planning modes: one row while folded, the way chosen said at its end; open, three buttons and the guard */
+.ins-card { margin-top: 8px; border: 1px solid var(--line-a); border-radius: var(--r-md); background: var(--field); }
+.ins-head { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 3px 10px; border: 0; border-radius: inherit; background: transparent; color: var(--ink); text-align: start; cursor: pointer; }
+.ins-head strong { flex: none; font-size: calc(13px + var(--fs, 0px)); font-weight: 600; }
+.ins-now { flex: 1 1 auto; min-width: 0; text-align: end; font-size: 11.5px; color: var(--dim); }
+.ins-ico, .ins-chev { display: inline-grid; flex: none; color: var(--dim); }
+.ins-ico .ui-ico, .ins-chev .ui-ico { width: 16px; height: 16px; }
+.ins-chev { transition: transform .13s ease; }
+.ins-head[aria-expanded="true"] .ins-chev { transform: rotate(180deg); }
+.ins-card.is-on { border-color: var(--amber-dim); background: color-mix(in srgb, var(--amber) 9%, var(--field)); }
+.ins-card.is-on .ins-now, .ins-card.is-on .ins-head .ins-ico { color: var(--amber); }
+.ins-card:hover { border-color: var(--amber-dim); }
+.ins-ways { display: flex; flex-direction: column; gap: 6px; padding: 2px 8px 9px; }
+.ins-ways[hidden] { display: none; }
+.ins-way { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 1px solid var(--line-a); border-radius: var(--r-md); background: var(--panel); color: var(--ink); text-align: start; cursor: pointer; }
+.ins-way:hover:not(:disabled) { border-color: var(--amber); }
+.ins-way .ins-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ins-way strong { font-size: calc(13px + var(--fs, 0px)); font-weight: 600; }
+.ins-way small, .ins-guard small { color: var(--dim); font-size: 11.5px; line-height: 1.35; }
+.ins-way[aria-pressed="true"] { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); background: color-mix(in srgb, var(--amber) 20%, var(--field)); }
+.ins-way[aria-pressed="true"] .ins-ico { color: var(--amber); }
+.ins-way[aria-pressed="true"] small { color: var(--ink); }
+.ins-way:disabled { cursor: default; }
+.ins-way:disabled strong, .ins-way:disabled .ins-ico { opacity: .5; }
+.ins-guard { display: flex; flex-direction: column; gap: 2px; padding: 4px 2px 0; }
+.ins-guard small { padding-inline-start: 32px; }
+.plan-ends { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 2px 0 0; }
+.plan-ends .plan-end-row { margin: 0; }
+#cvSetup .k-back:not(.is-on) { padding: 6px; }   /* the two cards beside the modes, folded, without a second frame's worth of air: both names stay in sight at 1366 × 768 in every language */
 #arrCard .cover-act .btn { width: auto; max-width: 100%; }   /* one button, as wide as its words in every language */
 /* HERESY 3166 · 3167: Engine → Disk space: the outputs' watchdog beside the folder's sunburst; the watchdog's mark in the player's bar */
 #view-engine .engine-grid > .card.eg-storage { flex: 1 1 420px; max-width: 760px; }
@@ -11560,7 +11736,8 @@ body:not([data-frame="take"]) #canvas[data-cv="pass"] #takeActions > :is(#protTa
 .nl-bar .mx-ms { width: auto; min-width: 30px; padding: 0 8px; }
 .nl-say.is-bad { color: var(--bad-ink); }
 .nl-roll { display: block; width: 100%; height: 180px; border: 1px solid var(--line-a); border-radius: var(--r-sm, 4px); cursor: crosshair; touch-action: none; }
-.nl-new-body { display: grid; gap: 8px; padding: 4px 2px; }
+.nl-new-body { display: grid; gap: 10px; padding: 14px 16px 16px; overflow-y: auto; }
+.mxl-box.nl-new { height: auto; }
 .nn-say.is-bad { color: var(--bad-ink); }
 .mx-rs-span { margin: 0 0 8px; color: var(--muted); }
 .mx-rs-words { display: grid; gap: 4px; margin: 0 0 8px; color: var(--muted); }
@@ -11994,5 +12171,63 @@ html[dir=rtl] .topbar .tabs button.is-air { background: radial-gradient(circle a
   .topbar .tabs button.is-air { padding-right: 13px; }
 }
 
+/* HERESY 3576: Bring your own stems (heresy-bring.js): where they go, the place to drop them, a row a file with what it is */
+.hd-box.bs-box { width: min(780px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+.bs-box > .hd-body { min-height: 0; overflow: auto; white-space: normal; }
+.bs-body { display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; }
+.bs-body p { margin: 0; }
+.bs-body [hidden] { display: none; }
+.bs-to { display: flex; flex-wrap: wrap; gap: 6px; }
+.bs-to .chip[aria-pressed="true"] { border-color: var(--amber); color: var(--ink); background: color-mix(in srgb, var(--amber) 16%, var(--panel)); }
+.bs-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; padding: 22px 14px; border: 1px dashed var(--line-strong-a, var(--line)); border-radius: var(--r-md); }
+.bs-drop.is-small { padding: 8px 12px; justify-content: flex-start; }
+.bs-drop.is-over, .is-dropping:is(#derivedPanel, .pcv-node) { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 8%, transparent); }
+.bs-kinds { flex: 1 1 100%; color: var(--dim); font-size: 13px; }
+.bs-drop:not(.is-small) .bs-kinds { text-align: center; }
+.bs-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bs-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 270px) auto; align-items: center; gap: 4px 10px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.bs-row.is-bad { border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+.bs-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.bs-state { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.bs-row select { width: 100%; min-width: 0; }
+.bs-row .job-bar, .bs-row p { grid-column: 1 / -1; }
+.bs-row .job-bar { margin: 0; }
+.bs-err, .bs-say.is-bad { color: var(--bad); }
+.bs-err, .bs-note { font-size: 13px; }
+.bs-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; color: var(--ink); }
+.bs-ask > span { margin-inline-end: auto; }
+@media (max-width: 620px) { .bs-row { grid-template-columns: minmax(0, 1fr) auto auto; } .bs-row select { grid-column: 1 / -1; order: 5; } .bs-nosel { display: none; } }
+
 /* HERESY 3587: a score is written from left to right in every language. In a Hebrew page the letters of the staves took the page's direction: the voices' names ran out at the left («dy»), «♩ = 120» and «B♭» stood reversed */
 html[dir=rtl] svg[aria-label^="Sheet Music"], html[dir=rtl] svg[aria-label^="Sheet Music"] text, html[dir=rtl] svg text:is([class*="abcjs-"], [data-name]), html[dir=rtl] svg [class*="abcjs-"] text { direction: ltr; unicode-bidi: isolate; }
+
+/* HERESY 3598: what sings, on the launch row, and its small window */
+.sng-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 3px 9px; border: 1px solid var(--line-a); border-radius: var(--r-md); background: var(--sunk); color: var(--ink); text-align: start; cursor: pointer; }
+.sng-btn:hover { border-color: var(--line-strong); }
+.sng-btn:focus-visible, .sng-btn[aria-expanded="true"] { outline: none; border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber-dim); }
+.sng-btn .rb-name { min-width: 0; }
+.sng-btn .rb-lbl { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.sng-caret { flex: none; display: inline-flex; color: var(--muted); }
+.sng-caret svg { width: 14px; height: 14px; }
+.sng-pop { position: fixed; z-index: 62; width: min(400px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px;
+  border: 1px solid var(--line-a); border-radius: var(--r-md); background: var(--panel); color: var(--ink); box-shadow: 0 18px 40px -18px var(--shadow-lg, rgba(0,0,0,.4)); }
+.sng-pop.is-hidden { display: none; }
+.sng-pop:focus { outline: none; }
+.sng-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: var(--heading); }
+.sng-row { display: grid; grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.sng-row[hidden] { display: none; }
+.sng-pop .sng-row :is(select, .hc-box, .hc-pick) { width: 100% !important; min-width: 0; max-width: none; }   /* a list elsewhere is as wide as its longest line */
+.sng-steps { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sng-steps input { flex: 1 1 0; min-width: 0; accent-color: var(--amber); }
+.sng-steps output { flex: none; min-width: 3ch; text-align: end; font: 600 13px/1 var(--mono); color: var(--ink); }
+.sng-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--dim); }
+.sng-dot { font-style: normal; }
+/* between a phone and a wide window the launch row stays one line (at 1440 px it had gone into two): the model over the decoder, no caret, closer */
+.submit-bar { container: launch / inline-size; }
+@container launch (min-width: 600px) and (max-width: 1090px) {
+  .submit-actions { column-gap: 8px; }
+  .sng-btn .rb-sub, .sng-btn .sng-caret, .sng-btn .sng-dot { display: none; }
+  .sng-btn .rb-lbl { display: flex; flex-direction: column; font-size: 12px; line-height: 1.2; }
+  .sng-btn .rb-lbl > span + span { font-weight: 500; color: var(--muted); }
+  .submit-actions .rb-sub { letter-spacing: .03em; }
+}

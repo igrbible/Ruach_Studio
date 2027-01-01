@@ -17,6 +17,7 @@
 //   beside the file (alpha|lora_alpha over r|rank, rsLoRA: sqrt), else 1.
 //   Every tensor must land on the model, or the file is refused with the reason.
 
+#include "cpu-count.h"
 #include "ggml.h"
 #include "yyjson.h"
 
@@ -775,7 +776,7 @@ static void lora_apply_rows(const std::vector<LoraPrepared> & ps, float * w, con
 
 // Split rows over up to 8 threads (fewer for small weights)
 template <typename F> static void lora_parallel_rows(int64_t rows, F fn) {
-    int     n_threads = (int) std::min<unsigned>(8, std::max(1u, std::thread::hardware_concurrency()));
+    int     n_threads = (int) std::min(8, cpus_given());
     n_threads         = (int) std::min<int64_t>(n_threads, std::max<int64_t>(1, rows / 32));
     int64_t step      = (rows + n_threads - 1) / n_threads;
     std::vector<std::thread> pool;

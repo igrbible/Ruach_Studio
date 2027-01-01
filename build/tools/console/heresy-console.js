@@ -198,11 +198,12 @@
     inp.style.left = Math.round(r.left + r.width / 2 - w / 2) + "px"; inp.style.top = Math.round(r.top + r.height / 2 - 11) + "px"; inp.style.width = w + "px";
     D().body.appendChild(inp);
     EDIT = { inp: inp, host: host, kind: kind, kt: kt, n: n, k: k, p: p };
+    RuachEsc.on(inp, function () { editClose(false); });
     inp.focus({ preventScroll: true });
     if (first == null) inp.select(); else inp.setSelectionRange(inp.value.length, inp.value.length);
     inp.addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); editClose(true); }
-      else if (e.key === "Escape") { e.preventDefault(); editClose(false); }
+      else if (e.key === "Escape") { e.preventDefault(); editClose(false); }   // a console on another screen: its own window; here RuachEsc has it
       e.stopPropagation();                            // the DAW's keys (Space, M, S, 0…) not while typing
     });
     inp.addEventListener("blur", function () { setTimeout(function () { if (EDIT && EDIT.inp === inp) editClose(true); }, 0); });
@@ -319,12 +320,21 @@
       (a1 - a0 > 0.01 ? '<path class="kn-val" d="' + arc(20, 20, 15, a0, a1) + '"/>' : "") +
       '<line class="kn-ptr" x1="' + (20 + 6 * Math.cos(a)).toFixed(2) + '" y1="' + (20 + 6 * Math.sin(a)).toFixed(2) + '" x2="' + (20 + 13 * Math.cos(a)).toFixed(2) + '" y2="' + (20 + 13 * Math.sin(a)).toFixed(2) + '"/></svg>';
   }
+  // HERESY 3570: a name of one long word may break in two under its knob («Rück-kopplung», «Пано-рама»): before a consonant with a vowel after it, the nearest to the middle
+  function soft(w) {
+    return String(w).replace(/[\p{L}]{8,}/gu, function (x) {
+      var m = x.length / 2, at = 0;
+      for (var i = 2; i < x.length - 2; i++) if (!VOWEL.test(x[i]) && VOWEL.test(x[i + 1]) && (!at || Math.abs(i - m) < Math.abs(at - m))) at = i;
+      return at ? x.slice(0, at) + "\u00ad" + x.slice(at) : x;
+    });
+  }
+  var VOWEL = /[aeiouyäöüáéíóúàèìòùâêîôûãõаеёиоуыэюяіїєўαεηιουωάέήίόύώ]/i;
   function knob(kt, n, k, opt) {
     opt = opt || {};
     var p = P[k], v = get(kt, n, k), lab = tr(opt.lab || p.lab);
     return '<div class="kn' + (opt.small ? " kn-s" : "") + '" role="slider" tabindex="0" data-kt="' + kt + '" data-n="' + esc(n) + '" data-k="' + k + '" aria-label="' + esc(lab) +
-      '" aria-valuemin="' + p.min + '" aria-valuemax="' + p.max + '" aria-valuenow="' + v + '" aria-valuetext="' + esc(p.fmt(v)) + '" data-tip="' + esc(tr(p.tip)) + '">' +
-      knobSvg(p, toPos(p, v)) + '<span class="kn-lab">' + esc(lab) + '</span><output class="kn-out mono">' + esc(p.fmt(v)) + "</output></div>";
+      '" aria-valuemin="' + p.min + '" aria-valuemax="' + p.max + '" aria-valuenow="' + v + '" aria-valuetext="' + esc(p.fmt(v)) + '" data-tip-head="' + esc(lab) + '" data-tip="' + esc(tr(p.tip)) + '">' +
+      knobSvg(p, toPos(p, v)) + '<span class="kn-lab' + (String(lab).length > 5 ? " is-long" : "") + '">' + esc(soft(lab)) + '</span><output class="kn-out mono">' + esc(p.fmt(v)) + "</output></div>";
   }
   function paintKnob(el) {
     var p = P[el.dataset.k], v = get(el.dataset.kt, el.dataset.n, el.dataset.k);
@@ -647,7 +657,7 @@
     if (o.instrument) q.instrument = JSON.stringify(o.instrument);
     var run = INS.run[n] = { label: tr("MIDI orchestra") + " \u00b7 " + (o.instrument ? o.label : tr("By the map")), t0: Date.now(), id: "", err: "", done: false };
     paint(); insTick();
-    fetch("/lab/orchestra/render?" + Object.keys(q).map(function (x) { return x + "=" + encodeURIComponent(q[x]); }).join("&"))
+    fetch("/lab/orchestra/render?" + Object.keys(q).map(function (x) { return x + "=" + encodeURIComponent(q[x]); }).join("&") + window.HeresyJobs.by(true))
       .then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || r.status); return b; }); })
       .then(function (job) { run.id = job.id; insWatch(n, take.name, run); if (window.HeresyDerived) window.HeresyDerived.refresh(); })
       .catch(function (e) { run.err = e.message || String(e); run.done = true; paint(); });
@@ -655,6 +665,7 @@
   function insWatch(n, name, run) {
     fetch("/lab/derived?name=" + encodeURIComponent(name), { priority: "low" }).then(function (r) { return r.json(); }).then(function (d) {
       var job = (d.running || []).filter(function (j) { return j.id === run.id; })[0], man = (d.derived || []).filter(function (m) { return m.id === run.id; })[0];
+      if (window.HeresyJobs.stoppedIn(d, run.id)) { run.err = tr("Stopped"); run.done = true; paint(); return; }   // HERESY 3573
       if (job && (job.status === "failed" || job.status === "cancelled")) { run.err = job.error || job.status; run.done = true; paint(); return; }
       // HERESY 3457b (the audit of 16.12.2026): neither its job nor its version (stopped, or the lab restarted and forgot it): said after a few looks,
       // not waited on for ever with the strip's next run held
@@ -1582,7 +1593,12 @@
       var inp = D().querySelector("#mxDock .mm-name"), nm = inp ? inp.value.trim() : "";
       if (!nm) { if (inp) inp.focus(); return; }
       (window.HeresyNames ? window.HeresyNames.ask(nm, { max: 80 }) : Promise.resolve(nm)).then(function (v) {   // HERESY 2462: the names' rule, asked about
-        if (!v) { if (inp) inp.focus(); return; }
+        if (!v) { if (inp) inp.focus(); return null; }
+        // HERESY 3573 (A-47): a name kept already is asked about before it is written over
+        return !M.mixes.list().some(function (m) { return m.name === v; }) || !window.HeresyDialog ? v
+          : window.HeresyDialog.confirm(tr("A mix «{0}» is kept already: put this one in its place?").replace("{0}", v), { ok: tr("Replace"), cancel: tr("Cancel") }).then(function (yes) { return yes === true ? v : null; });
+      }).then(function (v) {
+        if (!v) return;
         M.mixes.saveAs(v).then(function () { paint(); }, function (e) { var k = M.mixes.lab(); k.err = e.message || String(e); paint(); });
       });
       return;
@@ -1635,7 +1651,7 @@
     if (act === "dtime") { M.setBus("delay", "time_ms", +v); paint(); return; }
     if (act === "dnote") { var bpm = clamp(+((D().querySelector("#mxDock .dv-bpm") || {}).value) || 120, 20, 400); C.bpm = bpm; M.setBus("delay", "time_ms", clamp(Math.round(+v * 60000 / bpm * 100) / 100, 5, 2000)); paint(); return; }
     if (act === "version") { M.setVersion(C.sel, v); paint(); return; }
-    if (act === "eqon") { editBand(C.sel, "", function (x, eq) { eq.on = !eq.on; }); paint(); return; }
+    if (act === "eqon") { var had = !!M.strip(C.sel).eq; editBand(C.sel, "", function (x, eq) { eq.on = had ? !eq.on : true; }); paint(); return; }   // HERESY 3573 (A-96): a strip with no EQ yet: the first press turns it on
     if (act === "limon") { s = M.strip(C.sel); M.set(C.sel, "limit", Object.assign({}, s.limit || { on: false }, { on: !(s.limit && s.limit.on) })); paint(); return; }   // HERESY 1544
     if (act === "compon") { s = M.strip(C.sel); M.set(C.sel, "comp", Object.assign({}, s.comp || { on: false }, { on: !(s.comp && s.comp.on) })); paint(); return; }
     if (act === "gateon") { s = M.strip(C.sel); M.set(C.sel, "gate", Object.assign({}, s.gate || { on: false }, { on: !(s.gate && s.gate.on) })); paint(); return; }   // HERESY 1760
@@ -1684,9 +1700,12 @@
     var kn = e.target.closest && e.target.closest(".kn"), fd = e.target.closest && e.target.closest(".fd-track"), eqc = e.target.closest && e.target.closest("canvas.dv-eq");
     if (kn) {
       e.preventDefault();
-      M.mark();
-      C.drag = { kind: "knob", el: kn, y: e.clientY, shift: e.shiftKey, x0: toPos(P[kn.dataset.k], get(kn.dataset.kt, kn.dataset.n, kn.dataset.k)) };
-      try { kn.setPointerCapture(e.pointerId); } catch (x) { /* gone */ }
+      // HERESY 3573 (A-46): the pointer captured on the press takes the click from the number under it, so it never opened: on the number it is captured
+      // once the hand moves
+      var num = !!e.target.closest(".kn-out");
+      if (!num) M.mark();
+      C.drag = { kind: "knob", el: kn, y: e.clientY, shift: e.shiftKey, wait: num, x0: toPos(P[kn.dataset.k], get(kn.dataset.kt, kn.dataset.n, kn.dataset.k)) };
+      if (!num) try { kn.setPointerCapture(e.pointerId); } catch (x) { /* gone */ }
       kn.focus({ preventScroll: true });
       return;
     }
@@ -1719,6 +1738,11 @@
     if (!d) return;
     var fine = e.shiftKey ? 0.2 : 1;
     if (d.kind === "knob") {
+      if (d.wait) {
+        if (Math.abs(e.clientY - d.y) < 4) return;
+        d.wait = false; K().mark();
+        try { d.el.setPointerCapture(e.pointerId); } catch (x2) { /* gone */ }
+      }
       var p = P[d.el.dataset.k], x = d.x0 + (d.y - e.clientY) / 180 * fine;
       if (e.shiftKey !== d.shift) { d.shift = e.shiftKey; d.x0 = toPos(p, get(d.el.dataset.kt, d.el.dataset.n, d.el.dataset.k)); d.y = e.clientY; return; }
       put(d.el.dataset.kt, d.el.dataset.n, d.el.dataset.k, fromPos(p, x));
@@ -1936,6 +1960,7 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
+  window.addEventListener("ruach-lang", function () { var d = $("mxDock"); if (d && !d.hidden) paint(); });   // HERESY 3570: its names fitted to their boxes in the new language
   window.HeresyConsole = { targetHtml: targetHtml, targetOpen: targetOpen, targetRead: targetRead,   // HERESY 2013, for the checks
                            paint: paint, state: function () { return { sel: C.sel, tab: C.tab, band: C.band }; }, select: select, typed: function (k, t) { return typed(P[k], t); },   // HERESY 1758
     chains: { reset: function () { INS.plugins = null; INS.plNext = null; INS.all = null; INS.orch = {}; CH.caps = null; CH.pipes = null; CH.run = {}; CH.note = {}; CH.open = {}; CH.pipesOpen = {}; CH.vst = null; CH.vinfo = {}; CH.vq = {}; CH.vre = {}; CH.vbig = {}; CH.vwant = {}; CH.vclip = null; } },   // HERESY 3122: for the checks (DAW Ф4 · 06: the plugins asked again)

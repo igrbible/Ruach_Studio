@@ -2,6 +2,7 @@
 signed by the Studio's own authority and verified against it; 1805's self-signed one made anew, the authority kept when the certificate is renewed;
 the lab's status and the authority's fingerprint; a page's settings handed over once, by a token, and never twice.   python3 lab/test_https_door.py"""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,10 @@ with tempfile.TemporaryDirectory() as d:
                     "-out", str(tls / "cert.pem"), "-subj", "/CN=old"], check=True, capture_output=True)
     r = door(kit, "--make-cert")
     v = subprocess.run(["openssl", "verify", "-CAfile", str(tls / "ca.pem"), str(tls / "cert.pem")], capture_output=True, text=True)
+    say = 'import sys; sys.argv = ["tls_door.py"]; sys.path.insert(0, %r); import tls_door; print(tls_door.TO_PORT)' % str(HERE)
+    for env, want in (({"YUE2CPP_PORT": "17777"}, "17777"), ({"YUE2CPP_PORT": "17777", "PORT": "3000"}, "17777"), ({"PORT": "8088"}, "8088"), ({}, "7777")):   # HERESY 3574
+        o = subprocess.run([sys.executable, "-c", say], capture_output=True, text=True, timeout=60, env={**{k: v for k, v in os.environ.items() if k not in ("PORT", "YUE2CPP_PORT")}, **env})
+        check(f"the door leads to the Studio's own port: {env}", o.stdout.strip() == want, (o.stdout, o.stderr[-300:]))
     check("the door's certificate signed by the Studio's own authority, verified against it", r.returncode == 0 and v.returncode == 0 and "OK" in v.stdout, (r.stderr[-300:], v.stdout, v.stderr))
     ca = subprocess.run(["openssl", "x509", "-in", str(tls / "ca.pem"), "-noout", "-text"], capture_output=True, text=True).stdout
     leaf = subprocess.run(["openssl", "x509", "-in", str(tls / "cert.pem"), "-noout", "-text"], capture_output=True, text=True).stdout

@@ -22,6 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import failwords  # noqa: E402
 import art_job  # noqa: E402
 import seedvr2_grain  # noqa: E402   HERESY 2276: SeedVR2 as a pass
 import paths  # noqa: E402   HERESY 2330: where the weights live
@@ -185,8 +186,7 @@ def seedvr2(img, size, seed=42, work=None):
                     note = (note + "; " if note else "") + "out of memory in " + ", ".join(tried)
                 return big, g, note
             if "out of memory" not in tail.lower():
-                last = [x for x in tail.strip().splitlines() if x.strip()][-1:] or [""]
-                raise RuntimeError(f"SeedVR2 stopped ({rc}) in {g['label']}: {last[0][-300:]}")
+                raise RuntimeError(f"SeedVR2 stopped ({rc}) in {g['label']}: " + failwords.cause(tail, code=rc))
             tried.append(g["label"])
             g = seedvr2_grain.pick(free, KIT, below=g)
         raise RuntimeError("SeedVR2 ran out of memory in every grain this card takes: " + ", ".join(tried))

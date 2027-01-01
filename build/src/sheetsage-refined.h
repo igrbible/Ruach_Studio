@@ -45,6 +45,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+#include "cpu-count.h"
 #include "gguf-weights.h"
 
 #include <algorithm>
@@ -267,8 +268,7 @@ static bool ss2r_heads_load(const GGUFModel & gf, SS2RHeads * out) {
 // ── math ────────────────────────────────────────────────────────────────────
 
 static int ss2r_threads() {
-    unsigned n = std::thread::hardware_concurrency();
-    return (int) std::max(1u, std::min(n, 32u));
+    return std::min(cpus_given(), 32);   // HERESY 3574
 }
 
 template <class F> static void ss2r_parallel(int n, F fn) {

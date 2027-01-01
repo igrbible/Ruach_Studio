@@ -14,6 +14,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import ambient as A  # noqa: E402
+import take_audio  # noqa: E402
 
 KIT = Path(__file__).resolve().parents[3]
 NAMES = {"fire": "Fireplace", "rain": "Rain", "thunder": "Thunder", "forest": "Forest", "waterfall": "Waterfall", "river": "Mountain river",
@@ -45,7 +46,7 @@ def main():
     rel = sdir.resolve()
     take = rel.parent.parent if rel.parent.name == "derived" else rel.parent
     src = man.get("source") or "the take"
-    song_path = next((take / f for f in ("audio.wav", "audio.flac") if (take / f).is_file()), None) if src == "the take" else take / src
+    song_path = take_audio.of(take) if src == "the take" else take / src   # HERESY 3571: a take sung to MP3 too
     if not song_path or not song_path.is_file():
         raise SystemExit("the set's source is not there to measure the song against")
     song, rate = sf.read(str(song_path), dtype="float64", always_2d=True)

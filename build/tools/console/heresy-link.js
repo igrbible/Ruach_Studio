@@ -99,8 +99,11 @@
   ["click", "change"].forEach(function (t) {
     document.addEventListener(t, function (e) { if (e.isTrusted || window.__ruachActs) S.act = { at: Date.now(), el: e.target, name: actOf(e.target) }; }, true);
   });
+  // HERESY 3570: a save the page makes by itself (the settings' mirror, where the player stopped; the Writer's document while one types) is named for what it
+  // is, not for the button pressed last: the ones that always go by themselves, and a known one that did not go at once after the press
+  var ITSELF = { "/lab/settings": 1, "/lab/playback": 1 }, AT_ONCE = 700;
   function act(path) {                                 // the control pressed a moment ago, else what the path is
-    if (S.act && Date.now() - S.act.at < 4000 && S.act.name) return { name: S.act.name, el: S.act.el };
+    if (S.act && Date.now() - S.act.at < (PHRASE[path] ? AT_ONCE : 4000) && S.act.name && !ITSELF[path]) return { name: S.act.name, el: S.act.el };
     return { name: tr(PHRASE[path] || "the change"), el: S.act && Date.now() - S.act.at < 4000 ? S.act.el : null };
   }
 

@@ -133,6 +133,8 @@ def _lab_job_on(card):
     with lock:
         for k, v in jobs.items():
             if v.get("status") == "running" and v.get("gpu") == card:
+                if H.get("says"):                         # HERESY 3573: as the strip and the queue say it
+                    return " · ".join(x for x in H["says"](k, v)[1:] if x)
                 kind, _, name = k.partition(":")
                 return f"{names.get(kind, kind)} · {name.split(':')[0]}"
     return ""
@@ -158,6 +160,8 @@ def holders():
         unit = unit_of(pid)
         if unit.startswith("ruach-train-"):
             kind, who = "training", unit[len("ruach-train-"):]
+            if H.get("training"):                        # HERESY 3574: a run named in another alphabet, by its own name
+                who = H["training"].run_of_unit(H["kit"], who)
         elif unit == "ruach-studio":
             kind, who = "engine", "yue-server"
         elif unit == "heresy-lab":

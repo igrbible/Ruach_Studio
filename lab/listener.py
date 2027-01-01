@@ -21,6 +21,7 @@ from pathlib import Path
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT / "lab"))
+import failwords  # noqa: E402
 import paths  # noqa: E402   HERESY 2330: where the weights live
 PROMPT = ("Listen to this music and describe it as one line of comma-separated style tags, in this order where "
           "they apply: genre and sub-genre, mood, vocal type (male vocal, female vocal, duet, choir, instrumental), "
@@ -80,7 +81,7 @@ def gguf(a, d, stems):
                                 "-ngl", "99", "-c", "8192", "-n", "160", "--temp", "0"], capture_output=True, text=True, env=env, timeout=600, encoding="utf-8", errors="replace")
             lines = [l.strip() for l in r.stdout.splitlines() if l.strip()]
             if r.returncode != 0 or not lines:
-                print(f"{i + 1}/{len(stems)} {stem} FAILED: {(r.stderr or '').strip().splitlines()[-1:] }", flush=True)
+                print(f"{i + 1}/{len(stems)} {stem} FAILED: {failwords.cause(r.stderr, 'it said nothing', code=r.returncode)}", flush=True)
                 continue                                   # said aloud, and no empty tags written as if heard
             out["tags"][stem] = " ".join(lines[-1].split())
             print(f"{i + 1}/{len(stems)} {stem} [{start:.0f}s+{a.seconds:.0f}s] {out['tags'][stem]}", flush=True)

@@ -41,6 +41,7 @@ from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
+import failwords
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -426,7 +427,7 @@ def warp(src, dst, segments, shift, frames, rate=RATE):
         p = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(Path(src).resolve()), "-af", flt, "-ar", str(rate), "-c:a", "pcm_f32le",
                             str(out)], capture_output=True, text=True, timeout=1800, cwd=tmp, encoding="utf-8", errors="replace")
         if p.returncode != 0:
-            raise RuntimeError("the stretch failed: " + (p.stderr.strip().splitlines() or ["ffmpeg said nothing"])[-1][-300:])
+            raise RuntimeError("the stretch failed: " + failwords.cause(p.stderr, "ffmpeg said nothing", code=p.returncode))
         y, r = sf.read(str(out), dtype="float32", always_2d=True)
     n = len(y)
     k = int(round(abs(shift) * rate))

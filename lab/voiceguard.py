@@ -25,8 +25,10 @@ import threading
 import time
 from pathlib import Path
 
+import failwords
 import cards_busy
 import gpu_guard
+import take_audio
 import winx
 
 HERE = Path(__file__).resolve().parent
@@ -274,7 +276,7 @@ def _split(audio, place, name, gone):
             words = (tmp / "err").read_text(encoding="utf-8", errors="replace")
             if not cpu and cards_busy.ran_out(words):  # its room was taken meanwhile: not a fault of the take
                 return None
-            raise RuntimeError("the split failed: " + (words.strip().splitlines() or ["no output"])[-1][-300:])
+            raise RuntimeError("the split failed: " + failwords.cause(words, "no output", code=p.returncode))
         r = dict(measure(audio, tmp / "out" / "vocals.flac"), by="processor" if cpu else f"GPU{place}", took=round(time.time() - t0, 1))
         return r
     finally:
@@ -313,7 +315,7 @@ def listen(audio, name="", wait_s=WAIT_S, gone=lambda: False):
 
 # ── the library's takes ───────────────────────────────────────────────────────
 def _audio(d):
-    return next((d / f for f in ("audio.wav", "audio.flac", "audio.mp3") if (d / f).is_file()), None)
+    return take_audio.of(d)
 
 
 def _file(name):
@@ -350,11 +352,14 @@ def _worker():
         try:
             d = H["take_dir"](name)
             r = listen(_audio(d), name, gone=lambda: name not in QUEUE or not _audio(d))
+            with LOCK:                                  # HERESY 3573: let go by hand while it was measured: nothing of it is kept
+                r = r if name in QUEUE else None
+                if r:
+                    _keep(name, r)
             if r:
-                _keep(name, r)
                 if heard(r):
                     H["say"](f"a voice is heard in the instrumental {name}: its loudest ten seconds at {r['at']} s, {r['db']} dB beside the mix ({r['by']})")
-            elif _audio(d):
+            elif _audio(d) and name in QUEUE:           # HERESY 3573: taken off by hand, it is no failure
                 FAILED[name] = f"its turn did not come in {WAIT_S // 3600} hours"
         except Exception as e:  # noqa: BLE001: a take gone, a split that failed: said, the queue goes on
             FAILED[name] = winx.said(e)
@@ -396,6 +401,13 @@ def drop():
         n = len(QUEUE)
         QUEUE.clear()
     return n
+
+
+def stop(name):
+    """HERESY 3573: the take in hand, or one that waits, let go by hand: not heard now nor begun again by itself; its own button asks anew"""
+    with LOCK:
+        QUEUE.pop(name, None)
+    return {"stopped": name}
 
 
 def follow(old, new):

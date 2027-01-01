@@ -40,6 +40,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+import failwords
 
 TOL_S = 0.05                                             # daw.set_info's own rule for a version
 OFF = ("a stem back from another DAW as a version of its lane is 2.2.0's, experimental: the Studio takes it only with Engine → Defaults → "
@@ -103,7 +104,7 @@ def _read(body, tmp, rate=None, seconds=None):
     p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(kept)] + down + ["-c:a", "pcm_f32le", str(wav)],   # its own rate: never resampled
                        capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
     if p.returncode != 0:
-        raise ValueError("ffmpeg could not read it: " + ((p.stderr or "").strip().splitlines() or ["?"])[-1][-200:])
+        raise ValueError("ffmpeg could not read it: " + failwords.cause(p.stderr, "?", code=p.returncode))
     x, rate = sf.read(str(wav), dtype="float32", always_2d=True)
     return x, rate
 

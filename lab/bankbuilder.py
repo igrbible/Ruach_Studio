@@ -39,7 +39,9 @@ import urllib.request
 import wave
 from pathlib import Path
 
+import failwords
 import paths                       # HERESY 2330: where the weights live
+import stem_engines                # HERESY 3592: how the separator lays its windows
 import winx                        # HERESY 2934: a claim's worker alive, on every system
 
 import numpy as np
@@ -218,6 +220,7 @@ class Seps:
         if which not in self.s:
             sep = Separator(model_file_dir=str(d), output_dir=str(out), output_format="FLAC", sample_rate=44100, log_level=30)
             sep.load_model(model_filename=m)
+            stem_engines.own_windows(sep)           # HERESY 3592
             self.s[which] = sep
         sep = self.s[which]
         sep.output_dir = str(out)
@@ -1133,7 +1136,7 @@ def start(kit, spec, gpu_picker):
                 winx.end_proc(p)
             job.update(status="done" if rc == 0 else "stopped" if job.get("stop") else "failed", ended=time.time())
             if rc != 0 and not job.get("stop"):
-                job["error"] = job["tail"][-1] if job["tail"] else f"the {step} step ended with {rc}"
+                job["error"] = failwords.cause("\n".join(job["tail"]), f"the {step} step ended with {rc}")
                 say_progress(w, status="failed", error=job["error"])
             elif job.get("stop"):
                 say_progress(w, status="stopped")

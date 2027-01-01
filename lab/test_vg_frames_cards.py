@@ -43,6 +43,11 @@ def refused(fn, *a, **kw):
 class Artist:
     """artist's stand-in for frames_job: every run done at once, its pictures all kept."""
     PROMPT_MAX = 4000
+    H, NEED, STREAM_NEED, QWEN = {}, artist.NEED, artist.STREAM_NEED, artist.QWEN   # HERESY 3574: frames_job picks the painter that is here
+    here = {"qwen2512-q6", "qwen21"}
+
+    def qwen_ready(self, p):
+        return p in self.here
 
     def __init__(self):
         self.asked, self.runs = [], {}

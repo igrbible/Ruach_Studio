@@ -54,7 +54,7 @@ VARIANTS = {
     "compact": {"file": DIR + "Qwopus3.5-9B-v3-AR-compact.gguf", "need_mb": 7400, "label": "compact"},   # 5.5 GB
 }
 ALIAS = "Qwopus3.5-9B (the Studio's own)"
-PORT = 7790
+PORT = int(os.environ.get("RUACH_WRITER_PORT") or 7790)   # HERESY 3574: a second Studio on this machine asks its own model, not the first one's
 CTX = 32768                         # HERESY 2464
 MIN_ANSWER = 512                    # HERESY 2464: a question that leaves less than this for its answer is refused, with its numbers
 IDLE_S = 600

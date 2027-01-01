@@ -142,7 +142,7 @@
   }
   // HERESY 1343: the column's cards into a host, the dock's or the log window's; false when there are none to show
   function cardsInto(host, show) {
-    if (!show.length) { host.innerHTML = S.error ? '<p class="gl-wait">' + esc(S.error) + "</p>" : ""; host.dataset.ids = ""; return false; }
+    if (!show.length) { host.innerHTML = S.error ? '<p class="gl-wait">' + esc(tr(S.error)) + "</p>" : ""; host.dataset.ids = ""; return false; }
     if (host.dataset.ids !== show.join(",")) {
       host.dataset.ids = show.join(",");
       host.innerHTML = show.map(function (i) {
@@ -206,7 +206,7 @@
       });
       if (d.roles && !d.roles.error) S.roles = d.roles;
       paint(on);
-    }).catch(function (e) { S.error = tr("The lab does not answer") + ": " + e.message; paint(on); })
+    }).catch(function (e) { S.error = "The lab does not answer: " + e.message; paint(on); })
       .then(function () { S.busy = false; });
   }
   // HERESY 1625 (Viktor 20.10.2026: «правильнее рисовать их постоянно, чтобы при развороте граф видеокарт не начинался с пустоты. И шаг увеличь с

@@ -1,0 +1,281 @@
+WEBVTT
+Kind: captions
+Language: de
+Title: Der Musiker, genauer
+Voice: musician2.opus
+
+NOTE title: Der Musiker, genauer
+
+room
+00:00:00.000 --> 00:00:07.528
+Wir sind wieder beim Musiker. Einen Song oder zwei hast du inzwischen gemacht, und der nächste soll besser werden.
+
+room.2
+00:00:07.948 --> 00:00:21.360
+Wir gehen den Weg, den ein Song geht: der Stil, der Liedtext, die Partitur, die Zahlen. Danach eine eigene Melodie, und was man mit einem Song tut, der fast stimmt.
+
+room.3
+00:00:21.780 --> 00:00:30.714
+Du brauchst das nicht alles heute. Nimm eine Sache, geh sie ausprobieren und komm wieder. Ich merke mir, wo wir aufgehört haben.
+
+NOTE title: Worte, die das Modell kennt
+
+known
+00:00:31.464 --> 00:00:42.122
+Sobald du einen Stil schreibst, erscheinen darunter kleine Knöpfe. Das sind die Worte, die das Studio kennt: Genres, Instrumente, Stimmen.
+
+known.2
+00:00:42.542 --> 00:00:54.026
+Die Zahlen sagen, wie viele Songs dieses Wort trugen, während unsere Modelle lernten. Das Cello war in Hunderten davon, also sind sie ihm oft begegnet.
+
+known.3
+00:00:54.446 --> 00:01:04.607
+Ein Wort ganz am Ende, blass und ohne Zahl, kam in ihrem Unterricht nie vor. Darum helfen dir schlichte Namen mehr als Poesie.
+
+known.4
+00:01:05.027 --> 00:01:12.050
+Und trotzdem ist ein Name im Stil nur eine Bitte. Ob sie erfüllt wurde, sagen dir deine Ohren.
+
+NOTE title: Sag, was du willst, und fass dich kurz
+
+short
+00:01:12.800 --> 00:01:26.001
+Schreib nicht, was du nicht willst. Du schreibst „kein Schlagzeug“, und das Schlagzeug ist immer noch da. Wir haben es nach Gehör ausprobiert, und solche Worte schnüren dem Gesang nur die Luft ab.
+
+short.2
+00:01:26.421 --> 00:01:36.155
+Sag, was stattdessen klingen soll: nur Stimme und Klavier. Rutscht dir doch ein Nein hinein, fragt das Studio dich, bevor es singt.
+
+short.3
+00:01:36.575 --> 00:01:48.149
+Und halt es kurz. Der kleine Zähler neben dem Wort „Stil“ ist unter zweihundert Zeichen am glücklichsten. Über achthundert wird nichts gesungen, bis du kürzt.
+
+NOTE title: Wer singt
+
+singer
+00:01:48.899 --> 00:01:58.781
+Diese zwei Zeichen sind die Stimme eines Mannes und die einer Frau. Ein Druck schreibt sie in den Stil, ein zweiter nimmt sie wieder heraus.
+
+singer.2
+00:01:59.201 --> 00:02:12.747
+Für ein Duett nenn die Stimmen im Liedtext. Auf eine eigene Zeile, in eckige Klammern, schreibst du Vocal: Female. Weiter unten, wo er einsetzt, Vocal: Male.
+
+singer.3
+00:02:13.167 --> 00:02:23.937
+Schreib Spoken statt Vocal, und die Zeilen werden gesprochen, nicht gesungen. Auch das ist eine Bitte, und ab und zu hat das Modell eigene Einfälle.
+
+NOTE title: Die eckigen Klammern
+
+tags
+00:02:24.687 --> 00:02:38.811
+Du musst dir die Namen der Teile nicht merken. Tipp am Anfang einer Zeile eine öffnende eckige Klammer, und eine Liste geht auf, in der Reihenfolge, die ein Song hat. Wähl mit den Pfeilen und drück Enter.
+
+tags.2
+00:02:39.231 --> 00:02:48.955
+Probier es, wenn unser Rundgang vorbei ist. Die Namen mit dem Zeichen TEST sind ein Glücksspiel, denn das Modell singt sie vielleicht als Worte.
+
+tags.3
+00:02:49.375 --> 00:02:59.447
+Wenn du einen Text von anderswo mitbringst, schau zuerst auf die Überschriften. Chorus ohne seine Klammern ist ein Wort mehr zum Singen.
+
+tags.4
+00:02:59.867 --> 00:03:09.417
+Eine kleine Überraschung: Unter Intro singt das Modell selten. Wenn dein Song mit ein paar Worten beginnt, setz sie unter Verse.
+
+NOTE title: Die Balken lesen
+
+bars
+00:03:10.167 --> 00:03:24.001
+Sobald hier ein Text steht, bekommt jede Zeile einen Balken und eine Zahl, die ihre Silben zählt. Der hohe senkrechte Strich zeigt, wie lang deine Zeilen in diesem Teil des Songs meistens sind.
+
+bars.2
+00:03:24.421 --> 00:03:40.484
+Grün liegt nah am Strich, Gelb ein wenig daneben, Rot weit davon weg. Aber Rot ist kein Fehler. Eine lange Zeile wird gehetzt, also teil sie, oder kürz sie, oder lass sie, wenn du es so gemeint hast.
+
+bars.3
+00:03:40.904 --> 00:03:54.931
+Eine Warnung lohnt sich zu befolgen: „Nicht geschlossene oder verirrte Tags“. Was hinter einer offenen Klammer steht, kann dem Song verloren gehen. Drück auf die Warnung, und sie bringt dich zu der Stelle.
+
+NOTE title: Wenn die Bridge verschwindet
+
+follow
+00:03:55.681 --> 00:04:07.095
+Du hast eine Bridge geschrieben, und der Song kam ohne sie zurück. Das kommt vor. Das Modell plant die Teile selbst, und die Bridge lässt es am häufigsten fallen.
+
+follow.2
+00:04:07.515 --> 00:04:14.548
+Drück „Meinen Abschnitten folgen“, und der Plan behält die Teile, die du geschrieben hast, in deiner Reihenfolge.
+
+follow.3
+00:04:14.968 --> 00:04:28.783
+Es bleibt aus, bis du darum bittest, denn jeder Teil macht den Song länger. Am besten geht es bis ungefähr vier Minuten. Schalt es also ein, wenn etwas verloren ging, und lass es in Ruhe, wenn nicht.
+
+NOTE title: Sieh dir die Partitur an, bevor du sie singst
+
+score
+00:04:29.533 --> 00:04:37.468
+Ein Song dauert Minuten. Seine Partitur dauert Sekunden. Darum lohnt sich ein Blick, bevor du singst.
+
+score.2
+00:04:37.888 --> 00:04:50.921
+Wenn Stil und Liedtext stehen, drück „ABC-Partitur erstellen“. Die Partitur landet im Feld darunter, noch ohne Klang, und „Song erzeugen“ singt dann genau diese.
+
+score.3
+00:04:51.341 --> 00:05:10.050
+Oder drück „Mehrere Partituren“. Meistens bekommst du drei, und sie warten auf der Seite „Generierung“ untereinander. Unter denen, die alle deine Teile singen, kennzeichnet das Studio die längste. Ein kleiner Pfeil setzt die, die dir gefällt, ins Feld.
+
+score.4
+00:05:10.470 --> 00:05:19.044
+Im Feld sieht sie aus wie eine Geheimschrift. Drück gleich darunter „Als Noten lesen“, und es sind ganz gewöhnliche Noten.
+
+NOTE title: Die Partitur bleibt im Feld
+
+stays
+00:05:19.794 --> 00:05:31.739
+Eine Partitur, die du in dieses Feld setzt, geht nicht von selbst. Auch der nächste Song folgt ihr, Takt für Takt, sogar mit anderen Worten und einem anderen Stil.
+
+stays.2
+00:05:32.159 --> 00:05:42.636
+Wenn ein neuer Song also mit einer alten Melodie herauskommt, schau zuerst hier hinein. „Partitur entfernen“, ganz unten, leert das Feld.
+
+stays.3
+00:05:43.056 --> 00:05:56.152
+Meistens fragt das Studio, bevor es singt. „Auf diese Partitur“ gibt dir dieselbe Melodie in neuen Kleidern. „Eine neue Partitur“ lässt das Modell alles von vorn durchdenken.
+
+NOTE title: Die Zahlen, und der Weg zurück
+
+numbers
+00:05:56.902 --> 00:06:05.705
+Das ist „Sampling“, eine ganze Seite voller Zahlen. Du kannst gute Songs machen und nie eine davon anrühren.
+
+numbers.2
+00:06:06.125 --> 00:06:21.765
+Wenn du etwas anderes willst, nimm eine fertige Voreinstellung aus dieser Liste. Die Worte sind schwer zu verstehen? Probier „Worte vorwärts“. Der Song geht mit dir durch? Probier „Zurückhaltend“.
+
+numbers.3
+00:06:22.185 --> 00:06:32.339
+Hast du etwas verschoben, und jetzt ist es schlechter? Hier erscheint das Wort „geändert“, daneben ein runder Pfeil. Der Pfeil stellt alles zurück.
+
+numbers.4
+00:06:32.760 --> 00:06:43.825
+Nur eine Warnung. Weiter unten sind zwei Regler, „Führung“ und „Führung des Texts“. Stell sie nie gleich ein, sonst treiben die Worte langsam davon.
+
+NOTE title: Wie lang der Song wird
+
+length
+00:06:44.575 --> 00:06:53.290
+„Max. Länge“ ist eine Decke, kein Wunsch. Der Song endet von selbst, dort, wo seine Partitur endet.
+
+length.2
+00:06:53.710 --> 00:07:02.339
+Stell sie auf drei Minuten, und ein Song, der für fünf geplant war, wird mittendrin abgeschnitten. Lass sie also bei acht.
+
+length.3
+00:07:02.759 --> 00:07:11.549
+Für einen längeren Song schreib mehr Text, oder gönn der Band ein Interlude. Für einen kürzeren nimm eine Strophe heraus.
+
+NOTE title: Die Würfel
+
+seeds
+00:07:12.299 --> 00:07:24.360
+Ein Seed ist ein Wurf mit den Würfeln. Solange dieses Feld leer ist, ist jeder Druck ein neuer Wurf. Beurteile einen Stil also nie nach einem einzigen Song.
+
+seeds.2
+00:07:24.780 --> 00:07:37.233
+Eine Zahl im Feld heißt: noch einmal derselbe Wurf. Wenn jeder Druck dir denselben Song bringt, schau hierher. Drück auf die Würfel, und die Zahl ist weg.
+
+seeds.3
+00:07:37.653 --> 00:07:50.976
+Es gibt drei davon: für die Partitur, für die Musik und für den Klang. Behalt die Zahl der Partitur, würfle für die Musik neu, und dieselbe Partitur wird anders gespielt.
+
+NOTE title: Eine eigene Melodie
+
+hum
+00:07:51.726 --> 00:07:59.018
+Läuft dir schon den ganzen Tag eine Melodie nach? Summ sie in dein Telefon und bring die Datei hierher.
+
+hum.2
+00:07:59.438 --> 00:08:12.674
+Wähl „Nur Gesangsmelodie“ und drück „Transkribieren“. Deine Melodie kommt als Noten im Feld der Partitur zurück. Dann singt das Modell sie und baut eine Band darum herum.
+
+hum.3
+00:08:13.094 --> 00:08:22.145
+Wenn du nur den Anfang gesummt hast, setz ein Häkchen bei „Nur der Anfang“ unter der Partitur, und das Modell schreibt den Rest.
+
+hum.4
+00:08:22.565 --> 00:08:32.706
+Sieh dir die Noten an, bevor du sie singst, denn das Studio kann sich verhören. Es nimmt die Melodie und sonst nichts, die Worte schreibst also du.
+
+NOTE title: Über deinem eigenen Playback
+
+backing
+00:08:33.456 --> 00:08:44.265
+Vielleicht hast du die Musik schon: deine Gitarre, oder eine ganze Band ohne Sänger. Diese Karte, „Über meinem Playback“, legt eine Stimme darauf.
+
+backing.2
+00:08:44.685 --> 00:08:57.438
+Wähl die Datei und drück „Playback lesen“. Das Studio hört ihre Tonart, ihr Tempo und ihre Teile. Wenn dein Liedtext noch leer ist, schreibt es dir die Namen der Teile hinein.
+
+backing.3
+00:08:57.858 --> 00:09:08.631
+Schreib deine Zeilen darunter und drück „Darüber singen“. Die Melodie ist hier die des Modells. Willst du deine eigene, geh einen Schritt zurück.
+
+backing.4
+00:09:09.051 --> 00:09:15.640
+Deine Aufnahme wird nie verändert. Fast acht Minuten ist das Längste, was hier hineinpasst.
+
+NOTE title: Noch einmal, auf verschiedene Arten
+
+again
+00:09:16.390 --> 00:09:30.633
+Ein Song ist fast da, aber noch nicht ganz? Drück die drei Punkte, oder die rechte Maustaste auf dem Song, und such „Neu erzeugen“. Hinter diesem Wort wohnen mehrere verschiedene Dinge.
+
+again.2
+00:09:31.053 --> 00:09:45.836
+„Als Grundlage nehmen“ holt die Worte, den Stil und die Einstellungen zurück und lässt die alte Partitur liegen. Du bekommst einen neuen Song aus derselben Idee. Meistens willst du genau das.
+
+again.3
+00:09:46.256 --> 00:10:00.228
+„Neuer Take“ ist das Umgekehrte. Er holt genau diese Musik zurück. Ändere die Worte, wie du willst, du hörst trotzdem denselben Song, bis du auf der Seite „Plan“ auf „Codes verwerfen“ drückst.
+
+NOTE title: Behalt das Gute
+
+keep
+00:10:00.978 --> 00:10:08.266
+Oft beginnt ein Song wunderschön, und dann verläuft er sich. Halt ihn dort an, wo er noch gut war.
+
+keep.2
+00:10:08.686 --> 00:10:24.574
+Drück die rechte Maustaste auf der Welle, dann „Neu erzeugen“, dann „Neu erzeugen ab“. Dein Moment steht dort schon. Alles davor bleibt, und der Rest wird neu gemacht, zu denselben Worten.
+
+keep.3
+00:10:24.994 --> 00:10:40.753
+Und wenn ein Song nicht weiß, wann er aufhören soll, halt ihn an seinem wirklichen Ende an. Wähl im selben Menü „Bearbeiten“, dann „Enden bei“. Beide Male bekommst du einen neuen Take, und der alte bleibt dir.
+
+NOTE title: Immer nur eine Änderung
+
+history
+00:10:41.503 --> 00:10:55.142
+Nun eine Gewohnheit, die zu guten Songs führt. Behalt den Namen, ändere eine Sache, sing sie und hör zu. Ändere fünf auf einmal, und du erfährst nie, welche geholfen hat.
+
+history.2
+00:10:55.562 --> 00:11:16.518
+Diese kleine Uhr merkt sich den ganzen Weg: jede Fassung, die du unter diesem Namen gesungen hast. Die Liste geht rechts auf, und wenn du sie dort nicht siehst, drück „Generierung“. Klick zwei Fassungen an, und du siehst den Unterschied Zeile für Zeile. Eine ältere kann zurück ins Formular.
+
+history.3
+00:11:16.938 --> 00:11:31.161
+Und wenn du dich zwischen zweien nicht entscheiden kannst, drück auf einer die rechte Maustaste und nimm „Mit den Gleichnamigen vergleichen“. Sie spielen von derselben Sekunde an, und dein Ohr entscheidet schnell.
+
+NOTE title: Geh und mach einen
+
+bye
+00:11:31.911 --> 00:11:43.504
+Schlichte Worte, und wenige. Namen in eckigen Klammern. Ein Blick auf die Partitur, und immer nur eine Änderung. Das ist schon fast das ganze Handwerk.
+
+bye.2
+00:11:43.924 --> 00:11:52.991
+Der Rest kann warten, bis er dir fehlt. Dieses Kapitel bleibt in der Liste der Räume, und du kannst zu jedem Schritt zurückkommen.
+
+bye.3
+00:11:53.411 --> 00:12:01.835
+Und jetzt geh und mach einen. Und wenn es zu viele werden, um sie sich zu merken, hilft dir der Bibliothekar, die guten zu finden.

@@ -22,6 +22,7 @@ LAB = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(LAB))
 import speech_core as sc  # noqa: E402
+import take_audio  # noqa: E402
 import reader_seam as seam  # noqa: E402
 
 REEL_MAX = 40               # spots in the reel at most
@@ -47,7 +48,8 @@ def run_spots(audio, n, sr):
         rid = (json.loads(Path(take / "request.json").read_text(encoding="utf-8")).get("reader") or {}).get("run")
         rd = LAB.parent / "reader" / "runs" / str(rid)
         run = json.loads(Path(rd / "run.json").read_text(encoding="utf-8"))
-        if abs(sf.info(str(take / "audio.wav")).frames - n) > 2 or sf.info(str(take / "audio.wav")).samplerate != sr:
+        own = sf.info(str(take_audio.need(take)))
+        if abs(own.frames - n) > 2 or own.samplerate != sr:
             return None
     except (OSError, ValueError, TypeError):
         return None

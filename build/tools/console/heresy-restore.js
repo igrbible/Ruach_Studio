@@ -29,6 +29,7 @@
     back.innerHTML = '<div class="hd-box rst-box" role="dialog" aria-modal="true" aria-label="' + esc(tr("Bring songs back from a folder")) + '">' +
       '<div class="hd-title">' + esc(tr("Bring songs back from a folder")) + '</div><div class="rst-body"></div><div class="hd-acts"></div></div>';
     document.body.appendChild(back);
+    RuachEsc.on(back, close);
     W = { back: back, before: document.activeElement, job: null, view: "", path: "", found: null, also: null, error: "", timer: 0 };
     requestAnimationFrame(function () { back.classList.add("is-on"); });
     back.addEventListener("mousedown", function (e) { if (e.target === back && !live(W.job)) close(); });
@@ -192,9 +193,6 @@
   }
 
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-restore-open]"); if (b) { e.preventDefault(); open(); } });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && W && !document.querySelector(".hd-back.is-on:not(.rst-back)")) { e.preventDefault(); e.stopPropagation(); close(); }
-  }, true);
   window.addEventListener("ruach-lang", function () { if (W) { W.back.querySelector(".hd-title").textContent = tr("Bring songs back from a folder"); paint(); } });
   window.HeresyRestore = { init: function (hooks) { H = hooks || {}; }, open: open, close: close, state: function () { return W ? { view: W.view, job: W.job, found: W.found, path: W.path } : null; } };
 })();

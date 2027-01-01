@@ -277,7 +277,10 @@
   function paint() {
     var host = $("gpuRoles");
     if (!host) return;
-    lab("/gpus").then(function (d) {
+    paintCards(host).then(savePaint);
+  }
+  function paintCards(host) {
+    return lab("/gpus").then(function (d) {
       state.data = d;
       var r = d.roles, studioNow = d.studio_now;
       var eng = '<div id="gpuEngineBox">' + engineRow(d) + "</div>";   // HERESY 3109: the compute engine, with cards or without (an AMD machine has no CUDA card)
@@ -370,6 +373,13 @@
     var b = $("gpuRestart");
     b.hidden = !(d.studio_now != null && d.studio_now !== d.roles.studio);
     b.textContent = "Restart the Studio on " + cardName(d.roles.studio);   // HERESY 2029: GPU1 or XPU0 (2733)
+  }
+  var NO_ROLES = "No NVIDIA card is listed here: the roles and limits are theirs, so there is nothing to save";
+  function savePaint() {                                  // HERESY 3574: grey with its reason where no card stands (it asked to «give training one card»)
+    var b = $("gpuSave"), none = !document.querySelector(ROLE_INPUTS);
+    if (!b) return;
+    b.disabled = none;
+    if (none) b.dataset.tip = NO_ROLES; else delete b.dataset.tip;
   }
   function save() {      // true when the lab took it (HERESY 1166: the Engine page waits on it before it goes)
     var c = chosen();

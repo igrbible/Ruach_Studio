@@ -198,7 +198,16 @@ try:
         buf = io.BytesIO()
         mf.save(file=buf)
         j = lab.midi_lanes_async(P, "late.mid", buf.getvalue())
-        check("the project grew before the job (11 s and a tail of 2 s held in 7 bars, 14 s)", sf.info(str(pd / "audio.wav")).duration == 14.0, sf.info(str(pd / "audio.wav")).duration)
+        key = next(k for k in lab.jobs if k.startswith(f"midilanes:{P}:"))
+        lab.job_stop(key)                                # HERESY 3573: stopped on its way: the project is as long as it was, no lane half laid
+        for _ in range(100):
+            if (key not in lab.jobs or lab.jobs[key].get("status") == "failed") and not list(pd.glob("derived/*.part")):
+                break
+            time.sleep(0.1)
+        check("stopped on its way: the project not a second longer, nothing half laid", sf.info(str(pd / "audio.wav")).duration == 10.0 and not list(pd.glob("derived/*.part")),
+              (sf.info(str(pd / "audio.wav")).duration, list(pd.glob("derived/*.part"))))
+        with lab.asked_by("press"):
+            j = lab.midi_lanes_async(P, "late.mid", buf.getvalue())
         man, t0 = None, time.time()
         while time.time() - t0 < 300:
             man = next((m for m in derived_of(pd) if m.get("id") == j.get("id")), None)
@@ -207,6 +216,7 @@ try:
             if man or (job and job.get("status") == "failed"):
                 break
             time.sleep(0.5)
+        check("the project grew as the lanes landed (11 s and a tail of 2 s held in 7 bars, 14 s)", sf.info(str(pd / "audio.wav")).duration == 14.0, sf.info(str(pd / "audio.wav")).duration)
         check("  its lane laid, not one note cut", bool(man) and man.get("cut_notes") == 0, (man or {}).get("cut_notes") if man else job)
         if man:
             lane = next(f for f in man["files"] if f.get("track"))

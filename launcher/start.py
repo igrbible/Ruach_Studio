@@ -8,7 +8,7 @@ native Windows Studio (and any machine without bash). Linux keeps start.sh; this
                 then RS-TW 2.0x0.75 and RS-FW 2.4x0.75 at the fullest quant here: lab/default_model.py's DEFAULTS), else m-a-p's own (BF16,
                 Q8_0, Q6_K, Q5_K_M); a named one gone starts the default, said. Before it is read, once per Studio, an old default (or none)
                 in settings.json is switched to the 4.6B and the page told (lab/default_model.py, as start.sh does)
-  the decoders  RS x3 v1 first (the default), v2, then Standard; every other backbone present, by its file's name
+  the decoders  RS x3 v2 first (the default), v3.1, v3.2, v1, then Standard; every other backbone present, by its file's name
   the rest      the transcriber pair (F32, the Q8_0 one beside it), SheetSage2-Refined, LoRAs, FP16 matmul on compute 7.x, the batch
   the engine    HERESY 2686: the Windows package brings two, engine\\cuda when nvidia-smi answers with a card, else engine\\cpu (YUE2_ENGINE=cpu
                 or cuda chooses); else engine/ itself (the Mac package, an engine unpacked by hand), else what was built here (build/build).
@@ -57,6 +57,30 @@ def jload(p, default=None):
         return json.loads(Path(p).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return default
+
+
+def mark(step, words=""):
+    """HERESY 3562: a step of this start into the file RUACH_START_LOG names, as start.sh writes them (lab/engine_start.py reads it); the engine goes on in
+    it. Never in the way: a line that cannot be written is left out."""
+    f = os.environ.get("RUACH_START_LOG")
+    if f:
+        try:
+            with open(f, "a", encoding="utf-8", newline="\n") as h:
+                h.write(f"{time.time():.3f}\t{step}\t{words}\n")
+        except OSError:
+            pass
+
+
+def begin_marks(env):
+    f = ROOT / "tmp" / f"engine-start-{env.get('YUE2CPP_PORT') or '7777'}.tsv"
+    try:
+        if f.is_file() and f.read_text(encoding="utf-8", errors="replace").rstrip("\n").rpartition("\n")[2].split("\t")[1:2] == ["ready"]:
+            os.replace(f, str(f) + ".last")            # the last start that ended well: how long one usually takes
+        f.write_text("", encoding="utf-8")
+    except OSError:
+        return
+    env["RUACH_START_LOG"] = str(f)
+    mark("begin", f"{os.getpid()} start.py")
 
 
 def bb(name):
@@ -165,12 +189,18 @@ def main(argv):
     (ROOT / "tmp").mkdir(exist_ok=True)
     py = sys.executable
 
+    env.pop("RUACH_START_LOG", None)
+    if not dry:
+        begin_marks(env)                                # HERESY 3562
+    mark("environment")
     # HERESY 3021: .venv against the pins its installer took (launcher/setup_win.py's lists), silent when all is in place; a pin missing or at
     # another version put back, said in one line; a failed install stops nothing
     if (ROOT / "lab" / "venv_check.py").is_file():
         subprocess.run([py, str(ROOT / "lab" / "venv_check.py"), "--only", ".venv"], cwd=str(ROOT))
     # the weights moved into models/<room>/ once (an install of 2.0.6), before anything is read
+    mark("files")
     subprocess.run([py, str(ROOT / "lab" / "migrate_models.py"), "--auto"], cwd=str(ROOT))
+    mark("card")
 
     # the card (HERESY 1091, 1109, 1112, 1113)
     studio_gpu = env.get("YUE2CPP_GPU", "")
@@ -180,6 +210,7 @@ def main(argv):
         studio_gpu = "0"                                # an Arc's index (SYCL is the Linux engine's for now)
     guard_say = ""
     s = smi()
+    asked_cpu = (engine_kind.wanted(ROOT, env) if engine_kind and hasattr(engine_kind, "wanted") else env.get("YUE2_ENGINE", "").strip().lower()) == "cpu"
     answers = {}
     card = lambda: answers.setdefault("card", card_answers(s))   # noqa: E731  nvidia-smi asked once, and only when needed
     kind, binp, backend, vk_gpus, kind_say = engine_choice(env, card)
@@ -193,7 +224,12 @@ def main(argv):
     amd_new = vulkan and hasattr(engine_kind, "amd_new") and engine_kind.amd_new(ROOT, env)   # HERESY 3540: as start.sh hands it over
     if vulkan:
         env["YUE2_AMD_NEW"] = "1" if amd_new else "0"
-    if not env.get("YUE2CPP_GPU") and s and not cpu_engine and not vulkan:
+    # HERESY 3574, as start.sh has it: a run of the processor alone (an empty CUDA_VISIBLE_DEVICES, GGML_BACKEND=CPU, the CPU engine) asks no card, and is
+    # not told that GPU0 may run out of memory
+    hidden = env.get("CUDA_VISIBLE_DEVICES", "all") == "" or env.get("GGML_BACKEND", "").startswith("CPU")
+    on_gpu = not hidden and not cpu_engine and not vulkan
+    card_here = bool(s) and card()
+    if not env.get("YUE2CPP_GPU") and s and on_gpu:
         r = subprocess.run([py, str(ROOT / "lab" / "gpu_guard.py"), "--pick", studio_gpu or "0", "8000"], capture_output=True, text=True, encoding="utf-8", errors="replace")
         pick, told = r.stdout.strip(), r.stderr.strip()
         if pick and pick != (studio_gpu or "0"):
@@ -203,6 +239,9 @@ def main(argv):
     if studio_gpu and studio_gpu != "0" and not env.get("GGML_BACKEND") and not cpu_engine and not vulkan:
         env["GGML_BACKEND"] = "CUDA" + studio_gpu
 
+    if hidden or cpu_engine or not (vulkan or card_here or sys.platform == "darwin"):
+        mark("on", "processor")                         # HERESY 3601: the page names no card where none sings
+    mark("model")
     port = env.get("YUE2CPP_PORT", "7777")
     batch = env.get("YUE2CPP_BATCH", "1" if vulkan else "2")   # HERESY 3109: one song a pass on the Vulkan beta, as on the Arc
 
@@ -251,6 +290,7 @@ def main(argv):
     for p in missing:
         say(f"missing {p.relative_to(ROOT) if ROOT in p.parents else p}")
     if missing:
+        mark("fail", "missing " + (str(missing[0].relative_to(ROOT)) if ROOT in missing[0].parents else missing[0].name))
         say("the engine comes with the package (engine\\cuda and engine\\cpu on Windows, engine\\vulkan beside them in a package that brings it, engine/ on a Mac), the models from the installer or Engine -> Models")
         return 1
 
@@ -258,11 +298,13 @@ def main(argv):
     args = ["--host", host, "--port", port, "--model", f"{quant}={model}"]
     # HERESY 3449 (the 2.2.0 Windows soak: a CPU song on the 4.6B decoded by x3 v1 with x3 v2 beside it): the order of start.sh since 3431,
     # Viktor 13.12.2026 «1. U1+D256… 2. x3-v2 (нейтральный стабильный) 3. x3-v3.1»: the first --vae is the engine's default decoder, x3 v2
-    # when it is here (the processor's, and the engine take under the 256 chain); then v3.1, v3.2, v1
+    # when it is here (HERESY 3597: on every card, the 256 chain only where it is chosen); then v3.1, v3.2, v1
     for rs in ("v2", "v3.1", "v3.2", "v1"):
         f = vae_dir / f"YuE2-VAE-RS-x3_{rs}-F32.gguf"
         if f.is_file():
             args += ["--vae", f"rs-x3-{rs}={f}"]
+    if not (vae_dir / "YuE2-VAE-RS-x3_v2-F32.gguf").is_file():   # HERESY 3597: an update that fetched nothing sings with what is here, and says so
+        say("RS x3 v2, the Studio's decoder, is not here: " + (args[args.index("--vae") + 1].split("=")[0] if "--vae" in args else "standard") + " decodes the songs; Engine -> Models brings it (0.8 GB)")
     args += ["--vae", f"standard={vae}", "--outputs", str(outputs), "--max-batch", batch, "--settings", str(ROOT / "settings.json")]
     models = [f"{quant} {size(model)} starts"]
     others = ["BF16", "Q8_0", "Q6_K", "Q5_K_M"]
@@ -278,20 +320,18 @@ def main(argv):
             models.append(f"{q} {size(bb(q))}")
 
     # the card's name, memory and compute capability; FP16 matmul on compute 7.x (RTX 20, Volta)
-    gpu_name = cc = ""
+    gpu_name = cc = smi_said = ""
     gpu_used = gpu_total = 0.0
     if s:
         r = subprocess.run([s, "-i", studio_gpu or "0", "--query-gpu=name,memory.used,memory.total,compute_cap", "--format=csv,noheader,nounits"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         line = (r.stdout.strip().splitlines() or [""])[0]
         parts = [x.strip() for x in line.split(",")]
-        if len(parts) == 4:
+        try:
+            gpu_used, gpu_total = float(parts[1]), float(parts[2])
             gpu_name, cc = parts[0], parts[3]
-            try:
-                gpu_used, gpu_total = float(parts[1]), float(parts[2])
-            except ValueError:
-                pass
-    on_gpu = env.get("CUDA_VISIBLE_DEVICES", "all") != "" and not env.get("GGML_BACKEND", "").startswith("CPU") and not cpu_engine and not vulkan
+        except (IndexError, ValueError):                # HERESY 3574: a driver that does not answer says so on the same line («Failed to initialize NVML…»):
+            gpu_used, smi_said = 0.0, line               # its words, never a card's name and never «no NVIDIA GPU found»
     fp16 = env.get("YUE2CPP_FP16_MATMUL", "auto")
     if fp16 == "auto":
         fp16 = "1" if (on_gpu and cc.startswith("7.")) else "0"
@@ -333,11 +373,13 @@ def main(argv):
             say("  gpu          AMD's new paths are on (experimental; Engine → Hardware → GPUs turns them off)")
     elif gpu_name and on_gpu:
         say(f"  gpu          {gpu_name} · {gpu_used / 1024:.1f} of {gpu_total / 1024:.1f} GiB in use · compute {cc}")
-    elif gpu_name:
+    elif gpu_name and not on_gpu or smi_said and (hidden or asked_cpu):
         say("  gpu          hidden: this run uses the CPU (" + ("the CPU engine, YUE2_ENGINE=cpu" if cpu_engine else
                                                                "GGML_BACKEND=CPU or an empty CUDA_VISIBLE_DEVICES") + ")")
     elif sys.platform == "darwin":
         say("  gpu          Apple GPU (Metal) · memory shared with macOS")
+    elif smi_said:
+        say(f"  gpu          NVIDIA's driver does not answer: {smi_said} · what the engine computes on, its own lines below say")
     else:
         say("  gpu          no NVIDIA GPU found: runs on the CPU (slow)")
     if fp16 == "1":
@@ -358,6 +400,7 @@ def main(argv):
     except (OSError, ValueError):
         pass
     os.chdir(str(ROOT))
+    mark("engine", f"{quant} {size(model)}")
     if NT:                                              # Windows has no exec: the engine runs as this script's child, its exit is ours
         return subprocess.call(cmd, env=env)
     os.execvpe(cmd[0], cmd, env)

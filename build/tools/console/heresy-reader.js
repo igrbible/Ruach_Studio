@@ -49,7 +49,8 @@
   var VER_TAIL = /^(.*\S)\s+v(\d+(?:\.\d+)*)$/i;
   function cleanVer(v) { return String(v || "").replace(/[^0-9.]/g, "").replace(/\.{2,}/g, ".").replace(/^\.+/, ""); }
   function fullTitle() { var t = $("rdTitle").value.trim(), v = $("rdTitleVer") ? cleanVer($("rdTitleVer").value).replace(/\.+$/, "") : ""; return t && v ? t + " v" + v : t; }
-  function setTitle(full) { var t = String(full || ""), m = VER_TAIL.exec(t.trim()); $("rdTitle").value = m ? m[1] : t; if ($("rdTitleVer")) $("rdTitleVer").value = m ? m[2] : ""; }
+  function setTitle(full) { var t = String(full || ""), m = VER_TAIL.exec(t.trim()); $("rdTitle").value = m ? m[1] : t; if ($("rdTitleVer")) $("rdTitleVer").value = m ? m[2] : ""; keepTitle(); }
+  function keepTitle() { keep("yue2.readerTitle", fullTitle()); }   // HERESY 3571: the title and its version stay over an F5, as the text does
   function tw(id, parts) { var s = tr(E(id)); Object.keys(parts).forEach(function (k) { s = s.split("{" + k + "}").join(String(parts[k])); }); return s; }
   function api(path, body) {
     var opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
@@ -248,6 +249,7 @@
     "@media (max-width: 420px) { .rd-grid { grid-template-columns: minmax(0, 1fr); } }",
     ".rd-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }",
     ".rd-actions #rdGo { min-width: 9em; }",
+    "#rdGo.is-muted, #rdGo.is-muted:hover { opacity: .5; cursor: not-allowed; }",   // HERESY 3571: grey, and it still says why under the pointer
     ".rd-say { color: var(--dim); font-size: 12px; }",
     ".rd-h3 { margin: 0; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 500; }",
     ".rd-runs { display: flex; flex-direction: column; gap: 10px; }",
@@ -1050,9 +1052,20 @@
     var t = $("rdText").value.replace(/\[[^\[\]\n]{1,80}\]/g, "").replace(/\s+/g, " ").trim().length, d = $("rdDur");
     if (d) d.textContent = t > 40 ? fill("reader.dur", { 0: mmss(t / 14) }) : "";
   }
+  // HERESY 3571: why it cannot read here now, "" when it can: an engine whose files are not on this machine took the text, queued it and fell on it
+  // with words about the card's memory
+  function cannotRead() {
+    var e = engine(), rd = e && e.ready;
+    if (st.absent) return E("reader.absent");
+    if (!e) return st.loaded ? E("reader.engine.none") : "";
+    if (!(e.missing || []).length && !(rd && typeof rd === "object" && !Object.keys(rd).some(function (k) { return rd[k]; }))) return "";
+    return E("reader.setup") + ((e.missing || []).length ? ": " + e.missing.map(function (m) { var id = "reader.miss." + m.id, w = E(id); return w !== id ? w : m.say; }).join("; ") : "");
+  }
   function paintGo() {
-    var e = engine(), ok = !st.absent && !!e;
-    $("rdGo").disabled = !ok || st.sending;
+    var e = engine(), ok = !st.absent && !!e, why = cannotRead(), go = $("rdGo");
+    go.disabled = !ok || st.sending;
+    go.classList.toggle("is-muted", !!why); go.setAttribute("aria-disabled", why ? "true" : "false");
+    go.dataset.tip = why || E("reader.go.tip");
     $("rdSay").textContent = st.absent ? "" : !e && st.loaded ? E("reader.engine.none") : "";
   }
   function paintForm() {
@@ -1067,7 +1080,7 @@
   function insertTag(g, item) {
     var e = engine(), t = (e && e.tags) || {}, ta = $("rdText");
     var tag = (t.open || "<|") + (t.form === "bare" ? "" : (g.cat || g.id) + ":") + item + (t.close || "|>") + (g.say && g.say[item] ? g.say[item] : "");
-    var v = ta.value, a = ta.selectionStart || 0, b = ta.selectionEnd || a, at = a, ins = tag, caret;
+    var v = ta.value, a = tagSpot(ta), b = a, at = a, ins = tag, caret;
     if (g.place === "sentence") {
       var line0 = v.lastIndexOf("\n", a - 1) + 1, head = v.slice(line0, a);
       var nm = st.mode === "dialog" ? /^\s*[^\s:<>|\d[][^:<>|\n]{0,39}?\s*[:：]\s*/.exec(head) : null;
@@ -1457,6 +1470,7 @@
   window.ruachReaderParas = function (t) { return paras(t); };   // HERESY 2947: the paragraphs as the lab counts them, for the checks
   function send() {
     if (st.sending || st.absent) return;
+    if (cannotRead()) { toast(cannotRead(), "bad"); return; }   // HERESY 3571
     // HERESY 2869 (Viktor 19.11.2026: «Каждое прочтение. И автоматом присваиваем версию 1.0, если не выставлена»): a titled reading with no
     // version goes out as version 1.0, the field showing it
     if ($("rdTitle").value.trim() && $("rdTitleVer") && !cleanVer($("rdTitleVer").value).replace(/\.+$/, "")) { $("rdTitleVer").value = "1.0"; $("rdTitleVer").dispatchEvent(new Event("input", { bubbles: true })); }
@@ -1490,7 +1504,10 @@
     // HERESY 2319: a reading that would wait long behind the Videographer, the Artist, a training… is asked about first (heresy-waitguard.js); waited
     // for, its hold is bound to the run, so the later music and speech wait behind it until it begins
     var WG = window.HeresyWaitGuard, label = body.title || text.split(/\s+/).slice(0, 8).join(" ");
-    (WG ? WG.ask("reader", { label: label, engine: body.engine, tier: body.tier || "", card: body.card }) : Promise.resolve({ hold: null })).then(function (g) {
+    fromDoc(body.text).then(function (id) {
+      if (id) { body.doc = id; body.doc_scope = SCOPE; }   // HERESY 3571: its takes linked to the document (2487)
+      return WG ? WG.ask("reader", { label: label, engine: body.engine, tier: body.tier || "", card: body.card }) : { hold: null };
+    }).then(function (g) {
       // HERESY 2903: versions, each a run of its own with its seed in a row (the Seed field's, else a random start), one after another into the queue
       var seeds = [body.seed];
       if (nVer > 1) { var base = /^\d+$/.test(body.seed) ? +body.seed : Math.floor(Math.random() * 2e9); seeds = []; for (var i = 0; i < nVer; i++) seeds.push(String(base + i)); }
@@ -1641,7 +1658,7 @@
     return api("/reader/transcripts").then(function (d) {
       var rows = d.transcripts || [];
       $("rdTrList").innerHTML = rows.length ? rows.map(function (t) {
-        var stw = t.status === "done" && t.script ? E("reader.tr.scripted") : E(TR_ST[t.status] || "reader.tr.failed");
+        var stw = t.status === "stopped" ? "Stopped" : t.status === "done" && t.script ? E("reader.tr.scripted") : E(TR_ST[t.status] || "reader.tr.failed");
         var left = t.status === "running" && t.expect && t.elapsed != null ? " · " + fill("reader.tier.left", { 0: mmss(t.expect - t.elapsed) }) : "";
         return '<div class="rd-tr-row" data-tr="' + esc(t.id) + '"><span class="rd-tr-name" translate="no">' + esc(t.name) + "</span>" +
           '<span class="mono">' + (t.seconds ? mmss(t.seconds) : "") + "</span><span>" + esc(stw + left) + "</span>" +
@@ -1839,9 +1856,26 @@
   }
   // HERESY 2344 (the plan of 08.11.2026: «кнопка «Писатель → Чтец»»): a text into the Reader from another room, a dialog when most lines are
   // «Name: words» (trUse's own reading), its title with it, the room opened
-  function intoReader(t, title) {
+  // HERESY 3571: the document a text came from stays known (over an F5 too): what goes back into the Writer goes into it as a version, and a reading's takes
+  // are linked to it (2487's own half in the lab, which nobody told of the document). Another text in the form is another document
+  var DOC_KEY = "yue2.readerDoc";
+  function fromDoc(text) {
+    var id = recall(DOC_KEY), W = window.HeresyWriter;
+    if (!id || !W || !W.sameSong) return Promise.resolve("");
+    return api(scoped("/writer") + (SCOPE ? "&" : "?") + "id=" + encodeURIComponent(id)).then(function (doc) {
+      return W.sameSong(doc, { title: fullTitle(), lyrics: text, style: "" }) || W.sameSong({ title: "", lyrics: doc.notes }, { title: "", lyrics: text }) ? id : "";
+    }, function () { return ""; });
+  }
+  // HERESY 3571: where a mark goes in: after what is selected, never over it (the seconds a new [pause:1s] stands with selected went under the next mark,
+  // «[pause:[split]s]», and selected words were gone), and after the tag the place is inside of
+  function tagSpot(ta) {
+    var v = ta.value, at = Math.max(ta.selectionStart || 0, ta.selectionEnd || 0), ls = v.lastIndexOf("\n", at - 1) + 1, open = v.lastIndexOf("[", at - 1), shut = v.indexOf("]", at), le = v.indexOf("\n", at);
+    return open >= ls && v.slice(open, at).indexOf("]") < 0 && shut >= 0 && (le < 0 || shut < le) ? shut + 1 : at;
+  }
+  function intoReader(t, title, doc) {
     t = String(t || "").trim();
     if (!t) return false;
+    keep(DOC_KEY, doc || "");
     $("rdText").value = t;
     $("rdText").dispatchEvent(new Event("input"));
     var names = {}, lines = t.split("\n").filter(function (l) { return l.trim(); }), turns = 0;
@@ -1878,7 +1912,7 @@
       (W.flush ? W.flush() : Promise.resolve()).then(function () {
         var doc = W.openDoc() || {}, t = String(doc.lyrics || "").trim() ||
           String(doc.notes || "").replace(/^#{1,6}\s*/gm, "").replace(/[*_`]/g, "").trim();
-        if (!intoReader(t, doc.title || "")) toast(E("reader.toReader.empty"), "bad");
+        if (!intoReader(t, doc.title || "", doc.id)) toast(E("reader.toReader.empty"), "bad");
       }).catch(function (e) { toast(e.message || String(e), "bad"); });
     });
     hand.parentNode.insertBefore(b, hand.nextSibling);
@@ -2304,7 +2338,7 @@
   function ovlBind(id) {
     var back = $(id);
     back.addEventListener("pointerdown", function (e) { if (e.target === back) ovlClose(id); });
-    back.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); ovlClose(id); } });
+    RuachEsc.on(back, function () { ovlClose(id); });
   }
   // HERESY 2643: the chosen piece heard by the Narrator's Whisper (on the processor), its words into the text field when it is empty
   function ownHear(auto) {
@@ -2752,7 +2786,7 @@
   }
   function openVersions() {
     var t = fullTitle();
-    if (!t) { toast(tw("reader.ver.none", { "#0": E("reader.title") }), "bad"); return; }
+    if (!t) { toast(E("reader.ver.untitled"), "bad"); $("rdTitle").focus(); return; }   // HERESY 3571
     api(scoped("/writer"), { op: "reader_find", title: t }).then(function (d) {
       if (!d || !d.doc) { toast(tw("reader.ver.none", { "#0": t }), "bad"); return; }
       var W = window.HeresyWriter, tab = document.querySelector('#tabs [data-tab="write"]');
@@ -2770,7 +2804,10 @@
   function formToWriter() {
     var t = $("rdText"), ti = $("rdTitle"), text = t ? t.value : "";
     if (!text.trim()) { toast(E("reader.toWriter.empty"), "bad"); return Promise.resolve(null); }
-    return api(scoped("/writer"), { op: "from_reader", text: text, title: ti ? fullTitle() : "", doc: "" }).then(landInWriter).catch(function (e) { toast(e.message, "bad"); });
+    return fromDoc(text).then(function (id) { return api(scoped("/writer"), { op: "from_reader", text: text, title: ti ? fullTitle() : "", doc: id }); }).then(function (d) {
+      if (d && d.doc && d.doc.id) keep(DOC_KEY, d.doc.id);
+      return landInWriter(d);
+    }).catch(function (e) { toast(e.message, "bad"); });
   }
   function runsToWriter() {
     return api("/reader/runs").then(function (d) {
@@ -2875,7 +2912,8 @@
     acProvider.label = E("reader.ac.list");
     if (window.HeresyComplete) window.HeresyComplete.attach($("rdText"), acProvider);   // HERESY 2889
     $("rdText").value = recall("yue2.readerText") || "";
-    $("rdTitle").value = ""; if ($("rdTitleVer")) $("rdTitleVer").value = "";   // HERESY 2862
+    setTitle(recall("yue2.readerTitle") || "");          // HERESY 3571; 2862 emptied both here, under a text that came back
+    ["rdTitle", "rdTitleVer"].forEach(function (id) { ["input", "change"].forEach(function (k) { $(id).addEventListener(k, function () { setTimeout(keepTitle, 0); }); }); });
     ["rdTemp", "rdTopk", "rdTopp", "rdGap", "rdTurnGap", "rdSplit"].forEach(function (id) {   // HERESY 2921: top_p kept as the others
       var v = recall("yue2.reader." + id);
       if (v != null && v !== "") $(id).value = v;
@@ -3027,13 +3065,14 @@
     ovlBind("rdDictBack");
     $("rdDictAdd").addEventListener("click", function () {
       var w = $("rdDictWord").value.trim(), f = $("rdDictForm").value.trim();
-      if (!w || !f) return;
+      if (!w || !f) { $(w ? "rdDictForm" : "rdDictWord").focus(); return; }   // HERESY 3571: the field that waits
       dictPut(w, f).then(function () { $("rdDictWord").value = ""; $("rdDictForm").value = ""; }).catch(function (e) { toast(e.message, "bad"); });
     });
+    ["rdDictWord", "rdDictForm"].forEach(function (id) { $(id).addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $("rdDictAdd").click(); } }); });   // HERESY 3571
     $("rdDictList").addEventListener("click", function (e) { var b = e.target.closest("[data-unword]"); if (b) dictPut(b.dataset.unword, "").catch(function (x) { toast(x.message, "bad"); }); });
     $("rdSplitAdd").addEventListener("click", function () {   // HERESY 2344: [split] at the cursor, a part of a book after it
-      var ta = $("rdText"), a = ta.selectionStart || 0, b = ta.selectionEnd || a, tag = "\n\n[split]\n\n";
-      ta.value = ta.value.slice(0, a).replace(/\s+$/, "") + tag + ta.value.slice(b).replace(/^\s+/, "");
+      var ta = $("rdText"), a = tagSpot(ta), tag = "\n\n[split]\n\n";
+      ta.value = ta.value.slice(0, a).replace(/\s+$/, "") + tag + ta.value.slice(a).replace(/^\s+/, "");
       ta.dispatchEvent(new Event("input"));
       ta.focus();
       var at = ta.value.indexOf(tag, Math.max(0, a - 4)) + tag.length;
@@ -3041,8 +3080,8 @@
     });
     $("rdTagSuggest").addEventListener("click", tagSuggest);   // HERESY 2694
     $("rdPause").addEventListener("click", function () {   // HERESY 2334: a pause tag at the cursor, its seconds selected to type over
-      var ta = $("rdText"), a = ta.selectionStart || 0, b = ta.selectionEnd || a, pre = a > 0 && !/\s$/.test(ta.value.slice(0, a)) ? " " : "";
-      ta.value = ta.value.slice(0, a) + pre + "[pause:1s]" + ta.value.slice(b);
+      var ta = $("rdText"), a = tagSpot(ta), pre = a > 0 && !/\s$/.test(ta.value.slice(0, a)) ? " " : "";
+      ta.value = ta.value.slice(0, a) + pre + "[pause:1s]" + ta.value.slice(a);
       ta.dispatchEvent(new Event("input"));
       ta.focus();
       ta.setSelectionRange(a + pre.length + 7, a + pre.length + 8);

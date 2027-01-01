@@ -98,7 +98,7 @@
     var p = state.plan, t = state.take;
     $("vdTake").textContent = t ? (t.title || t.name) : "";   // HERESY 1940; 2590: no take is said in the room's middle (#vdEmpty), not with a 🔍 here
     $("vdMake").disabled = !t || !!t.session || state.busy;
-    $("vdWrite").disabled = !p || !p.exists || state.busy;
+    writePaint();                                         // HERESY 3574: while the Writer writes, the button is his Stop
     $("vdSave").disabled = !p || !p.exists || state.busy || !state.dirty;
     $("vdExport").disabled = !p || !p.exists;
     if ($("vdCutsOn")) {                                  // HERESY 1947: on the beats, or back as sung; 2262: how strictly, as the lab cut them
@@ -228,7 +228,7 @@
     state.busy = true; paint(); say(tr("hearing the take: its lines in time…"));
     return new Promise(function (done) {
       (function ask(n) {
-        api("/video/plan", { name: t.name }).then(function (p) {
+        api("/video/plan", { name: t.name, by: n ? "look" : "press" }).then(function (p) {
           if (state.take !== t) { state.busy = false; paint(); return done(false); }   // HERESY 3463 (the audit of 17.12.2026): another take opened meanwhile: the room not held
           if (p.__status === 202) { if (n > 240) throw new Error(tr("the timing did not come")); return setTimeout(function () { ask(n + 1); }, 2500); }
           state.busy = false; state.plan = p; state.dirty = false; paint(); say(tr("{0} shots").replace("{0}", p.shots.length)); done(true);
@@ -296,6 +296,20 @@
     var of = function (keys, more) { var o = { type: "object", properties: Object.assign({}, more), required: Object.keys(more || {}).concat(keys), additionalProperties: false }; keys.forEach(function (k) { o.properties[k] = { type: "string" }; }); return o; };
     return { type: "object", properties: { look: of(LOOK), scenes: { type: "array", minItems: 1, items: of(SCENE, { i: { type: "integer" } }) } }, required: ["look", "scenes"], additionalProperties: false };
   })();
+  // HERESY 3574 (the audit of 28.12.2026, A-55: «0 of 7 · 0 s» stood for eight minutes, and nothing stopped it): the line counts by a timer, and the button
+  // that began the writing ends it: the question in flight is given up here and in the lab, what is written stays
+  var WRITING = null;                                     // {stop: AbortController, by: his press}
+  function writePaint() {
+    var b = $("vdWrite"), p = state.plan, on = !!WRITING, word = on ? "Stop writing" : "Write the scenes";
+    b.disabled = !on && (!p || !p.exists || state.busy);
+    b.setAttribute("aria-label", word); b.dataset.tip = word;
+    if (b.dataset.ico !== (on ? "stop" : "write")) { b.dataset.ico = on ? "stop" : "write"; b.innerHTML = vdIco(on ? "stop-circle" : "pen-line", on ? "\u25a0" : "\u270e"); }
+  }
+  function writeStop() {
+    if (!WRITING || WRITING.stop.signal.aborted) return;
+    WRITING.stop.abort();
+    fetch("/lab/llm/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(function () { /* the page's own stop holds */ });
+  }
   function placesOf(p) { var el = $("vdPlaces"); return el && el.value ? el.value : (p && p.places === "one" ? "one" : "slices"); }
   function systemOf(places) { return SYSTEM_HEAD.concat(SYSTEM_PLACES[places === "one" ? "one" : "slices"], SYSTEM_TAIL).join("\n"); }
   function loose(text) {
@@ -317,9 +331,15 @@
     if (!todo.length) { say(tr("every shot has its scene: empty one to have it written again")); return Promise.resolve(true); }
     var started = Date.now(), done = 0;
     var mine = function () { return state.take === t && state.plan && state.plan.exists && state.plan.name === p0.name; };
+    var stop = new AbortController(), line = "", tick = 0;   // HERESY 3574
+    var stopped = function () { return stop.signal.aborted; };
+    var count = function () {
+      if (!mine() || (how && how.alive && !how.alive())) return writeStop();   // another take opened, or the film's own Stop: not minutes later
+      if (line && !stopped()) say(line + " · " + Math.round((Date.now() - started) / 1000) + " s");
+    };
     return settled().then(function () {
       if (state.dirty) throw new Error(tr("what you changed could not be kept, so the Writer did not start"));
-      state.busy = true; paint();
+      state.busy = true; WRITING = { stop: stop }; tick = setInterval(count, 1000); paint();
       return chat.refresh();
     }).then(function (st) {
       if (!st.configured || !st.available || !st.use) throw new Error(tr("The Writer's chat server is not ready: Engine → Writer and Artwork"));
@@ -327,11 +347,11 @@
       var next = function () {
         if (!todo.length) return Promise.resolve();
         if (!mine()) throw new Error(tr("another take was opened: the Writer stopped"));
-        if (how && how.alive && !how.alive()) throw new Error(tr("the Writer stopped: what he wrote stays"));   // HERESY 3514
+        if (stopped() || (how && how.alive && !how.alive())) throw new Error(tr("the Writer stopped: what he wrote stays"));   // HERESY 3514
         var p = state.plan, c = collect();               // as the page stands now: what he typed meanwhile is the Writer's look too
         var part = todo.splice(0, BATCH).filter(function (i) { return !written(c.scenes[i]); });   // a shot he wrote meanwhile is his
         if (!part.length) return next();
-        say(tr("writing the scenes: {0} of {1}").replace("{0}", done).replace("{1}", done + part.length + todo.length) + " · " + Math.round((Date.now() - started) / 1000) + " s");
+        line = tr("writing the scenes: {0} of {1}").replace("{0}", done).replace("{1}", done + part.length + todo.length); count();
         var msg = { title: p.title, style: p.style, brief: c.brief || "", look: c.look, shots: part.map(function (i) { var s = p.shots[i]; return { i: i + 1, time: clock(s.t0) + "–" + clock(s.t1), seconds: Math.round((s.t1 - s.t0) * 10) / 10, section: s.section, words: s.words || "(music alone)" }; }) };
         var ahead = part[0] ? c.scenes[part[0] - 1] : null;   // HERESY 3543: so the sizes change over the seam of two questions too
         if (written(ahead)) msg.before = { shot: ahead.shot || "", camera: ahead.camera || "" };
@@ -339,7 +359,7 @@
         if (p.hero && p.hero.photos && p.hero.child) msg.hero_is = "the hero is a child: plain everyday scenes, ordinary clothes, by day, with family or friends";   // HERESY 3516: as lab/hero_rules.py says it
         var bare = p.film && p.film.hero === "none" && !p.hero && !c.look.characters;   // HERESY 3514: «Nobody» was the answer
         if (bare) msg.people = "Nobody is in this clip: places and things alone, in every shot. Leave the look's characters empty.";
-        return chat.complete([{ role: "system", content: systemOf(c.places) }, { role: "user", content: JSON.stringify(msg) }], model, 4096, SCENES_SCHEMA, 0.8).then(function (r) {
+        return chat.complete([{ role: "system", content: systemOf(c.places) }, { role: "user", content: JSON.stringify(msg) }], model, 4096, SCENES_SCHEMA, 0.8, stop.signal).then(function (r) {
           var got = loose((((r.choices || [])[0] || {}).message || {}).content);
           if (!got) throw new Error(tr("The Writer did not answer in JSON. Try again, or load another model."));
           if (!mine()) throw new Error(tr("another take was opened: the Writer stopped"));
@@ -368,9 +388,17 @@
         });
       };
       return next();
-    }).then(function () { state.busy = false; paint(); say(tr("the scenes are written ({0} s)").replace("{0}", Math.round((Date.now() - started) / 1000))); return true; })
-      .catch(function (e) { state.busy = false; paint(); say(e.message, true); return false; });
+    }).then(function () { over(); say(tr("the scenes are written ({0} s)").replace("{0}", Math.round((Date.now() - started) / 1000))); return true; })
+      .catch(function (e) {
+        over();
+        if (stopped() && mine()) say(tr("the Writer stopped: what he wrote stays"));   // HERESY 3574: his own Stop is no error
+        else say(stopped() ? tr("another take was opened: the Writer stopped") : e.message, true);
+        return false;
+      });
+    function over() { clearInterval(tick); if (WRITING && WRITING.stop === stop) WRITING = null; state.busy = false; paint(); }
   }
+  // HERESY 3574: the lines of the lyrics the song leaves no time for (a take cut short, most often): never missing from its words unsaid
+  function linesLeft(b) { return b.lines_left > 0 ? " · " + tr(b.lines_left + " lines of the lyrics found no time in this song: left off the subtitles") : ""; }
   // HERESY 1946: the plan as an editor's project: the lab gathers it (OTIO, EDL, SRT, the shots' media, the sound) into a zip, the page saves it
   function editExport() {
     var t = state.take;
@@ -379,7 +407,7 @@
     settled().then(function () { return api("/video/edit", { name: t.name }); }).then(function (b) {
       state.editing = false; paint();
       if (state.take !== t) return;
-      say(tr("the editor's project: {0} shots, {1} MB").replace("{0}", b.shots).replace("{1}", (b.size / 1048576).toFixed(1)));
+      say(tr("the editor's project: {0} shots, {1} MB").replace("{0}", b.shots).replace("{1}", (b.size / 1048576).toFixed(1)) + linesLeft(b));
       var a = document.createElement("a");
       a.href = "/lab/video/edit.zip?name=" + encodeURIComponent(t.name) + "&t=" + Date.now();
       a.download = (t.title || t.name) + " · edit.zip";
@@ -496,6 +524,7 @@
   function vdSetFull(on) {
     var root = document.documentElement;
     document.body.classList.toggle("vd-full", !!on);
+    if (on) RuachEsc.on(function () { return vdIsFull() && document.body.dataset.tab === "video"; }, function () { vdSetFull(false); }, { id: "vd-full", box: function () { return $("view-video"); } });
     if (on) { if (root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen().catch(function () { /* the window alone */ }); }
     else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () { /* gone already */ });
     fullPaint();
@@ -709,6 +738,7 @@
       (s.frame ? '<button type="button" class="btn ghost small" data-vdpickoff="1">' + esc(tr("Take the picture off")) + "</button>" : "") +
       '<button type="button" class="btn ghost small" data-vdpickx="1" data-tip="' + esc(tr("Close (Esc)")) + '" aria-label="' + esc(tr("Close (Esc)")) + '">✕</button></div>' +
       '<div class="vd-pick-grid" id="vdPickGrid"><span class="vd-none">…</span></div>';
+    RuachEsc.on(el, pickClose);
     pickPlace(el, anchor); el.hidden = false;
     api("/artist/runs").then(function (b) {
       if (pickAt !== i) return;
@@ -814,7 +844,7 @@
         var shots = (state.plan && state.plan.shots) || [];
         var made = b.settings || {}, whole = made.words && made.lines ? made.lines - (made.lines_by_word || 0) : 0;   // HERESY 3475: asked word by word, shown by the line: said
         say(tr("the clip: {0} of {1} shots with their own picture").replace("{0}", shots.filter(function (s) { return s.frame; }).length).replace("{1}", shots.length) +
-          (whole > 0 ? " · " + (whole === made.lines ? tr("no word timings: the sung lines show whole") : tr("{0} of {1} sung lines have no word timings: shown whole").replace("{0}", whole).replace("{1}", made.lines)) : ""));
+          (whole > 0 ? " · " + (whole === made.lines ? tr("no word timings: the sung lines show whole") : tr("{0} of {1} sung lines have no word timings: shown whole").replace("{0}", whole).replace("{1}", made.lines)) : "") + linesLeft(made));
       }
     }).catch(function (e) {                            // said only when one was being cut: a lab without it (404) says nothing
       if (state.take !== t || clipShape() !== sh) return;
@@ -879,8 +909,7 @@
     b.setAttribute("aria-pressed", (l && l.id) || fm || pm ? "true" : "false");
     if (state.plan && state.plan.exists && $("tlO1")) tlPaint();   // HERESY 2393: O1 as the look now stands
   }
-  function looksClose() { var b = $("vdLooks"); if (b) b.remove(); document.removeEventListener("keydown", looksKey, true); }
-  function looksKey(e) { if (e.key === "Escape" && $("vdLooks")) { e.preventDefault(); e.stopPropagation(); looksClose(); } }
+  function looksClose() { var b = $("vdLooks"); if (b) b.remove(); }
   function looksOpen() {
     if (!state.take) return say(tr("Choose a take first"), true);
     looksClose();
@@ -945,7 +974,7 @@
         primSet(state.take.name, p);
       });
     });
-    document.addEventListener("keydown", looksKey, true);
+    RuachEsc.on(back, looksClose);
     getShelf(false);
     back.querySelector(".vdl-q").focus();
   }
@@ -1002,8 +1031,7 @@
     b.disabled = !(state.plan && state.plan.exists);
     if (s && s.disabled !== !!id) { s.disabled = !!id; if (window.HeresyChoices && window.HeresyChoices.refresh) window.HeresyChoices.refresh(s); }
   }
-  function tlkClose() { var b = $("vdTitleLooks"); if (b) b.remove(); document.removeEventListener("keydown", tlkKey, true); }
-  function tlkKey(e) { if (e.key === "Escape" && $("vdTitleLooks")) { e.preventDefault(); e.stopPropagation(); tlkClose(); } }
+  function tlkClose() { var b = $("vdTitleLooks"); if (b) b.remove(); }
   function tlkTimed() {                                   // how many sung lines Whisper timed by the word
     var rows = tlRows();
     if (!rows && TRK.asked !== state.take.name) return "";
@@ -1046,7 +1074,7 @@
       if (b.dataset.tlkId && !state.clipTitles && !state.clipLyrics) $("vdClipTitles").click();   // a look chosen is a look seen
       if (b.dataset.tlkId != null) tlkSave({ titles_look: b.dataset.tlkId });
     });
-    document.addEventListener("keydown", tlkKey, true);
+    RuachEsc.on(back, tlkClose);
     tlkDraw();
     settled().then(function () { return TLK.d || api("/video/title-looks"); }).then(function (d) { TLK.d = d; TLK.n++; tlkDraw(); tlkPaint(); },
       function (e) { var g = back.querySelector(".tlk-grid"); if (g) g.innerHTML = '<p class="vdl-wait is-bad">' + esc(e.message) + "</p>"; });
@@ -1691,7 +1719,7 @@
     };
     inp.addEventListener("input", draw);
     w.addEventListener("click", function (e) { if (e.target === w) return close(); var b = e.target.closest("[data-fi]"); if (b) { w.remove(); then(rows[+b.dataset.fi]); } });
-    w.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } });
+    RuachEsc.on(w, close);
     draw(); inp.focus();
   }
   function tlHead() {
@@ -2263,8 +2291,19 @@
     var heroes = list.filter(heroIn);
     if (heroes.length && !p.hero) return say(tr("Pick the hero's picture first: «The look of the clip» → The hero"), true);
     var ask = empty.length ? tr(DRAW_EVERY.on ? ASK_DRAW : ASK_DRAW_ONE).replace("{0}", list.length).replace("{1}", heroes.length) : tr(ASK_REDRAW).replace("{0}", list.length);
-    window.HeresyDialog.confirm(ask, { ok: "Draw" }).then(function (ok) {
-      if (!ok) return;
+    var stale = function () { return state.take !== t || state.plan !== p; };
+    // HERESY 3574 (A-54: the drawing was taken on with no painter here and then «drew 0 of 8»): asked first, said with the way there
+    api("/video/frames?name=" + encodeURIComponent(t.name)).then(function (b) {
+      if (stale()) return false;
+      state.frames = b; framesPaint();
+      if ((b.missing || {})[heroes.length ? "hero" : "words"]) {
+        say(""); if (window.HeresyWeights && window.HeresyWeights.packSay) window.HeresyWeights.packSay($("vdStatus"), tr("The pictures need Qwen-Image, which is not all here."), "qwen");
+        else say(b.missing[heroes.length ? "hero" : "words"], true);
+        return false;
+      }
+      return window.HeresyDialog.confirm(ask, { ok: "Draw" });
+    }).then(function (ok) {
+      if (!ok || state.take !== t) return;
       var prompts = {};
       list.forEach(function (i) { prompts[i] = picturePromptOf(i); });
       var ask = { name: t.name, shots: list, prompts: prompts, heroes: heroes };
@@ -2272,7 +2311,7 @@
       settled().then(function () { return api("/video/frames", ask); })
         .then(function (b) { state.frames = b; framesPaint(); say(tr("the Artist: {0} of {1}").replace("{0}", b.done || 0).replace("{1}", b.total || list.length)); framesLoad(); })
         .catch(function (e) { say(e.message, true); });
-    });
+    }).catch(function (e) { say(e.message, true); });
   }
   // HERESY 2322: on every free card at once, each card's painter loaded once for its share
   var ASK_DRAW = "The Artist draws the {0} shots that have no picture yet?\n\n{1} of them with the hero: Qwen-Image 2.1 from the hero's picture, then 2512 over it; the others by 2512 from their scene. On every free card at once, each card loading its painter once for all its shots; each picture goes into its shot as it comes.";
@@ -2320,8 +2359,8 @@
     if (!el) return;
     var errs = b.errors || [];
     el.textContent = b.state === "running" ? tr("the Artist: {0} of {1}").replace("{0}", b.done || 0).replace("{1}", b.total || 0) +
-        (b.step && b.of ? " · " + (b.step === "hero" ? "Qwen-Image 2.1" : "Qwen-Image 2512") + " " + (b.painted || 0) + "/" + b.of + ((b.cards || []).length ? " · GPU " + b.cards.join(", ") : "") : "")   // HERESY 2322
-      : b.state ? tr("the Artist drew {0} of {1}").replace("{0}", b.done || 0).replace("{1}", b.total || 0) + (errs.length ? " · " + tr("{0} failed").replace("{0}", errs.length) : "") : "";
+        (b.step && b.of ? " · " + (b.painter || (b.step === "hero" ? "Qwen-Image 2.1" : "Qwen-Image 2512")) + " " + (b.painted || 0) + "/" + b.of + ((b.cards || []).length ? " · GPU " + b.cards.join(", ") : "") : "")   // HERESY 2322
+      : b.state ? tr("the Artist drew {0} of {1}").replace("{0}", b.done || 0).replace("{1}", b.total || 0) + (errs.length ? " · " + tr("{0} failed").replace("{0}", errs.length) + ": " + errs[0].error : "") : "";   // HERESY 3574: the reason in sight, all of them in the tip
     el.title = errs.map(function (x) { return (x.i + 1) + ": " + x.error; }).join("\n");
   }
   function shootAll() {
@@ -2384,16 +2423,16 @@
       clearTimeout(SIDE.show);
       SIDE.hide = setTimeout(function () { var a = document.activeElement; if (!a || !$("vdSide").contains(a) || a === $("vdUnfold") || a.tagName === "BUTTON") sideShow(false); }, 450);
     });
-    $("vdSide").addEventListener("keydown", function (e) { if (e.key === "Escape" && !SIDE.folded) { e.stopPropagation(); sideShow(false); } });
+    RuachEsc.on($("vdSide"), function () { sideShow(false); }, { when: function () { return !SIDE.folded && $("vdSide").contains(document.activeElement); } });
     document.addEventListener("pointerdown", function (e) { if (!SIDE.folded && !$("vdSide").contains(e.target)) sideShow(false); }, true);
     sideKeep("yue2.vdSideFolded", "");                // the old remembered fold, gone (1940)
     try { if (localStorage.getItem("yue2.vdTheatre") === "1") vpTheatre(true); } catch (e) { /* private window */ }
     $("vdFind").addEventListener("input", function () { find(this.value); });
     $("vdFind").addEventListener("keydown", function (e) {   // HERESY 1940: Esc closes the window, Enter takes the first take, ↓ into the list
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); findClose(); }
-      else if (e.key === "Enter") { var h = document.querySelector("#vdFound .vd-hit"); if (h) { e.preventDefault(); h.click(); } }
+      if (e.key === "Enter") { var h = document.querySelector("#vdFound .vd-hit"); if (h) { e.preventDefault(); h.click(); } }
       else if (e.key === "ArrowDown") { var f = document.querySelector("#vdFound .vd-hit"); if (f) { e.preventDefault(); f.focus(); } }
     });
+    RuachEsc.on($("vdFindWin"), findClose);
     $("vdFindOpen").addEventListener("click", findOpen);
     $("vdFindOpen").addEventListener("focus", function () { if ($("vdFindWin").hidden) findOpen(); });   // HERESY 1945: the head's field opens the window
     $("vdFindWin").addEventListener("click", function (e) { if (e.target === this) findClose(); });
@@ -2403,7 +2442,6 @@
       FIND.ws = b.dataset.vdws; sideKeep("yue2.vdFindWs", FIND.ws); findWs(); find($("vdFind").value); $("vdFind").focus();
     });
     $("vdFindWin").addEventListener("keydown", function (e) {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); findClose(); return; }
       var hit = e.target.closest ? e.target.closest(".vd-hit") : null;
       if (!hit || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
       e.preventDefault();
@@ -2415,7 +2453,6 @@
     document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && vdIsFull()) vdSetFull(false); });
     window.addEventListener("keydown", function (e) {      // on the window, before the DAW's F11 on the document: in this room F11 is this room's
       if (document.body.dataset.tab !== "video") return;
-      if (e.key === "Escape" && vdIsFull() && !document.fullscreenElement && $("vdFindWin").hidden && !document.querySelector(".hd-back")) { vdSetFull(false); return; }
       if (e.key !== "F11" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       e.preventDefault(); e.stopPropagation(); vdSetFull(!vdIsFull());
     }, true);
@@ -2441,7 +2478,7 @@
       if (t) window.HeresyVideo.take(t);
     });
     $("vdMake").addEventListener("click", make);
-    $("vdWrite").addEventListener("click", function () { write(); });
+    $("vdWrite").addEventListener("click", function () { if (WRITING) writeStop(); else write(); });
     $("vdSave").addEventListener("click", save);
     $("vdExport").addEventListener("click", storyboard);
     if ($("vdCutsOn")) $("vdCutsOn").addEventListener("change", function () { cutsOn(this.value); });   // HERESY 1947; 2262: how strictly
@@ -2484,7 +2521,6 @@
     if ($("vdClipLook")) $("vdClipLook").addEventListener("click", looksOpen);   // HERESY 2010
     if ($("vdTitleLook")) $("vdTitleLook").addEventListener("click", tlkOpen);   // HERESY 3475
     lookPaint();
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && pickAt >= 0) pickClose(); });
     document.addEventListener("mousedown", function (e) { if (pickAt >= 0 && !e.target.closest("#vdPick, [data-vdpic], [data-vdheropick]")) pickClose(); });
     window.addEventListener("scroll", function (e) { if (pickAt >= 0 && !(e.target.closest && e.target.closest("#vdPick"))) pickClose(); }, true);
     $("view-video").addEventListener("input", function (e) { if (e.target.matches("textarea, select.vd-move, select.vd-into, #vdClipTitle, #vdAuthor, #vdVerse, #vdPlaces")) { state.dirty = true; $("vdSave").disabled = state.busy; } });   // HERESY 1844: a move chosen too; 2356: the places

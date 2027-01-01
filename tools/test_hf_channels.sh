@@ -208,18 +208,18 @@ PY
   printf 'disk3\turl\tfile://%s/{sha256}\t0\n' "$CA3" > "$T/channels3.tsv"; export YUE2_HF_CHANNELS="$T/channels3.tsv"
   # launcher/fetch_models.py takes the hf beside its own Python when there is one (a venv's): a Python here whose hf is the stand-in
   mkdir -p "$T/py"; ln -sf "$T/hf" "$T/py/hf"; ln -sf "$(command -v "$PY")" "$T/py/python"
-  out=$(FAKE_HF_SPOIL=x3_v1 bash "$S3/fetch-models.sh" --quant BF16 --yes 2>&1); rc=$?
-  V1=$(find "$S3/models" -name "YuE2-VAE-RS-x3_v1-F32.gguf" -not -path "*/.incoming/*" -not -path "*/.cache/*" | head -1)
+  out=$(FAKE_HF_SPOIL=x3_v2 bash "$S3/fetch-models.sh" --quant BF16 --yes 2>&1); rc=$?
+  V2=$(find "$S3/models" -name "YuE2-VAE-RS-x3_v2-F32.gguf" -not -path "*/.incoming/*" -not -path "*/.cache/*" | head -1)
   check "fetch-models.sh: the decoder Hugging Face spoiled comes from the mirror, checked, in its room; its «via» line in the run's words" \
-    "$([ $rc = 0 ] && [ -n "$V1" ] && [ "$(sha "$V1")" = "$(sha "$M3/goldhub__YuE2-RS-Finetunes/VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf")" ] \
-       && grep -q "^ *via .*YuE2-VAE-RS-x3_v1-F32.gguf .*delivered by disk3" <<< "$out" && [ "$(grep -c "delivered by" <<< "$out")" = 1 ]; echo $?)" "$out"
-  mv "$V1" "$T/v1-aside"
-  out=$(FAKE_HF_SPOIL=x3_v1 "$T/py/python" "$S3/launcher/fetch_models.py" --quant BF16 --yes 2>&1); rc=$?
+    "$([ $rc = 0 ] && [ -n "$V2" ] && [ "$(sha "$V2")" = "$(sha "$M3/goldhub__YuE2-RS-Finetunes/VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf")" ] \
+       && grep -q "^ *via .*YuE2-VAE-RS-x3_v2-F32.gguf .*delivered by disk3" <<< "$out" && [ "$(grep -c "delivered by" <<< "$out")" = 1 ]; echo $?)" "$out"
+  mv "$V2" "$T/v2-aside"
+  out=$(FAKE_HF_SPOIL=x3_v2 "$T/py/python" "$S3/launcher/fetch_models.py" --quant BF16 --yes 2>&1); rc=$?
   check "launcher/fetch_models.py (Windows and no bash): the same, its «via» line said before «done»" \
-    "$([ $rc = 0 ] && [ "$(sha "$V1")" = "$(sha "$T/v1-aside")" ] && grep -B1 "^done .*YuE2-VAE-RS-x3_v1-F32.gguf" <<< "$out" | grep -q "via .*delivered by disk3"; echo $?)" "$out"
-  out=$(FAKE_HF_SPOIL=x3_v2 bash "$S3/heresy/fetch-heresy.sh" --only extras --yes 2>&1); rc=$?
+    "$([ $rc = 0 ] && [ "$(sha "$V2")" = "$(sha "$T/v2-aside")" ] && grep -B1 "^done .*YuE2-VAE-RS-x3_v2-F32.gguf" <<< "$out" | grep -q "via .*delivered by disk3"; echo $?)" "$out"
+  out=$(FAKE_HF_SPOIL=x3_v1 bash "$S3/heresy/fetch-heresy.sh" --only extras --yes 2>&1); rc=$?
   check "heresy/fetch-heresy.sh (the Weights panel's runner): the second decoder from the mirror, «via» shown, the part fetched" \
-    "$([ $rc = 0 ] && grep -q "^ *via .*YuE2-VAE-RS-x3_v2-F32.gguf .*delivered by disk3" <<< "$out" && grep -q "^fetched" <<< "$out"; echo $?)" "$out"
+    "$([ $rc = 0 ] && grep -q "^ *via .*YuE2-VAE-RS-x3_v1-F32.gguf .*delivered by disk3" <<< "$out" && grep -q "^fetched" <<< "$out"; echo $?)" "$out"
   out=$(bash "$S3/heresy/fetch-heresy.sh" --only extras --yes 2>&1); rc=$?
   check "and again: here, nothing fetched, no «via»" "$([ $rc = 0 ] && grep -q "^here" <<< "$out" && ! grep -q "via" <<< "$out"; echo $?)" "$out"
   # HERESY 2946 (the agent's item C12: «fetch-ruach-loras.py тоже через каналы»): the Studio's own adapters too: huggingface_hub stood in (its list as the

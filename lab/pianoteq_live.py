@@ -62,6 +62,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+import failwords
 import paths                       # HERESY 2330: where the weights live
 import modartt_places as places    # HERESY 3040: where the program and its preferences are, per platform
 
@@ -997,7 +998,7 @@ def render(kit, fxp_file, midi, wav, rate=48000):
     finally:
         shutil.rmtree(d, ignore_errors=True)
     if not Path(wav).is_file():
-        raise RuntimeError(f"{NAME} made no sound: " + ((r.stderr or "").strip() or (r.stdout or "").strip())[-300:])
+        raise RuntimeError(f"{NAME} made no sound: " + failwords.cause(r.stderr or r.stdout, code=r.returncode))
     return Path(wav)
 
 

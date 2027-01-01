@@ -49,6 +49,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+import failwords
 import byte_ranges
 import collection
 import playback_marks
@@ -176,7 +177,8 @@ def merge_station(st, d):
             for x, y in v.items():
                 if x == "port":
                     st["stream"]["port"] = _n(y, 1024, 65535, "the port", True)
-                    if st["stream"]["port"] in (7777, 7443, 7780, 7781, 41870):
+                    # HERESY 3574: the Studio's own by their settings too, the Writer's model among them
+                    if st["stream"]["port"] in {7777, 7443, 7780, 7781, 7790, 41870} | {int(os.environ[k]) for k in ("YUE2CPP_PORT", "RUACH_TLS_PORT", "RUACH_RADIO_PORT", "RUACH_WRITER_PORT", "LAB_PORT") if os.environ.get(k, "").isdigit()}:
                         raise ValueError("this port is the Studio's own")
                 elif x == "bind":
                     if y not in ("local", "network", "everybody"):
@@ -1084,7 +1086,7 @@ class Station:
                     continue
                 before = i["kind"]
                 kept.append(i)
-            items = kept
+            items = self.apart(kept, n, old["items"], pool, soon)
             start = now + (max(0.0, n["seconds"] - n["pos"]) if n else 0)
             hist = None
             if weave:
@@ -1133,6 +1135,31 @@ class Station:
             self.pools[c]["no"] = no
             self.pools[c]["working"] = sum(1 for r in rows if r["kind"] == "song" and self.working(r["take"], r["title"]))
             return new
+
+    @staticmethod
+    def apart(items, n, was, pool, soon):
+        """HERESY 3572 (L10): what stood between two songs left the line (never on this channel, trashed, taken out by hand), and the same song came to follow
+        itself, twice and three times. The rota never deals that, so the later one leaves too, and another version of the song when the line had them apart;
+        what his hand put there and what is mixed already stays (then the earlier one leaves). A channel of one song alone plays it on."""
+        if len({r["take"] for r in pool.rows.values() if r["cls"] not in rr.SHORT}) < 2:
+            return items
+        fam = lambda i: (pool.rows.get(rr.key(i)) or {}).get("family") or i["take"]      # noqa: E731
+        fixed = lambda i: bool(i.get("mine")) or i["id"] in soon                         # noqa: E731
+        songs = [i["id"] for i in was if i["kind"] == "song"]
+        beside = set(zip(songs, songs[1:])) | ({(n["id"], songs[0])} if n and songs else set())
+        out, prev = [], n if n and n.get("take") and n.get("kind") == "song" else None
+        for i in items:
+            if i["kind"] != "song":
+                out.append(i)
+                continue
+            if prev is not None and (i["take"] == prev["take"] or (fam(i) == fam(prev) and (prev["id"], i["id"]) not in beside)):
+                if not fixed(i):
+                    continue
+                if prev is not n and not fixed(prev):
+                    out.remove(prev)
+            out.append(i)
+            prev = i
+        return out
 
     @staticmethod
     def heard_rows(logs, n, pool, now):
@@ -1967,7 +1994,7 @@ class Station:
             try:
                 r = subprocess.run([sys.executable, str(HERE / "gate_stream.py"), "match", str(p)] + files, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
                 if r.returncode:
-                    raise ValueError("the gateway could not be matched: " + (r.stderr.strip().splitlines() or ["?"])[-1][:200])
+                    raise ValueError("the gateway could not be matched: " + failwords.cause(r.stderr, "?", code=r.returncode))
                 m = json.loads(r.stdout)
             finally:
                 p.unlink(missing_ok=True)

@@ -90,6 +90,12 @@
       });
     });
   }
+  // HERESY 3574 (A-130: with Organteq chosen the button still asked Pianoteq and the serial still «went to Pianoteq»): the card's own words by the one chosen
+  var FIXED = [["ptqAgain", "", "Ask Pianoteq again"], ["ptqSerial", "tip", "The serial from your Modartt user area: Pianoteq on the Studio's machine takes it, the Studio keeps no copy"],
+    ["ptqNote", "", "The serial goes to Pianoteq on the Studio's machine and nowhere else, and the Studio keeps no copy of it. Over a plain http address of your network it travels unencrypted: open the Studio through its https door, or on its own machine."]];
+  function words() {
+    FIXED.forEach(function (f) { var el = $(f[0]); if (!el) return; if (f[1]) el.dataset.tip = tr(f[2]); else el.textContent = tr(f[2]); });
+  }
   function init() {
     var card = $("pianoteqCard");
     if (!card) return;
@@ -98,20 +104,20 @@
     $("ptqSerial").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); activate(); } });
     var pr = $("ptqProducts");                                  // HERESY 2036: Pianoteq, Organteq or Airteq
     var mark = function () { if (pr) Array.prototype.forEach.call(pr.querySelectorAll("[data-ptq-product]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.ptqProduct === S.product)); }); };
-    mark();
+    mark(); words();
     if (pr) pr.addEventListener("click", function (e) {
       var b = e.target.closest("[data-ptq-product]");
       if (!b || S.busy || b.dataset.ptqProduct === S.product) return;
       S.product = b.dataset.ptqProduct;
       S.data = null;
       try { localStorage.setItem("yue2.ptqProduct", S.product); } catch (x) { /* private mode: this visit only */ }
-      mark();
+      mark(); words();
       load();
     });
     document.addEventListener("click", function (e) {           // asked again each time its tab opens
       if (e.target.closest && e.target.closest('#engineTabs [data-etab="pianoteq"]')) setTimeout(load, 0);
     });
-    window.addEventListener("ruach-lang", function () { if (S.data) paint(S.data); });
+    window.addEventListener("ruach-lang", function () { words(); if (S.data) paint(S.data); });
     var v = $("view-engine");
     if (v && v.dataset.etab === "pianoteq" && !v.classList.contains("is-hidden")) load();
   }

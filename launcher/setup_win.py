@@ -80,18 +80,95 @@ def uv_env(root=None, **more):
     return env
 
 
-def packages(cmd, env, tries=TRIES, run=None, wait=15):
+# HERESY 3592 (28.12.2026: numpy 2.6.0 came out, numba refused it, uv went back to a numba from before Python 3.12, and no new Windows install found its
+# packages any more, with no line of ours changed): the packages are installed under the exact versions that were tried, a file a platform in
+# lab/constraints/ (heresy/tools/constraints.py makes them), so that a stranger's release breaks nobody's install. A set that cannot be met any more
+# (a wheel withdrawn, a system it does not know) falls back once to the loose list, and says so
+NOFIT = 6                                               # the exit of an install one of whose packages has no version that fits: never cured by one more try
+NOFIT_WORDS = ("The Studio's Python packages did not install: one of them has no version that fits this Studio. This is ours to mend, not your internet "
+               "line. Please send us {log}, and look at the release page for a fix.")
+_LINE = re.compile(r"Failed to fetch|timed out|error sending request|dns error|tls handshake|connection (?:reset|closed|refused|aborted)", re.I)
+_GONE = re.compile(r"\b(?:404 Not Found|410 Gone)\b", re.I)
+_NOFIT = re.compile(r"No solution found|File not found|Failed to (?:download and )?build|build backend returned an error|has no wheels? with a matching", re.I)
+
+
+def nofit(text):
+    """whether uv stopped because a package has no version that fits or does not build, or a list of ours is not where it is said to be, and not on the line: a build that could not fetch its own
+    tools speaks of both, and is the line's"""
+    return bool(_GONE.search(text) or (_NOFIT.search(text) and not _LINE.search(text)))
+
+
+def constraints(name, root=None):
+    """lab/constraints/NAME.txt, or None in a folder without it"""
+    p = Path(root or ROOT) / "lab" / "constraints" / f"{name}.txt"
+    return p if p.is_file() else None
+
+
+def listed(path, root=None):
+    """HERESY 3592 (the soak of 31.12.2026, installed into «Ruach Studio Тест\\Тестер Иванов»: «error: File not found: `C:\\Users\\runneradmin\\Ruach`»): uv
+    parts what stands after -c, -b and --override at every space, on the command line as in its variables, so a list of ours is named from the
+    Studio's folder, lab/constraints/NAME.txt, and uv is started there (cwd)"""
+    return Path(path).relative_to(Path(root or ROOT)).as_posix()
+
+
+def built(root=None):
+    """HERESY 3592: uv's own option for the tools a package is built with (setuptools, for the one or two that come as source): their newest is a
+    stranger's release too. [] in a folder without the file"""
+    p = constraints("build", root)
+    return ["-b", listed(p, root)] if p else []
+
+
+def constraints_here(root=None, torch=None):
+    """the tried set of the Python this runs in (the Studio's .venv): the Mac's, Linux's, or Windows' by its PyTorch (+cpu or the card's)"""
+    if MAC or os.name != "nt":
+        return constraints("mac" if MAC else "linux", root)
+    if torch is None:
+        import importlib.metadata
+        try:
+            torch = importlib.metadata.version("torch")
+        except importlib.metadata.PackageNotFoundError:
+            torch = ""
+    return constraints("windows-cpu" if torch.endswith("+cpu") else "windows-cuda", root)
+
+
+LOOSE = "the versions this Studio was tried with cannot be had here any more; once more with the loose list, whatever fits"
+
+
+def heard(cmd, env):
+    """HERESY 3592: CMD run with what it says shown as it comes and kept: (its exit code, its text). uv draws its progress bars only on a console of its
+    own, so the first try has the console, and only a try after a stop is heard"""
+    p = subprocess.Popen(cmd, env=env, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+    said = []
+    for line in p.stdout:
+        print(line, end="", flush=True)
+        said.append(line)
+    return p.wait(), "".join(said)
+
+
+def packages(cmd, env, tries=TRIES, run=None, wait=15, held=None, hear=None):
     """HERESY 3300: uv's install of the packages, tried again when it stops (a slow or broken line most often): what came stays in tmp/uv-cache,
-    so a second try goes on from there. Its exit code, 0 once one try ended well."""
-    rc = 1
-    for i in range(1, tries + 1):
-        rc = (run or subprocess.run)(cmd, env=env).returncode
-        if not rc or i == tries:
+    so a second try goes on from there. Its exit code, 0 once one try ended well. HERESY 3592: HELD, the constraints file. The second try is heard: a
+    package with no version that fits, or that does not build, is no slow line (with all it needs in the cache, that try is over in seconds), so
+    no third one: once with the loose list, and NOFIT when that has none either"""
+    run, hear = run or subprocess.run, hear or heard
+    i, listen = 1, False
+    while True:
+        c = cmd + (["-c", listed(held)] if held else [])
+        rc, said = hear(c, env) if listen else (run(c, env=env, cwd=str(ROOT)).returncode, "")
+        if not rc:
+            return 0
+        if listen and nofit(said):
+            if not held:
+                return NOFIT
+            print(f"── {LOOSE}", flush=True)
+            held, i = None, 1
+            continue
+        if i == tries:
             return rc
-        print(f"── uv stopped (exit {rc}); what came is kept in tmp/uv-cache, so one more try goes on from there ({i + 1} of {tries}, in {wait} s)",
+        i, listen = i + 1, True
+        print(f"── uv stopped (exit {rc}): one more try, to hear why; what came is kept in tmp/uv-cache and is not fetched again ({i} of {tries}, in {wait} s)",
               flush=True)
         time.sleep(wait)
-    return rc
 
 
 def waiting(env):
@@ -111,6 +188,10 @@ EXTRA = ["gguf==0.19.0", "mir_eval==0.8.2", "pretty_midi==0.2.10",
 # HERESY 2986 (the check of 2984: the upscale ended «No module named 'universr'» on Windows while Engine → Models said it was here): what UniverSR's
 # inference imports that only its own «pip install -e vendor/UniverSR» brings on Linux (lab/install-venv.sh), pinned as lab/requirements-lock.txt;
 # its code is read where Engine → Models puts it, vendor/UniverSR (lab/upscale_job.py), with no editable install (fetch_heresy.py brings these too)
+# HERESY 3592: no Mac with Apple Silicon found a set of packages since 2.0.10: audio-separator 0.47.0 asks there for PyTorch 2.13, which needs macOS 14,
+# and the Studio has 2.11.0, for macOS 13 as well. 0.45.0 is its last that takes it; what our jobs ask of it is there too, but for how a Roformer's
+# windows lie, and that lab/stem_engines.py's own_windows() puts right
+MAC_SEPARATOR = "audio-separator[cpu]==0.45.0"
 UNIVERSR = ["einops==0.8.2", "timm==1.0.30", "torchdiffeq==0.2.5"]
 
 
@@ -127,6 +208,8 @@ def requirements(cpu):
             s = "--extra-index-url https://download.pytorch.org/whl/cpu" if cpu else s
         elif cpu or MAC:
             s = re.sub(r"\+cu\d+", "", s).replace("audio-separator[gpu]", "audio-separator[cpu]")
+            if MAC and s.startswith("audio-separator"):
+                s = MAC_SEPARATOR
         out.append(s)
     out += EXTRA + UNIVERSR + ["psutil"]
     p = ROOT / "tmp" / ("requirements-win-cpu.txt" if cpu else "requirements-win.txt")
@@ -180,6 +263,7 @@ def main(argv):
     ap.add_argument("--torch-cpu", action="store_true", help="the CPU wheels, the card's models (a card below compute 7.5)")
     ap.add_argument("--yes", action="store_true", help="download the models without asking")
     ap.add_argument("--no-models", action="store_true")
+    ap.add_argument("--set", choices=("song", "all"), default="", help="HERESY 3539: the models a song needs, or the whole of YuE2; asked when not said")
     a = ap.parse_args(argv)
     u = uv()
     if not u:
@@ -190,8 +274,14 @@ def main(argv):
     env = uv_env(ROOT)
     print(waiting(env), flush=True)
     cmd = [u, "pip", "install", "--python", sys.executable, "--index-strategy", "unsafe-best-match", "-r", str(req),
-           "-r", str(ROOT / "tools" / "downloader-requirements.txt")]
-    if packages(cmd, env):
+           "-r", str(ROOT / "tools" / "downloader-requirements.txt")] + built()
+    if MAC and constraints("mac-without"):
+        cmd += ["--override", listed(constraints("mac-without"))]
+    rc = packages(cmd, env, held=constraints("mac" if MAC else "windows-cpu" if a.cpu or a.torch_cpu else "windows-cuda"))
+    if rc == NOFIT:
+        print("ruach install stopped: " + NOFIT_WORDS.format(log="the lines above" if MAC else "logs\\install.log"), flush=True)
+        return NOFIT
+    if rc:
         # HERESY 3302: exit 3, the packages' own, so the next start asks to go on with the packages, not with the models (native.go)
         print("ruach install stopped: the Python packages did not install (the lines above say which). Start Ruach Studio again to go on: "
               "what came already stays", flush=True)
@@ -201,7 +291,7 @@ def main(argv):
         return 0
     print("── the models a song needs", flush=True)
     # HERESY 3302: --in-install, so a «no» to the models says how to get them from here (the Studio does not start without them)
-    rc = subprocess.call([sys.executable, str(ROOT / "launcher" / "fetch_models.py"), "--in-install"] + (["--yes"] if a.yes else []) +
+    rc = subprocess.call([sys.executable, str(ROOT / "launcher" / "fetch_models.py"), "--in-install"] + (["--yes"] if a.yes or a.set else []) + (["--set", a.set] if a.set else []) +
                          (["--no-nvidia"] if a.cpu else []))   # HERESY 3535: Q5_K_M was forced here, whatever AMD card the Vulkan engine sings on
     # HERESY 2879, 3000: the model cards (licences and credits, a few KB) into models/misc/cards/, said card by card; one that does not come stops
     # nothing (Install again fetches it). Only Pinokio's install.js fetched them until rc3

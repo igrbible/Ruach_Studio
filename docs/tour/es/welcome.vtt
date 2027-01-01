@@ -2,101 +2,102 @@ WEBVTT
 Kind: captions
 Language: es
 Title: Bienvenida
+Voice: welcome.opus
 
 NOTE title: Bienvenido
 
 hello
-00:00:00.000 --> 00:00:05.000
+00:00:00.000 --> 00:00:04.405
 Te doy la bienvenida, querido compañero de nuestra herejía del sonido.
 
 hello.2
-00:00:05.350 --> 00:00:12.279
-Esto es Ruach Studio. Entran palabras, salen canciones, y quien las canta es tu propio ordenador.
+00:00:04.825 --> 00:00:12.922
+Esto es Ruaj Estudio. Entran palabras, salen canciones, y quien las canta es tu propio ordenador.
 
 hello.3
-00:00:12.629 --> 00:00:18.700
+00:00:13.342 --> 00:00:20.176
 Soy tu guía. Caminaré a tu lado de sala en sala y te contaré para qué sirve cada una.
 
 NOTE title: Cómo caminamos
 
 controls
-00:00:19.500 --> 00:00:25.929
+00:00:20.926 --> 00:00:28.318
 Aquí no hay prisa. «Siguiente» nos lleva un paso adelante, y «Atrás» nos devuelve un paso.
 
 controls.2
-00:00:26.279 --> 00:00:30.207
+00:00:28.738 --> 00:00:33.633
 «Reproducir» me deja seguir solo, y «Pausa» me retiene.
 
 controls.3
-00:00:30.557 --> 00:00:37.986
+00:00:34.053 --> 00:00:41.927
 La pequeña lista de arriba muestra todas las salas. Vete cuando quieras: yo recordaré dónde nos paramos.
 
 NOTE title: Tu idioma
 
 language
-00:00:38.786 --> 00:00:44.571
+00:00:42.677 --> 00:00:49.281
 Estas dos letras son el idioma de la página. Púlsalas y elige el tuyo. Hay trece.
 
 language.2
-00:00:44.921 --> 00:00:52.279
+00:00:49.701 --> 00:00:56.732
 El pequeño signo de al lado convierte el día en noche, cuando la página brilla demasiado para tus ojos.
 
 language.3
-00:00:52.629 --> 00:00:55.486
-Yo, por ahora, solo hablo inglés y ruso.
+00:00:57.152 --> 00:01:02.854
+Yo mismo hablo ya varios de ellos. En los demás, por ahora, hablo inglés.
 
 NOTE title: Las salas
 
 rooms
-00:00:56.286 --> 00:01:00.357
+00:01:03.604 --> 00:01:07.462
 Estas son las salas, en el orden en que nace una canción.
 
 rooms.2
-00:01:00.707 --> 00:01:08.850
+00:01:07.882 --> 00:01:16.866
 El Músico la crea. El Lector lee en voz alta. El Escritor guarda tus palabras y te ayuda a encontrar otras nuevas.
 
 rooms.3
-00:01:09.200 --> 00:01:20.914
+00:01:17.286 --> 00:01:29.369
 El Pulidor se ocupa del sonido ya terminado. El Artista pinta una portada, el Videógrafo planea un clip, y el Entrenador enseña al modelo con tus propias canciones.
 
 rooms.4
-00:01:21.264 --> 00:01:26.979
+00:01:29.789 --> 00:01:34.769
 El Bibliotecario está un poco aparte, porque guarda todo lo que hacen los demás.
 
 rooms.5
-00:01:27.329 --> 00:01:33.329
+00:01:35.189 --> 00:01:42.277
 En un teléfono encontrarás tres de ellas: el Músico, el Escritor y el Bibliotecario.
 
 NOTE title: Tu espacio
 
 workspace
-00:01:34.129 --> 00:01:41.986
+00:01:43.027 --> 00:01:51.130
 Este es tu espacio de trabajo. Piensa en él como en el estante que tienes delante: cada canción nueva cae ahí.
 
 workspace.2
-00:01:42.336 --> 00:01:50.836
+00:01:51.550 --> 00:02:00.356
 Puedes tener tantos estantes como quieras, uno por álbum o uno por estado de ánimo. Pulsa aquí para cambiar de estante.
 
 NOTE title: Una lucecita
 
 lamp
-00:01:51.636 --> 00:01:57.993
+00:02:01.106 --> 00:02:10.021
 Esta lucecita es el motor. Verde, está listo. Ámbar, está ocupado. Rojo, algo ha ido mal.
 
 lamp.2
-00:01:58.343 --> 00:02:02.414
+00:02:10.441 --> 00:02:14.630
 Púlsala y verás qué está en marcha y qué espera su turno.
 
 NOTE title: Todo lo demás
 
 more
-00:02:03.214 --> 00:02:10.929
+00:02:15.380 --> 00:02:24.488
 Detrás de las tres rayas está todo lo demás: el modelo, el Motor, el aspecto de la página y la guía escrita.
 
 more.2
-00:02:11.279 --> 00:02:17.136
+00:02:24.908 --> 00:02:31.918
 Yo también vivo aquí. Para llamarme desde cualquier sala, mantén Shift y pulsa F1.
 
 more.3
-00:02:17.486 --> 00:02:19.129
+00:02:32.338 --> 00:02:34.301
 Y ahora, vamos adentro.

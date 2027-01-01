@@ -73,6 +73,7 @@ def main_said(env_over, argv):
         return subprocess.CompletedProcess(cmd, 1)
     with mock.patch.dict(os.environ, dict(clean, **env_over), clear=True), mock.patch.object(sw, "uv", lambda: "uv"), \
             mock.patch.object(sw, "requirements", lambda cpu: Path("r.txt")), mock.patch.object(sw.subprocess, "run", run), \
+            mock.patch.object(sw, "heard", lambda cmd, env: (run(cmd, env).returncode, "error: operation timed out")), \
             mock.patch.object(sw.time, "sleep", lambda s: None), mock.patch.object(sw, "utf8_out", lambda: None), redirect_stdout(out):
         rc = sw.main(argv)
     return rc, runs, out.getvalue()

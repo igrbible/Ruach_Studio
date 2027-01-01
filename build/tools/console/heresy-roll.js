@@ -267,7 +267,7 @@
           '<button type="button" class="btn ghost small" id="rollUndo" data-tip="' + esc(tr("Give back the last change (Ctrl+Z)")) + '">↶</button>' +
           '<button type="button" class="btn ghost small" id="rollRedo" data-tip="' + esc(tr("Take it again (Ctrl+Shift+Z)")) + '">↷</button>' +
           '<button type="button" class="btn primary small" id="rollApply" data-tip="' + esc(tr("The roll into the score in the box: only the lines whose notes or chords changed are written anew, every other line stays as YuE2 wrote it")) + '">' + esc(tr("Write into the score")) + "</button>" +
-          '<button type="button" class="btn ghost small" id="rollClose" data-tip="' + esc(tr("Close (Esc); what is not written into the score is dropped")) + '">' + esc(tr("Close")) + "</button>" +
+          '<button type="button" class="btn ghost small" id="rollClose" data-tip="' + esc(tr("Close (Esc); asked first when your notes are not in the score yet")) + '">' + esc(tr("Close")) + "</button>" +
           popsHtml() +                                 // 1600
         "</div>" +
         '<div class="roll-papers" id="rollPapers"><div class="roll-paper"><span class="roll-cap">' + esc(tr("As YuE2 wrote it")) + '</span><div class="roll-sheet" id="rollSheetA"></div>' + topBtn() + '</div>' +
@@ -289,6 +289,11 @@
             '</div><div class="roll-say" id="rollSay"></div></div></div>' +
       "</div>";
     document.body.appendChild(back);
+    // HERESY 3570: a list folds first (1600), then a tempo line in the making, then the roll itself; notes not yet written into the score are asked about (A-67)
+    RuachEsc.on(back, function () {
+      if (R.pop) popClose(); else if (R.tp) { tpClose(); say(); } else if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+      else if (typeof leave === "function") leave(); else close();   // 3571: the roll's own question, which can also write them; one question, never two
+    });
     R.back = back; R.cv = $("rollCanvas");
     R.ro = new ResizeObserver(function () { size(); paint(); });
     R.ro.observe($("rollStage"));
@@ -367,6 +372,19 @@
     return list.filter(function (x) { return x[0] >= 1 && x[0] === Math.round(x[0]); }).map(function (x) {
       return '<button type="button" class="chip" data-roll-snap="' + x[0] + '" aria-pressed="' + (x[0] === R.snap ? "true" : "false") + '">' + x[1] + "</button>";
     }).join("");
+  }
+  // HERESY 3571: left by hand (Esc, Close, a click beside it) with notes not in the score yet: asked, never dropped without a word
+  function leave() {
+    if (!R) return;
+    if (!R.dirty || (JSON.stringify(R.voices) === JSON.stringify(R.G.voices) && JSON.stringify(R.chords) === JSON.stringify(R.G.chords)) || !window.HeresyDialog) return close();
+    if (R.asking) return;
+    R.asking = true;
+    window.HeresyDialog.confirm(tr("Your notes are not in the score yet") + "\n\n" + tr("Closed now, what you changed on the roll is gone."),
+      { ok: tr("Write into the score"), alt: tr("Close without them"), cancel: tr("Stay") }).then(function (v) {
+      if (!R) return;
+      R.asking = false;
+      if (v === true) { apply(); if (R && !R.dirty) close(); } else if (v === "alt") close();
+    });
   }
   function close() {
     if (!R) return;
@@ -835,15 +853,13 @@
     changed(); paint(); say();
   }
   function key(e) {
-    if (!R) return;
-    if (R.pop && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); popClose(); return; }   // 1600: a list folds first
+    if (!R || R.asking) return;                          // Esc comes through RuachEsc above (3570), the list's fold first
     if (e.target && e.target.id === "rollBpmRange") return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !R.back.contains(e.target)) return;
     if (R.tp && tpKey(e)) { e.preventDefault(); e.stopPropagation(); return; }
     var k = e.key, ctrl = e.ctrlKey || e.metaKey, done = true;
     if (!ctrl && !e.altKey && e.code in QWERTY) { if (!e.repeat) press(R.active, R.qbase + QWERTY[e.code], e.shiftKey); }   // a keyboard and a half
     else if (!ctrl && (e.code === "KeyZ" || e.code === "KeyX")) { R.qbase = Math.max(12, Math.min(96, R.qbase + (e.code === "KeyZ" ? -12 : 12))); bringIn(R.qbase); bringIn(R.qbase + 18); paint(); say(tr("The computer's keys from {0}").replace("{0}", noteName(R.qbase))); }
-    else if (k === "Escape") { if (document.fullscreenElement) done = false; else close(); }
     else if (k === "F11") { var box = R.back.querySelector(".roll-box"); if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); else if (box.requestFullscreen) box.requestFullscreen().catch(function () {}); }
     else if (ctrl && (k === "z" || k === "Z" || e.code === "KeyZ") && !e.shiftKey) undoIt();
     else if (ctrl && (((k === "z" || k === "Z" || e.code === "KeyZ") && e.shiftKey) || k === "y" || e.code === "KeyY")) redoIt();
@@ -877,7 +893,7 @@
   function pick(attr, val) { R.back.querySelectorAll("[" + attr + "]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute(attr) === String(val) ? "true" : "false"); }); }
   function onHeadClick(e) {
     var b = e.target.closest("button");
-    if (!b) { if (e.target === R.back) close(); return; }
+    if (!b) { if (e.target === R.back) leave(); return; }
     if (b.dataset.rollPop) { popOpen(b.dataset.rollPop, b); return; }   // 1600
     if (b.dataset.rollBpmOwn) { bpm(R.G.free ? 80 : R.G.bpm); return; }
     if (b.dataset.rollVoice) voice(b.dataset.rollVoice);
@@ -908,7 +924,7 @@
     else if (b.id === "rollApply") apply();
     else if (b.id === "rollTpOpen") tpOpen();
     else if (b.dataset.tp) tpAct(b.dataset.tp, b);
-    else if (b.id === "rollClose") close();
+    else if (b.id === "rollClose") leave();
   }
   function apply() {
     try {
@@ -1138,7 +1154,6 @@
   function tpNudge(d) { var T = R.tp; if (!T || T.pick < 0) return; T.pts[T.pick][1] = tpSnapV(T.pts[T.pick][1] + d * T.step); tpPaint(); }
   function tpKey(e) {
     var k = e.key, T = R.tp;
-    if (k === "Escape") { tpClose(); say(); return true; }
     if (k === "Enter") { tpApply(); return true; }
     if (k === "ArrowUp" || k === "ArrowDown") { tpNudge(k === "ArrowUp" ? 1 : -1); return true; }
     if ((k === "Delete" || k === "Backspace") && T.pick > 0) { T.pts.splice(T.pick, 1); T.pick -= 1; tpPaint(); return true; }
@@ -1576,7 +1591,7 @@
   }
   function lenName(u) { var whole = R.G.unit, g = function (a, b) { while (b) { var t = a % b; a = b; b = t; } return a; }, k = g(u, whole); return (u / k) + "/" + (whole / k); }
 
-  window.HeresyRoll = { init: function (hooks) { H = hooks || {}; }, open: open, close: close, hear: hear, hearStop: hearStop, hearing: function () { return !!HEAR; },   // HERESY 3490
+  window.HeresyRoll = { init: function (hooks) { H = hooks || {}; }, open: open, close: close, leave: leave /* 3571: as Esc, Close and a click beside it leave it */, hear: hear, hearStop: hearStop, hearing: function () { return !!HEAR; },   // HERESY 3490
                         state: function () { return R ? { active: R.active, voices: clone(R.voices), chords: clone(R.chords), sel: R.sel.slice(), snap: R.snap, len: R.len, dirty: R.dirty, end: R.G.end, unit: R.G.unit, part: R.part, from: R.from, lyr: Object.keys(R.lyr).length, top: R.top, cursor: R.cursor, lo: R.lo, hi: R.hi, profile: R.profile, ctrl: R.ctrl, qbase: R.qbase, down: Object.keys(R.down), keyW: keyX(R.lo)[1],
                                                insH: INS_H, bpm: R.bpm, free: !!R.G.free, papersH: $("rollPapers").getBoundingClientRect().height } : null; },
                         edit: function (v, notes) { if (!R) return; keepUndo(); R.voices[v] = clone(notes); R.sel = []; changed(); paint(); say(); },   // for the checks

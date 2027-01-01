@@ -181,11 +181,18 @@
     return e.op === "copy" ? e.spans[e.spans.length - 1][1] : e.op === "insert" ? e.data.at : null;
   }
   function blocksOf(e, q) {          // the blocks an entry takes: its own, and every one its stretch covers more than half of
-    var out = [], own = e.op === "insert" ? null : blockOf(e);   // 2887: an Insert sits in the gap after its block, not on it
+    // 2887: an Insert sits in the gap after its block, not on it. HERESY 3571: a Remove or a Repeat takes the sections ticked in its list, not the one
+    // the editor stood on when the list was opened: with Intro chosen and only Outro ticked both were struck through, and Intro was held as taken
+    var out = [], own = e.op === "insert" || ((e.op === "remove" || e.op === "copy") && e.spans && e.spans.length) ? null : blockOf(e);
     if (own) out.push(own.i);
     stretchOf(e, q).forEach(function (s) {
       st.blocks.forEach(function (b) { if (b.b - b.a > 0 && ov(s, [b.a, b.b]) > 0.5 * (b.b - b.a) && out.indexOf(b.i) < 0) out.push(b.i); });
     });
+    if (!out.length && CUTS[e.op]) {               // the score's sections lie apart from the heard ones: the one it touches most
+      var best = -1, most = 0;
+      stretchOf(e, q).forEach(function (s) { st.blocks.forEach(function (b) { var o = ov(s, [b.a, b.b]); if (o > most) { most = o; best = b.i; } }); });
+      if (best >= 0) out.push(best);
+    }
     return out;
   }
   function addedLen(e) {             // the seconds an entry adds to the take (a removal takes them away)
@@ -382,6 +389,7 @@
     back.addEventListener("input", onInput);
     back.addEventListener("change", onInput);
     document.addEventListener("keydown", onKey, true);
+    RuachEsc.on(st.back, function () { if (st.form) closeForm(true); else close(); });
     window.addEventListener("heresy-sections", onSections);
     window.addEventListener("ruach-lang", paintAll);
     window.addEventListener("resize", onResize);
@@ -1276,11 +1284,6 @@
     var t = e.target, inBox = st.back && st.back.contains(t), field = textField(t), k = e.key;
     var stripFocus = !t || t === document.body || t === document.documentElement || (inBox && (t.classList.contains("se-box") || !!t.closest(".se-strip")));
     var take = function () { e.preventDefault(); e.stopPropagation(); };
-    if (k === "Escape") {
-      take();
-      if (st.form) return closeForm(true);
-      return close();
-    }
     if (k === "Enter" && (e.ctrlKey || e.metaKey)) { if (st.form) { take(); add(); } return; }
     if (field) return;
     if (k === "Delete" && inBox && t.classList.contains("se-qi")) {
@@ -1403,6 +1406,7 @@
     state: function () { return { open: st.open, name: st.name, how: st.how, pick: st.pick, blocks: st.blocks.map(function (b) { return { name: b.name, a: b.a, b: b.b, cut: b.cut }; }),
       form: st.form ? st.form.op : null, chain: st.chain ? { id: st.chain.id, status: st.chain.status, step: st.chain.step } : null, len: st.len }; },
     can: function (op, i) { return canDo(op, st.blocks[i == null ? st.pick : i]); },
+    blocksOf: function (e) { return blocksOf(e, [e]); },   // HERESY 3571: for the checks
     wordsAfter: wordsAfter,                              // HERESY 2945: for the checks
     toPlayer: function (made, source) { if (H) toPlayer(made, source); }   // HERESY 2886: for the checks
   };

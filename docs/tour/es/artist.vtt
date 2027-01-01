@@ -1,0 +1,191 @@
+WEBVTT
+Kind: captions
+Language: es
+Title: El Artista
+Voice: artist.opus
+
+NOTE title: El Artista
+
+room
+00:00:00.000 --> 00:00:04.643
+Este es el Artista. Aquí tus canciones reciben sus imágenes.
+
+room.2
+00:00:05.063 --> 00:00:10.576
+Tú dices con palabras lo que ves, y un pintor que vive en tu propio ordenador lo pinta.
+
+room.3
+00:00:10.996 --> 00:00:21.453
+Una sola pulsación puede traer la misma escena de tres maneras: cuadrada para la portada, ancha para un vídeo y alta para un teléfono.
+
+NOTE title: Adónde van las imágenes
+
+links
+00:00:22.203 --> 00:00:32.283
+Una imagen cuadrada puede ser la portada de una canción. La verás en la tarjeta de la canción, en el reproductor y en el archivo que descargues.
+
+links.2
+00:00:32.703 --> 00:00:37.554
+Las anchas son para el Videógrafo. Con ellas se monta un clip entero.
+
+NOTE title: ¿De quién es la imagen?
+
+take
+00:00:38.304 --> 00:00:48.080
+Así que empezamos por una canción. Tus canciones están en esta columna de la derecha. Pulsa una, y su nombre aparece en lo alto de la sala.
+
+take.2
+00:00:48.500 --> 00:00:56.164
+Ahora el Artista sabe de quién será esta portada. También puedes pintar sin ninguna canción, por puro gusto.
+
+NOTE title: ¿Qué ves?
+
+words
+00:00:56.914 --> 00:01:03.196
+Aquí dices qué hay que pintar. Escribe frases enteras, como se lo contarías a un amigo.
+
+words.2
+00:01:03.616 --> 00:01:14.064
+Primero, lo que hay en la imagen. Luego la luz, los colores y con qué está hecha: óleo, tinta, una fotografía.
+
+words.3
+00:01:14.484 --> 00:01:29.200
+Por ejemplo: un viejo faro en la tormenta, una ventana cálida, una tarde de azul profundo, óleo suave, sin texto. Esas dos últimas palabras mantienen fuera las letras perdidas.
+
+words.4
+00:01:29.620 --> 00:01:40.029
+¿No se te ocurre nada? Pulsa la notita que hay un poco más abajo de este campo. Con una canción elegida, te da una primera descripción para seguir desde ahí.
+
+NOTE title: Tres formatos
+
+shapes
+00:01:40.779 --> 00:01:45.609
+Cuadrada, ancha y alta. Enciende las que necesites.
+
+shapes.2
+00:01:46.029 --> 00:01:56.261
+Pintadas juntas, salen como una familia. La escena y los colores son los mismos, pero cada una está compuesta para su propio marco.
+
+shapes.3
+00:01:56.681 --> 00:02:01.978
+Si solo quieres una portada, deja solo la cuadrada. Estará lista antes.
+
+NOTE title: Los pinceles
+
+painter
+00:02:02.728 --> 00:02:10.247
+Aquí un pincel es el modelo que pinta. Esta lista, «Los pinceles del Artista», guarda los que tienes.
+
+painter.2
+00:02:10.667 --> 00:02:15.453
+Cada uno tiene su mano, pero para tus primeras imágenes sirve cualquiera.
+
+NOTE title: ¿Aún sin pincel?
+
+fetch
+00:02:16.203 --> 00:02:28.581
+Esta nubecita muestra lo que el Estudio puede traerte, y cuánto ocupa cada uno. Son grandes, decenas de gigabytes, y no se trae nada hasta que digas que sí.
+
+fetch.2
+00:02:29.001 --> 00:02:42.971
+¿No sabes cuál? El que lleva la marca Q4 es el más ligero, y un buen sitio para empezar. Si tu tarjeta gráfica tiene veinticuatro gigabytes, toma Q6: con ese pinta el Videógrafo.
+
+fetch.3
+00:02:43.391 --> 00:02:50.933
+Hasta que no llegue un pincel, la lista muestra igualmente el nombre Q4, pero todavía no hay con qué pintar.
+
+NOTE title: Dibujar
+
+draw
+00:02:51.683 --> 00:02:59.846
+Y este es el botón. La línea de encima te dice cuántas imágenes has pedido, y cuánto tardarán más o menos.
+
+draw.2
+00:03:00.266 --> 00:03:11.110
+Puedes pedir otra tanda mientras se pinta la primera. Si cambias de idea, aquí mismo está el botón «Detener» mientras pinta, y las imágenes ya terminadas se quedan.
+
+NOTE title: Verla aparecer
+
+stage
+00:03:11.860 --> 00:03:26.713
+La imagen cobra vida aquí, en el centro. Al principio es solo ruido, como nieve en un televisor viejo. Luego asoman las formas, y la luz, y después justo aquello que describiste.
+
+stage.2
+00:03:27.133 --> 00:03:31.437
+Cuando esté lista, púlsala, y se abre sobre toda la página.
+
+NOTE title: Dásela a la canción
+
+cover
+00:03:32.187 --> 00:03:40.129
+Debajo de una imagen terminada hay una fila de botoncitos. Deja el puntero sobre uno, y te dice lo que hace.
+
+cover.2
+00:03:40.549 --> 00:03:53.945
+El del disco es «Poner como portada». Está ahí para una imagen cuadrada, y necesita una canción elegida a la derecha. La portada anterior no se pierde, se guarda en lugar seguro.
+
+cover.3
+00:03:54.365 --> 00:04:00.031
+Desde la misma fila puedes ampliar la imagen, compararla con otra o descargarla.
+
+NOTE title: Todo lo que has pintado
+
+pictures
+00:04:00.781 --> 00:04:14.401
+Todo lo que pintas se guarda aquí. «Ejecuciones» lo muestra pulsación a pulsación, cada una con sus palabras. «Galería» muestra todas las imágenes una al lado de otra.
+
+pictures.2
+00:04:14.821 --> 00:04:29.810
+Pulsa una imagen, y va al centro. El lápiz, «Al formulario», trae de vuelta sus palabras. Cambia una palabra, dibuja otra vez, y mira qué hacía. Es la manera más rápida de aprender.
+
+pictures.3
+00:04:30.230 --> 00:04:34.694
+Y el botón derecho del ratón abre el menú entero de una imagen.
+
+NOTE title: Partir de una imagen
+
+reference
+00:04:35.444 --> 00:04:45.883
+También puedes empezar con una imagen, y no solo con palabras. Suelta una aquí: un dibujo, una fotografía, una portada que te guste.
+
+reference.2
+00:04:46.303 --> 00:04:58.009
+Entonces aparece un control, «Cuánto puede cambiar». Un poco, y se queda casi como estaba. Mucho, y solo quedan su luz y sus colores.
+
+reference.3
+00:04:58.429 --> 00:05:10.269
+También hay una casilla que se llama «Pintar alrededor». Enciende el formato ancho, y una portada cuadrada recibe bordes nuevos y se convierte en imagen para un vídeo.
+
+NOTE title: Un título en la imagen
+
+letters
+00:05:11.019 --> 00:05:20.842
+Este pliegue se llama «Rótulo». Escribe el nombre de la canción en «Título», y se pintará dentro de la imagen, como parte de ella.
+
+letters.2
+00:05:21.262 --> 00:05:39.871
+Ahora bien, los pintores pintan mejor de lo que escriben. Si el Estudio tiene su oyente de estilos, vuelve a leer cada imagen, y si hay un nombre mal escrito, manda pintarla otra vez. Aun así, mira tú las letras antes de enseñársela a nadie.
+
+NOTE title: Lo que puede esperar
+
+later
+00:05:40.621 --> 00:05:50.462
+«Muestreo», y todo lo demás que está plegado aquí, puede esperar. Todo viene bien ajustado, y salen buenas imágenes sin tocarlo.
+
+later.2
+00:05:50.882 --> 00:06:01.525
+Deja también vacía la semilla. La semilla es el número del que crece una imagen. Mientras está vacía, cada pulsación trae algo nuevo.
+
+later.3
+00:06:01.945 --> 00:06:09.968
+Y «Lote», a su lado, trae hasta cuatro imágenes distintas con una pulsación. Así tienes donde elegir.
+
+NOTE title: Y ahora, ¿adónde?
+
+bye
+00:06:10.718 --> 00:06:18.054
+Este es el Artista. Unas frases, un formato, un botón, y tu canción tiene cara.
+
+bye.2
+00:06:18.474 --> 00:06:25.902
+En la puerta de al lado está el Videógrafo, donde las imágenes empiezan a moverse con la música. ¿Entramos?

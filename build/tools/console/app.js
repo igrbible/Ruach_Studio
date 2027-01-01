@@ -50,7 +50,7 @@
     maxBatch: 1,
     transcriber: false,
     library: true,
-    online: false,
+    online: null,          // HERESY 3570: true, false, or null until the first answer or refusal
     takes: [],          // the library, newest first (plus takes kept in this tab)
     session: [],        // takes kept in this tab when the server has no library
     take: null,         // the take being inspected
@@ -91,18 +91,23 @@
 
   // HERESY 2378 (Viktor 11.11.2026: «Legacy и Blend VAE мы выбрасываем из Студии полностью»; and for everything public about our
   // decoders «ухо — пусть слушатель судит»): what each decoder is, no listening verdicts; an older take's Legacy or Blend keeps its name
-  var VAE_NOTES = { standard: "m-a-p's decoder", "rs-x3-v1": "ours, comes with the install", "rs-x3-v2": "ours, its second branch; the default once it is here" };   // HERESY 2304: ours
+  var VAE_NOTES = { standard: "m-a-p's decoder", "rs-x3-v1": "ours, its first branch", "rs-x3-v2": "ours, the Studio's decoder",
+                    "rs-x3-v3.1": "ours, v1 trained further for cleaner highs", "rs-x3-v3.2": "ours, v3.1 with its upsampling rebalanced, for cleaner highs still" };   // HERESY 3574   // HERESY 2304: ours
   // what each VAE is, on hover (the repo follows on its own line)
   var VAE_TIPS = {
     standard: "Standard: m-a-p's decoder, the one released with YuE2. Covers and uploads are encoded with it too.",
     // HERESY 2304: our fat decoders, YuE2-VAE-RS x3 (2378: described, not judged)
-    "rs-x3-v1": "RS x3 v1: our decoder (YuE2-VAE-RS x3), m-a-p's Standard grown to three times its size and trained on music; it comes with the install. Float32 only: slower than Standard and hungrier; on a small card it makes room for itself and leaves after the song.",
-    "rs-x3-v2": "RS x3 v2: the second branch of our decoder, trained the same way with a gentler weight on the highs; the engine's default once it is here. Float32 only, like v1: slower than Standard."
+    "rs-x3-v1": "RS x3 v1: our decoder's first branch (YuE2-VAE-RS x3), m-a-p's Standard grown to three times its size and trained on music; the Studio's default from 2.0.7 to 2.1.2. Float32 only: slower than Standard and hungrier; on a small card it makes room for itself and leaves after the song.",
+    "rs-x3-v2": "RS x3 v2: the Studio's decoder (YuE2-VAE-RS x3), m-a-p's Standard grown to three times its size and trained on music, with a gentler weight on the highs than v1; it comes with the install. Float32 only: slower than Standard and hungrier; on a small card it makes room for itself and leaves after the song.",
+    // HERESY 3574 (A-127: these two had an id and no word): as ruachstudio.art describes them
+    "rs-x3-v3.1": "RS x3 v3.1: v1 trained further for cleaner highs, at almost no cost in fidelity. Float32 only, like v1: slower than Standard.",
+    "rs-x3-v3.2": "RS x3 v3.2: v3.1 with its upsampling rebalanced, for cleaner highs still, paid for in waveform fidelity. Float32 only, like v1: slower than Standard."
   };
   var VAE_NOTES_LONG = {
     standard: "stock: m-a-p's decoder, released with YuE2",
-    "rs-x3-v1": "ours: Standard grown three times and trained on music; comes with the install",
-    "rs-x3-v2": "ours: its second branch, a gentler weight on the highs; the default once it is here"
+    "rs-x3-v1": "ours: Standard grown three times and trained on music, its first branch",
+    "rs-x3-v2": "ours: Standard grown three times and trained on music, a gentler weight on the highs; the Studio's decoder",
+    "rs-x3-v3.1": "ours, v1 trained further for cleaner highs", "rs-x3-v3.2": "ours, v3.1 with its upsampling rebalanced, for cleaner highs still"
   };
   var FORMAT_LABELS = { wav24: "WAV 24-bit", wav16: "WAV 16-bit", wav32: "WAV 32-bit float", mp3: "MP3" };
   var MODES = { full: "Full plan", melody: "Melody only", off: "Direct" };
@@ -179,6 +184,7 @@
   window.ruachTakeTime = takeTime; window.ruachWhenHtml = whenHtml;   // for the checks
 
   function toast(message, kind, act) {
+    if (kind === "bad" && window.HeresyJobs && window.HeresyJobs.byHand(String(message || "").split(": ").pop())) kind = "";   // HERESY 3573: what a hand stopped is no failure
     var el = document.createElement("div");
     el.className = "toast" + (kind ? " " + kind : "");
     el.textContent = message;
@@ -273,10 +279,6 @@
 
   function basename(path) { return String(path || "").split(/[\\/]/).pop(); }
   function round(value, digits) { return Number(Number(value).toFixed(digits)); }
-
-  function slug(text) {
-    return String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "song";
-  }
 
   function downloadText(name, text, type) {
     var link = document.createElement("a");
@@ -406,6 +408,12 @@
     all("[aria-haspopup]").forEach(function (button) { button.setAttribute("aria-expanded", "false"); });
   }
 
+  // HERESY 3570: a menu hung on its button stays inside the window (☰ opened half of itself past a phone's left edge)
+  function keepIn(el) {
+    el.style.translate = "";
+    var r = el.getBoundingClientRect(), w = document.documentElement.clientWidth, dx = r.left < 8 ? 8 - r.left : r.right > w - 8 ? Math.max(8 - r.left, w - 8 - r.right) : 0;
+    if (dx) el.style.translate = Math.round(dx) + "px 0";
+  }
   function menuToggle(buttonId, menuId) {
     $(buttonId).addEventListener("click", function (event) {
       event.stopPropagation();
@@ -417,6 +425,7 @@
         menu.classList.remove("is-up");
         var mr = menu.getBoundingClientRect(), bar = $("playbar"), floor = bar && bar.getClientRects().length ? Math.min(window.innerHeight, bar.getBoundingClientRect().top) : window.innerHeight;
         if (mr.bottom > floor - 4 && this.getBoundingClientRect().top - mr.height - 10 >= 0) menu.classList.add("is-up");
+        keepIn(menu);
         this.setAttribute("aria-expanded", "true");
         var first = menu.querySelector("button");
         if (first) first.focus();
@@ -433,13 +442,14 @@
       event.stopPropagation();
       var open = pop.classList.toggle("is-hidden") === false;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) keepIn(pop);
     });
     document.addEventListener("click", function (event) {
       if (pop.classList.contains("is-hidden") || pop.contains(event.target) || event.target === btn) return;
-      if (event.target.closest && event.target.closest(".theme-popup")) return;
+      if (event.target.closest && event.target.closest(".theme-popup, .hc-pop, .hc-veil")) return;
       close();
     });
-    document.addEventListener("keydown", function (event) { if (event.key === "Escape") close(); });
+    RuachEsc.on(pop, close);
     // HERESY 2064 (Viktor 04.11.2026: «Строку "Экспорт в DAW" к хуям»): no DAW button in ☰ to close it after
     ["openPrompt", "unloadModel", "engineToggle"].forEach(function (id) { var b = $(id); if (b) b.addEventListener("click", function () { setTimeout(close, 0); }); });
     pop.addEventListener("click", function (event) { if (event.target.closest("#exampleMenu [data-example]")) setTimeout(close, 0); });
@@ -523,18 +533,14 @@
     if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
     return el.tagName === "INPUT" && /^(text|search|email|url|number|password|tel)$/i.test(el.type || "text");
   }
+  // HERESY 2848 (Viktor 18.11.2026: «Для оверлея Движка вмонтируй закрытие этого окна по ESC»): from inside a field too (it loses its focus first); 3570: what
+  // stands over it closes before it, a menu one Esc and the Engine the next
+  RuachEsc.on($("view-engine"), function () { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); leaveEngine(); });
+  all(".menu-pop").forEach(function (menu) { RuachEsc.on(menu, closeMenus); });
   document.addEventListener("keydown", function (event) {
     if (event.defaultPrevented) return;   // a list card already used the key
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === "KeyA" && !typingField(event.target)) { event.preventDefault(); return; }
-    // HERESY 2848 (Viktor 18.11.2026: «Для оверлея Движка вмонтируй закрытие этого окна по ESC»): the Engine is all fields, so Esc closes it from inside one
-    // too (a field loses its focus first); not under a dialog of the Studio or an open menu, which take their own Esc
-    if (event.key === "Escape" && !$("view-engine").classList.contains("is-hidden") && !document.querySelector(".hd-back:not(.is-leaving)") &&
-        !(event.target.closest && event.target.closest(".menu-pop"))) {
-      if (event.target.blur) event.target.blur();
-      leaveEngine(); closeMenus(); return;
-    }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
-    if (event.key === "Escape") { leaveEngine(); closeMenus(); }
     if (event.key === " " && (audio.getAttribute("src") || STATE.take) && !event.target.closest(".menu-pop") &&
         !document.querySelector(".hd-back:not(.is-leaving)")) { event.preventDefault(); togglePlay(); }   // HERESY 2643: never under an open dialog
     // HERESY 1111: seek and mute from the keyboard, outside text fields and menus; 1169: to the marks of 5 s (Shift: 30) from 0:00
@@ -643,17 +649,21 @@
   keyCaps();
 
   function showTip(target) {
+    var grey = greyWhy(target), shown = target;
+    target = chosenBy(target) || target;                  // HERESY 3570: a select's own words, the tip beside the button that stands for it
     var ref = target.dataset.tipRef;
     tip.textContent = "";
     tip.classList.remove("tip-paras");
     if (ref) tip.appendChild(document.getElementById(ref).content.cloneNode(true));
     else tipParagraphs(tip, target.dataset.tip);
+    if (target.dataset.tipOwn) tip.setAttribute("translate", "no"); else tip.removeAttribute("translate");   // HERESY 3572 (A-84): a tip that is the user's own words (a section's name, a note) is read as written
     // HERESY 1494: a part worked out when the tip shows (the chosen backbone's merge), after its own words; nothing to say, no tip
     var more = !ref && typeof target.tipMore === "function" ? target.tipMore() : "";
     var kh = ref ? "" : keyHint(target);                 // HERESY 2302: and the key that presses it
     if (kh) more = more ? more + "\n" + kh : kh;
     if (more) { var mb = document.createElement("div"); mb.className = "tip-more"; tipParagraphs(mb, more); tip.appendChild(mb); }
-    else if (!ref && !target.dataset.tip) return;
+    else if (!ref && !target.dataset.tip && !grey) return;
+    if (grey) { var gw = document.createElement("div"); gw.className = "tip-why"; tipParagraphs(gw, tr(grey)); tip.insertBefore(gw, tip.firstChild); }
     if (target.dataset.tipHead) {   // HERESY 1168: a label's short note, moved off the label, is the tip's first line
       var head = document.createElement("div");
       head.className = "tip-head";
@@ -664,6 +674,7 @@
     tip.classList.toggle("tip-rich", !!ref);
     tip.classList.toggle("tip-big", target.dataset.tipSize === "big");   // HERESY 1167: the Style's WARNING, at 16 pt
     tip.style.width = target.dataset.tipWidth || ""; tip.style.maxWidth = target.dataset.tipWidth ? "calc(100vw - 16px)" : "";   // HERESY 1709: a width of its own
+    target = shown;
     tip.classList.toggle("tip-over", !!target.closest(".hd-back"));   // HERESY 1709: over the Studio's dialog when its target is in one
     // HERESY 2001 (Viktor: «на кнопочку синхронизации треков добавь тултип»): over any window its target stands in (the compare window, 80, hid
     // every tip of its own under it): above the highest layer around the target
@@ -698,7 +709,23 @@
 
   function tipTarget(node) {
     if (document.documentElement.classList.contains("no-tips")) return null;   // HERESY 1820: Engine → Defaults → Hints
+    var grey = node && node.closest ? node.closest(GREY) : null;
+    if (grey && greyWhy(grey)) return grey;
+    var lab = node && node.closest ? node.closest("label") : null, own = lab && node.closest("[data-tip], [data-tip-ref]");
+    if (lab && greyWhy(lab) && !(own && own !== lab && lab.contains(own))) return lab;   // the words beside a grey box or a grey slider
+    var bx = node && node.closest ? node.closest(".hc-box") : null;
+    if (chosenBy(bx)) return bx;
     return node && node.closest ? node.closest("[data-tip], [data-tip-ref], " + KEY_TIPS) : null;   // HERESY 2302: a key's button, a tip of its key alone
+  }
+  function chosenBy(el) {                                 // HERESY 3570: the select a .hc-box stands for, where it has a tip of its own (written once, or worked out as it shows)
+    var s = el && el.matches(".hc-box") ? el.previousElementSibling : null;
+    return s && s.matches("select.hc-src") && (s.dataset.tip || s.dataset.tipRef || typeof s.tipMore === "function") ? s : null;
+  }
+  // HERESY 3570: what cannot be pressed says why under the pointer, its reason first, with a tip of its own or without (heresy-why.js)
+  var GREY = ":is(button, input, select, textarea):disabled, [aria-disabled='true'], .is-disabled";
+  function greyWhy(el) {
+    var it = el.matches(GREY) ? el : el.tagName === "LABEL" && el.control && el.control.matches(GREY) ? el.control : null;
+    return window.RuachWhy && it ? window.RuachWhy.of(it) : "";
   }
 
   // HERESY 1167 (Viktor: «Глобально по всем тултипам Студии, выставь задержку в показ на 400ms… А то у нас сотни тултипов
@@ -727,11 +754,11 @@
   // clicked with the mouse too, so focus alone does not say the keyboard came; a press of the mouse puts the tip away
   // (what it said is done) and the focus it gives shows none
   var pointerAt = 0;
-  document.addEventListener("pointerdown", function () {
+  RuachEsc.always("pointerdown", function () {           // HERESY 3570: under a question too (its presses go no further than the stack)
     pointerAt = Date.now();
     clearTimeout(tipWait);
     if (tipFor) hideTip();
-  }, true);
+  });
   document.addEventListener("focusin", function (event) {
     // HERESY 2957: a summary holds no focusable element (its info mark has no tabindex): reached by the keyboard, it shows its mark's tip
     var mark = event.target && event.target.tagName === "SUMMARY" ? event.target.querySelector(".info[data-tip]:not([hidden]), .info[data-tip-ref]:not([hidden])") : null;
@@ -740,6 +767,7 @@
     if (target) { showTip(target); tipKept = true; } else if (tipFor) hideTip();
   });
   document.addEventListener("focusout", hideTip);
+  window.addEventListener("ruach-lang", function () { clearTimeout(tipWait); tipNext = null; if (tipFor) hideTip(); });   // HERESY 3570: a tip in sight was drawn in the language before, and stayed in it
   // A scroll moves the target away from its tip; one reached by the keyboard keeps it. A box that scrolls
   // without holding the target (the server log following new lines) leaves the tip alone.
   document.addEventListener("scroll", function (event) {
@@ -1297,7 +1325,7 @@
   // HERESY 1088: a value past its bounds comes back inside them, and a floor never above its ceiling
   function guardKnob(input) {
     var group = input.dataset.group, key = input.dataset.key, b = knobBounds(group, key), v = parseFloat(input.value);
-    var label = (input.parentNode.querySelector("span") || {}).textContent || key;
+    var name = input.parentNode.querySelector("span"), label = (name && name.firstChild ? name.firstChild.textContent : "") || key;   // HERESY 3571: the name alone, not the range beside it
     var music = group === "semantic" && /_tokens$/.test(key);   // HERESY 1167: said in time, and why
     if (b && isFinite(v) && (v < b[0] || v > b[1])) {
       input.value = Math.min(b[1], Math.max(b[0], v));
@@ -1742,6 +1770,7 @@
     paintOutputDefaults();
     // HERESY 1168 (Viktor 07.10.2026: «Reset output не обнуляет выбор резолвера»): the solver back to midpoint too
     $("odeSolver").value = "heun";                      // HERESY 1710: AB2 (Midpoint before); 3430: Heun the default now
+    paintAlso();
     $("odeSolver").dispatchEvent(new Event("change", { bubbles: true }));
     $("narDecode").value = "standard";                  // HERESY 1768: the whole-song decode
     $("narLong").value = "whole";                       // HERESY 2509: held to one window, never joined
@@ -1831,7 +1860,7 @@
     // HERESY 1168: the ☰ menu's VAE row, under the model: the choice the Composer's (now hidden) radios hold
     ["vaePick", "setVae"].forEach(function (id) {            // HERESY 1425: and Engine → Compute's, the same choice
       if ($(id)) $(id).innerHTML = STATE.vaes.map(function (v) {
-        return '<option value="' + escape(v.name) + '">' + escape((v.label || v.name) + (YueVaes.kindOf(v) === "add-on" ? " · add-on" : "")) + "</option>";
+        return '<option value="' + escape(v.name) + '">' + escape((v.label || v.name) + (YueVaes.kindOf(v) === "add-on" && !/^Ruach Studio\//.test(v.repo || "") ? " · add-on" : "")) + "</option>";
       }).join("") + (chainHere() ? '<option value="' + escape(STATE.vae256.name) + '" translate="no">' + escape(STATE.vae256.label) + "</option>" : "");   // HERESY 3444
     });
     var want = current || recall("yue2.vae");
@@ -1842,7 +1871,7 @@
   // HERESY 3444: the 256 chain in the VAE lists: offered when the lab has its weights and an NVIDIA card (/vae256); shown picked while it decodes the songs
   // to come (3437's yue2.chainAuto); the engine's decoder under it stays the radios' (the engine sings with it, its version beside the chain's)
   function chainHere() { return !!(STATE.vae256 && STATE.vae256Info && STATE.vae256Info.cuda); }
-  function vaePickValue() { return chainHere() && recall("yue2.chainAuto") !== "off" ? STATE.vae256.name : selectedVae(); }
+  function vaePickValue() { return chainAuto() ? STATE.vae256.name : selectedVae(); }
   function syncVaePick() { ["vaePick", "setVae"].forEach(function (id) { if ($(id)) $(id).value = vaePickValue(); }); }
   function checkVae(name) {
     all("#decoders input").forEach(function (input) { input.checked = input.value === name; });
@@ -1885,7 +1914,7 @@
   ["vaePick", "setVae"].forEach(function (id) {             // HERESY 1168: the ☰ menu's VAE; 1425: Engine → Compute's
     if ($(id)) $(id).addEventListener("change", function () {
       if (chainHere() && this.value === STATE.vae256.name) {   // HERESY 3444: the chain decodes the songs to come; the engine's decoder under it as it was
-        store("yue2.chainAuto", null); syncVaePick();
+        store("yue2.chainAuto", "on"); syncVaePick();   // 3597: a choice, kept as one
         toast("VAE for the songs to come: " + STATE.vae256.label);
         return;
       }
@@ -1994,7 +2023,10 @@
   }
 
   $("dropCodes").addEventListener("click", function () {
+    // HERESY 3571: the music seed that came with the codes goes with them: on the same seed the model writes the same music again. One typed since stays
+    var c = STATE.codes;
     setCodes(null);
+    if (c && c.seed && $("lmSeed").value.trim() === c.seed) { $("lmSeed").value = ""; paintDice(); $("lmSeed").dispatchEvent(new Event("input", { bubbles: true })); }
     toast("Codes dropped: Generate writes new music from the prompt");
   });
 
@@ -2106,6 +2138,11 @@
     dropWantedKey();                                  // HERESY 3482
     setCot("full");                                   // HERESY 1169 · 1253 (Viktor 08.10.2026: «Full as the default»; 1167 had Direct)
     $("instrumental").checked = false;
+    // HERESY 3571: every switch the form keeps (draftSnapshot) goes back, or is one the toast below says stays; the page suite's 3571 holds the two together
+    if ($("allModes")) $("allModes").checked = false;
+    if ($("abcOpening")) $("abcOpening").checked = false;
+    setFollow(false); setFreeTempo(false);
+    ["back", "arr"].forEach(function (k) { if ($(k + "Mode") && $(k + "Mode").getAttribute("aria-pressed") === "true") $(k + "Mode").click(); });   // over a backing, a new arrangement: another song's
     setPlanEnd(false);                                // HERESY 3041: the floor at the plan's end goes with the sampling, back to off
     setPlanRetry(true);                               // HERESY 3108: a broken score planned again, on as the box starts
     setVocalOctave(0);                                // HERESY 2348: the planned Vocal line as the model writes it
@@ -2130,6 +2167,7 @@
     $("view-compose").scrollTop = 0;
     all("#composeForm > .k-col").forEach(function (col) { col.scrollTop = 0; });   // HERESY 2264: each column of the form to its top
     $("title").focus();
+    if (window.HeresyWriter) window.HeresyWriter.letGo();   // HERESY 3571: the song before stays its document's own
     toast("New song: the form is back to its defaults (your VAE, output and theme choices stay)");
   }
   // HERESY 1167 (Viktor: «кнопка New Song… без сторожа и диалогового окна всё сотрёт в формах»): it asks first, as Clear
@@ -2153,6 +2191,7 @@
     $("view-compose").scrollTop = 0;
     all("#composeForm > .k-col").forEach(function (col) { col.scrollTop = 0; });   // HERESY 2264: each column of the form to its top
     $("title").focus();
+    if (window.HeresyWriter) window.HeresyWriter.letGo();   // HERESY 3571
     toast("Cleared: the words, the score, the seeds and loaded codes; the mode, knobs and LoRAs stay");
   }
   $("clearForm").addEventListener("click", function () {
@@ -2178,6 +2217,7 @@
     if (ex.abc) $("scoreDrawer").open = true;
     ["style", "lyrics", "abc"].forEach(function (id) { $(id).dispatchEvent(new Event("input", { bubbles: true })); });
     growLyrics();
+    if (window.HeresyWriter) window.HeresyWriter.letGo();   // HERESY 3571
     toast("Example loaded: " + (ex.title || "untitled") + (ex.abc ? " (with its score)" : "") + (ex.cot === "off" ? " · Direct mode" : ""));
   }
   // HERESY 2349 (the plan of 08.11.2026: «Примеры песен по языку интерфейса, без китайских»): the random demo is drawn from the official ones in
@@ -2519,9 +2559,9 @@
   }
 
   function paintSubmitNote() {
-    var live = STATE.jobs.filter(function (j) { return isLive(j) && j.kind !== "transcribe"; });
+    var live = STATE.jobs.filter(function (j) { return isLiveVisible(j) && j.kind !== "transcribe"; });   // HERESY 3571: a run read from the old log is not one yet
     var note;
-    if (!STATE.online) note = "The server is not answering; runs cannot start.";
+    if (STATE.online === false) note = "The server is not answering; runs cannot start.";
     else if (live.length) note = "A run is in progress; the next song is queued behind it.";
     else if (STATE.codes) note = "Codes loaded: Generate renders that music again, in seconds.";
     else note = "";   // nothing to say: the bar stays clean
@@ -2533,8 +2573,9 @@
   // instrument voice, the lyrics become the section tags alone, the style gains
   // "Instrumental, " in front (HERESY 2845: nothing appended), and the mode follows the score (chords: full).
   function instrumentalBody(body) {
-    var result = YueInstrumental.convert(body.abc);
+    var result = YueInstrumental.convert(body.abc), rec = recordingOfScore();
     $("abc").value = result.abc;
+    scoreOfRecording(rec);                             // HERESY 3584: the same song, its melody moved
     var cot = YueInstrumental.mode(result.abc);
     var out = Object.assign({}, body, { abc: result.abc, cot: cot, style: YueInstrumental.style(body.style),
       lyrics: YueInstrumental.lyricTags(result.abc) });
@@ -2861,7 +2902,12 @@
     codes: "All modes turned off: loaded codes fix one take"
   };
   function allModesSay(which) { toast(tr(AM_OFF[which]), "warn"); }
+  window.ruachInsFacts = function () {               // HERESY 3584: what the card «Instrumental» asks of the form and the Library (heresy-instru.js)
+    return { codes: !!STATE.codes, transcriber: !!STATE.transcriber, scored: STATE.takes.some(function (t) { return t.has_score && !t.session; }) };
+  };
+  function paintInstru() { if (window.HeresyInstru) setTimeout(window.HeresyInstru.paint, 0); }
   function allModesYield() {
+    paintInstru();                                   // HERESY 3584: whoever filled the form set the boxes by hand
     if (!($("allModes") && $("allModes").checked && ($("instrumental").checked || STATE.codes))) return;
     $("allModes").checked = false;
     allModesSay($("instrumental").checked ? "all" : "codes");   // HERESY 3092
@@ -3150,8 +3196,10 @@
     if (!abc) return toast("Plan or paste a score first; this moves its vocal melody to the instrument", "bad");
     try {
       var result = YueInstrumental.convert(abc);
+      var rec = recordingOfScore();
       keepForm("before");                              // HERESY 1596
       $("abc").value = result.abc;
+      scoreOfRecording(rec);                           // HERESY 3584
       $("instrumental").checked = true;
       allModesYield();                                 // HERESY 3030: the two never both; 3092: said when All modes was on
       toast(result.check.vocalNotes + " vocal notes moved to the instrument; Instrumental is on for Generate", "good");
@@ -3176,18 +3224,33 @@
     try { localStorage.setItem("yue2.scoreFrom", JSON.stringify({ key: scoreKey($("abc").value), loras: loras === null ? null : arOf(loras), what: what || "" })); } catch (e) { /* private mode */ }
     paintScoreGuard();
   }
+  // HERESY 3571: a take's score is its adapters' work only when the take planned it; one supplied to it was only sung with them, and is called so. A
+  // draft brought back after F5 and a prompt file name the adapters of the form, not the score's: nothing is written down for them
+  function scoreOfTake(take, req) {
+    scoreWrittenBy(req.loras || [], take && take.provided_score && !(req.score_planned || req.harmony) ? "sung" : "its take");
+  }
   function scoreFrom() {
     var abc = $("abc").value.trim();
     if (!abc) return null;
     try { var f = JSON.parse(localStorage.getItem("yue2.scoreFrom") || "null"); return f && f.key === scoreKey(abc) ? f : null; } catch (e) { return null; }
   }
+  // HERESY 3584 (fixou5576): the score in the form was written from a recording of the Library: what is sung from it names that recording as the take it was made
+  // from, so the family tree has it and Send to VirtualDJ puts the recording itself on deck B. Known by the score's own text: another score is another's
+  function scoreOfRecording(name) {
+    if (/-import-/.test(name || "")) store("yue2.scoreRec", JSON.stringify({ key: scoreKey($("abc").value), take: name }));
+  }
+  function recordingOfScore() {
+    var abc = $("abc").value.trim();
+    try { var r = JSON.parse(recall("yue2.scoreRec") || "null"); return abc && r && r.key === scoreKey(abc) && findTake(r.take) ? r.take : ""; } catch (e) { return ""; }
+  }
+  window.ruachScoreRec = { set: scoreOfRecording, get: recordingOfScore };   // for the checks
   function scoreLoraDiff() {                            // "" when the adapters are those that wrote it, or that is not known
     var f = scoreFrom();
     if (!f || !f.loras || typeof YueLoras === "undefined") return "";
     var now = arOf(YueLoras.value());
     if (JSON.stringify(now) === JSON.stringify(f.loras)) return "";
     var say = function (list) { return list.length ? YueLoras.describe(list) : tr("no adapters"); };
-    return tr("Written with:") + " " + say(f.loras) + ". " + tr("Now:") + " " + say(now) + ".";
+    return tr(f.what === "sung" ? "Sung before with:" : "Written with:") + " " + say(f.loras) + ". " + tr("Now:") + " " + say(now) + ".";
   }
   function paintScoreGuard() {
     var g = $("scoreGuard");
@@ -3295,15 +3358,13 @@
         '<button type="button" class="btn primary small" data-busy="queue">' + escape(tr("Add to the queue")) + "</button></div></div>";
       document.body.appendChild(back);
       function done(v) {
-        document.removeEventListener("keydown", key, true);
         if (v !== "cancel" && back.querySelector(".busy-off").checked) store("yue2.askBusy", "off");
         back.classList.add("is-leaving");
         setTimeout(function () { back.remove(); }, 120);
         if (before && before.focus) { try { before.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
         resolve(v);
       }
-      function key(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done("cancel"); } }
-      document.addEventListener("keydown", key, true);
+      RuachEsc.on(back, function () { done("cancel"); });
       back.addEventListener("mousedown", function (e) { if (e.target === back) done("cancel"); });
       back.addEventListener("click", function (e) { var b = e.target.closest("[data-busy]"); if (b) done(b.dataset.busy); });
       requestAnimationFrame(function () { back.classList.add("is-on"); back.querySelector('[data-busy="queue"]').focus(); });
@@ -3313,7 +3374,7 @@
     var on = runs.filter(function (j) { return j.status !== "queued"; }), waiting = runs.length - on.length;
     Promise.all(on.map(function (j) {
       if (STATE.groups[j.group]) STATE.groups[j.group].cancelled = true;      // its versions not sent yet are never sent
-      return post("/job?id=" + encodeURIComponent(j.id) + "&cancel=1").catch(function (error) { toast(error.message, "bad"); });
+      return sendCancel(j);
     })).then(function () {
       toast(waiting ? tr("The running song stops; this one starts when its turn comes ({0} waiting before it)").replace("{0}", waiting)
                     : tr("The running song stops; this one starts after it"));
@@ -3533,7 +3594,8 @@
       window.HeresyDialog.confirm(tr("Follow {0} sections?").replace("{0}", fg.n) + "\n\n" +
         tr("{0} sections followed, {1} of them breaks: measured on the Studio's lyrics, such a plan runs about {2} to {3}.").replace("{0}", fg.n).replace("{1}", fg.breaks).replace("{2}", clock(fg.lo)).replace("{3}", clock(fg.hi)) + " " +
         (fg.cap > 0 && fg.hi > fg.cap ? tr("It may not fit the length asked ({0}): the song is cut there.").replace("{0}", clock(fg.cap)) + " " : "") +
-        tr("Long plans have fallen apart past about {0}: lines repeated, the phonetics broken (26 sections with 7 breaks planned past the 8:00 cap). Without following, the planner writes its own sections and the plan stays shorter; it may drop a Bridge or an Outro.").replace("{0}", clock(FOLLOW_FALL)),
+        (fg.hi > FOLLOW_FALL ? tr("Long plans have fallen apart past about {0}: lines repeated, the phonetics broken (26 sections with 7 breaks planned past the 8:00 cap). Without following, the planner writes its own sections and the plan stays shorter; it may drop a Bridge or an Outro.").replace("{0}", clock(FOLLOW_FALL))
+          : tr("Without following, the planner writes its own sections and the plan stays shorter; it may drop a Bridge or an Outro.")),   // HERESY 3571
         { ok: tr("Sing without following"), alt: tr("Follow them anyway"), cancel: tr("Stay") }).then(function (r) {
         if (r === true) setFollow(false);
         if (r === true || r === "alt") { followAnswered = true; $("generateBtn").click(); }
@@ -3589,6 +3651,7 @@
     // HERESY 2153 (the audit's review of 2136, 06.11.2026): the box goes with the request, and the engine keeps it in the take's own (request.json), so
     // Reuse and Retake set it as the song was made: an instrumental's Reuse unticked it, and its tag-only lyrics went down the vocal path
     body.instrumental = instrumental;
+    if (body.abc && !body.abc_continue && !body.semantic_tokens && !body.parent && recordingOfScore()) body.parent = recordingOfScore();   // HERESY 3584
     if (/^\d+$/.test(String(body.abc_seed || ""))) seedRan(body);   // HERESY 1623: this seed, with these adapters (HERESY 3169: the score's)
     if (alsoChosen().length) body.title = solverTitle(body.title, $("odeSolver").value, parseInt($("odeSteps").value, 10));   // HERESY 1498: whose sound it is
     var versions = Math.max(1, Math.min(MAX_PROBES, parseInt($("versions").value, 10) || 1));   // HERESY 3124
@@ -3669,8 +3732,9 @@
     // together only as many as the card holds, by the parts measured on it (fitBatchFor); the engine's max-batch stays above
     var fits = fitBatch(), batch = Math.min(versions, Math.max(1, STATE.maxBatch), fits), passes = Math.ceil(versions / batch);
     if (versions > 1 && fits < Math.min(versions, STATE.maxBatch)) {
-      toast("This card holds " + fits + " probe" + (fits === 1 ? "" : "s") + " of this length at once with " + (((STATE.settings && STATE.settings.model) || "BF16")) +
-        ": they go " + (fits === 1 ? "one after another" : fits + " at a time"));
+      var kind = (STATE.settings && STATE.settings.model) || "BF16";   // HERESY 3572: two whole lines, each with its own in the catalogs
+      toast(fits === 1 ? "This card holds 1 probe of this length at once with " + kind + ": they go one after another"
+        : "This card holds " + fits + " probes of this length at once with " + kind + ": they go " + fits + " at a time");
     }
     // HERESY 2133 (the review): its own group even when two plans' songs are queued in one millisecond (two plans done in one poll), so one's Cancel
     // never takes the other's versions with it, nor its STATE.groups record
@@ -3700,7 +3764,7 @@
             if (sent && G.sent === count) sent(job);        // the first pass registered: the seed field moves on now (HERESY 3030: its run handed on)
             if (G.cancelled) {                         // HERESY 2134: sent while the Cancel was asked: cancelled as it lands
               G.late += count;
-              return post("/job?id=" + encodeURIComponent(job.id) + "&cancel=1").catch(function (error) { toast(error.message, "bad"); });
+              return sendCancel(job);
             }
             if (onPass) onPass(job);                   // HERESY 3042 (not «each»: each pass's own body is called each above)
             if (!first) { first = job; watchJob(job); show("take"); }
@@ -3785,7 +3849,7 @@
     $("lyrics").value = String(req.lyrics || "");
     $("abc").value = String(req.abc || "");
     if (req.abc) $("scoreDrawer").open = true;
-    if (req.abc && !scoreFrom()) scoreWrittenBy(req.loras || [], "its take");   // HERESY 1327: the adapters its own score was written with
+    if (req.abc && opts.take && !scoreFrom()) scoreOfTake(opts.fromTake ? findTake(opts.fromTake) : null, req);   // HERESY 1327: the adapters its own score was written with; 3571: a draft and a file do not say
     setTimeout(function () { keepScoreOpen(); paintScoreGuard(); }, 0);
     $("lmSeed").value = seedText(req.lm_seed);
     $("soundSeed").value = seedText(req.seed);
@@ -3858,6 +3922,7 @@
     if (typeof req.steps === "number") { $("odeSteps").value = req.steps; syncStepsRange(); }   // HERESY 1498
     else { $("odeSteps").value = String(engineSteps()); syncStepsRange(); }   // HERESY 1710: a request without steps was made at the engine's
     $("odeSolver").value = solverOf(req.solver);   // HERESY 2670: a draft, a profile, a take, a card or a link that says midpoint (or nothing) sings Multistep
+    paintAlso();                                         // HERESY 3571: «Also render with» offers the others: set by code, the main solver stood among them
     $("narDecode").value = req.nar_ladder === true ? "ladder" : "standard";   // HERESY 1768: a take's own, the draft's, a profile's
     $("narLong").value = req.nar_pieces === true ? "pieces" : req.nar_pieces === false ? "whole" : narLongDefault();   // HERESY 2509, 2607
     if (typeof req.nar_pieces === "boolean") $("narLong").dataset.chosen = "1"; else delete $("narLong").dataset.chosen;   // HERESY 2607
@@ -3870,7 +3935,7 @@
     $("versions").value = typeof req.lm_batch_size === "number" ? Math.max(1, Math.min(MAX_PROBES, req.lm_batch_size)) : 1;   // HERESY 3124
     paintCounts();
     var tokens = typeof req.semantic_tokens === "string" ? req.semantic_tokens.trim() : "";
-    setCodes(tokens ? { tokens: tokens, from: opts.fromTake || null, title: opts.codesTitle || $("title").value,
+    setCodes(tokens ? { tokens: tokens, from: opts.fromTake || null, seed: seedText(req.lm_seed), title: opts.codesTitle || $("title").value,
                         frames: countCodes(tokens),
                         // HERESY 2153: the codes of an instrumental (its request says so): Generate renders them with the box ticked, no refusal
                         instrumental: opts.codesInstrumental !== undefined ? !!opts.codesInstrumental : req.instrumental === true } : null);
@@ -3987,6 +4052,19 @@
 
   $("openPrompt").addEventListener("click", function () { $("openFile").click(); });
 
+  // HERESY 3571: a file let go where nothing takes it opened in the browser in the Studio's place, the page and its song gone from sight. The places that
+  // take files answer first (they stop the event's default); here the rest is caught, and in the Musician it is said where each kind goes
+  function strayFile(e) {
+    var d = e.dataTransfer;
+    if (e.defaultPrevented || !d || Array.prototype.indexOf.call(d.types || [], "Files") < 0) return;
+    e.preventDefault();
+    var here = document.body.dataset.tab === "create" && !document.querySelector(".hd-back.is-on");
+    if (e.type === "dragover") d.dropEffect = here ? "copy" : "none";
+    else if (here) toast(tr("The Musician takes a file by its own button: a prompt by Open, lyrics by the .txt button beside them, a recording or a MIDI file under Setup → Score"));
+  }
+  window.addEventListener("dragover", strayFile);
+  window.addEventListener("drop", strayFile);
+
   $("openFile").addEventListener("change", function () {
     var file = this.files[0];
     this.value = "";
@@ -3999,6 +4077,7 @@
       loadRequestIntoForm(req, { title: String(req.title || file.name.replace(/\.(json|ya?ml)$/i, "")),
                                  codesTitle: file.name });
       notes = notes.concat(openHoldKnobs());
+      if (window.HeresyWriter) window.HeresyWriter.letGo();   // HERESY 3571
       if (notes.length) {
         toastList(tr("Prompt loaded from {0}; {1} not as in the file:").replace("{0}", file.name).replace("{1}", notes.length), notes, "warn");
       } else {
@@ -4018,7 +4097,7 @@
     body.instrumental = $("instrumental").checked;   // HERESY 2153: a prompt file says the box as a take does (Open sets it from there)
     var versions = Math.max(1, Math.min(STATE.maxBatch, parseInt($("versions").value, 10) || 1));
     if (versions > 1 && !body.semantic_tokens) body.lm_batch_size = versions;
-    var name = slug(body.title);
+    var name = window.RuachFileName(body.title);        // HERESY 3571
     if (button.dataset.save === "json") downloadText(name + ".json", toJSON(body, 2) + "\n", "application/json");
     else downloadText(name + ".yaml", toYAML(body), "application/x-yaml");
   });
@@ -4562,8 +4641,7 @@
         '<button type="button" class="btn ghost small" data-oom="queue">Two probes one after another</button>' +
         '<button type="button" class="btn small primary" data-oom="one">Probes → 1 and retry</button></div></div>';
     document.body.appendChild(back);
-    function close() { back.classList.add("is-leaving"); setTimeout(function () { back.remove(); }, 120); document.removeEventListener("keydown", esc, true); }
-    function esc(e) { if (e.key === "Escape") close(); }
+    function close() { back.classList.add("is-leaving"); setTimeout(function () { back.remove(); }, 120); }
     back.addEventListener("click", function (e) {
       var b = e.target.closest("[data-oom]");
       if (e.target === back || (b && b.dataset.oom === "close")) return close();
@@ -4572,7 +4650,7 @@
       oomRetry(job, b.dataset.oom);
     });
     requestAnimationFrame(function () { back.classList.add("is-on"); back.querySelector('[data-oom="one"]').focus(); });
-    document.addEventListener("keydown", esc, true);
+    RuachEsc.on(back, close);
     return back;
   }
   // the retry: the failed pass's own request (its seeds as the engine drew them), one probe, or the same probes one after another; the card keeps one at a time
@@ -4659,7 +4737,7 @@
       if (b && b.dataset.sg === "green") { var n = YueLoras.toGreen("ar"); toast(n ? n + " music strength" + (n > 1 ? "s" : "") + " brought into the green" : "Nothing was past the green", n ? "good" : ""); close(); }
     });
     requestAnimationFrame(function () { back.classList.add("is-on"); back.querySelector('[data-sg="ok"]').focus(); });
-    document.addEventListener("keydown", function esc(e) { if (e.key === "Escape") { document.removeEventListener("keydown", esc, true); close(); } }, true);
+    RuachEsc.on(back, close);
   }
   window.HeresyScoreGuard = { show: showBrokenScore };     // the same window by hand: a test, or a look
   window.ruachLogLine = onLogLine; window.ruachJobById = jobById;   // HERESY 1765: for the checks (a run from elsewhere, line by line)
@@ -4821,6 +4899,11 @@
   }
 
   function finishPlan(job, data) {
+    if (job.external) {                                 // HERESY 3571 (the class of 1765): a score another page or a program ordered is shown on its run's card, never put in this form
+      job.abc = data.abc || "";
+      if (STATE.job === job && !STATE.take) showPlanScore(job);
+      return;
+    }
     var got = data.abc ? Promise.resolve(data.abc)
       : api("/job?id=" + encodeURIComponent(job.id) + "&result=1").then(function (r) { return (r && r.abc) || ""; });
     got.then(function (abc) {
@@ -4894,7 +4977,7 @@
       chimeFor(job, true);   // HERESY 1275
     }
     // Only switch if you are still listening to the take it came from.
-    if (name && STATE.take && STATE.take.name === job.parent && !isPlaying()) openTake(name, { keep: true });
+    if (name && STATE.take && STATE.take.name === job.parent && !isPlaying()) landTake(name, { keep: true });
     else if (STATE.take) { paintDecodeSwitch(); paintSoundSwitch(); }
   }
 
@@ -4985,6 +5068,7 @@
     LOG.source = source;
     source.onopen = function () {
       LOG.connected = true;
+      if (window.HeresyStart) window.HeresyStart.online(true);          // HERESY 3562
       LOG.backlog = true;
       LOG.active = null;
       LOG.capture = null;
@@ -5010,6 +5094,7 @@
       LOG.source = null;
       LOG.connected = false;
       addLogLine("[Client] Server unavailable", true);
+      if (window.HeresyStart) window.HeresyStart.dropped();               // HERESY 3562: the engine goes: its next start step by step
       paintLogState();
       clearTimeout(LOG.retry);
       LOG.retry = setTimeout(connectLogs, 2000);
@@ -5053,6 +5138,7 @@
 
   function onLogLine(text) {
     addLogLine(text, false);
+    if (window.HeresyStart) window.HeresyStart.line(text, LOG.backlog);   // HERESY 3562: the model read for the first song
     if (LOG.backlog) { clearTimeout(LOG.backlogTimer); LOG.backlogTimer = setTimeout(endBacklog, 250); }
     // The request after a job line is printed over many lines; collect it.
     if (LOG.capture) {
@@ -5138,7 +5224,7 @@
     job.stages.forEach(function (s) {
       if (s.key === key) {
         reached = true;
-        if (!s.planned && (s.state === "waiting" || s.state === "completed")) { s.state = "running"; s.t0 = s.t0 || Date.now(); }   // 1625: a plan's step stays
+        if (!s.planned && (s.state === "waiting" || s.state === "completed")) { s.state = "running"; if (!s.t0) { s.t0 = Date.now(); s.late = LOG.backlog; } }   // 3595: begun before this page looked · 1625: a plan's step stays
       } else if (!reached && s.state === "running") {
         s.state = "completed";
         s.t1 = s.t1 || Date.now();
@@ -5308,7 +5394,7 @@
     var w = t.replace(/^\[Lab\]\s*(\d\d:\d\d:\d\d\s+)?/, ""), card = (/left its card for ([^(·]+)/.exec(w) || [])[1] || "";
     if (/^(LoRA training|Training|the Trainer|dataset|prepare|pack)\b/i.test(w) || /training/i.test(card)) return "trainer";   // HERESY 2615: «Training · <run> · step …» is the Trainer's, not the Musician's
     if (/^(artwork|the Artist)\b/.test(w) || /artwork|artist/i.test(card)) return "artist";
-    if (/^(stems|remaster|upscale|debuzz|digital gateway|spectrum|inspection|listener|refined|DAW mix|Edit)\b/.test(w) || /stems|remaster|upscale|debuzz|refin|listener/i.test(card)) return "refiner";
+    if (/^(stems|remaster|upscale|debuzz|digital gateway|spectrum|inspection|listener|refined|DAW mix|Edit|Bounce|a step of the Refiner|sound to MIDI|MIDI lanes|the MIDI orchestra|First and second)\b/.test(w) || /stems|remaster|upscale|debuzz|refin|listener/i.test(card)) return "refiner";
     if (/^the Videographer\b/.test(w) || /videographer/i.test(card)) return "video";   // HERESY 1865
     var rooms = window.RuachRooms || {};                // HERESY 2241: a room a module brings says which of the lab's lines are its own
     for (var k in rooms) if (rooms[k].log && rooms[k].logSrc && rooms[k].logSrc(w, card)) return rooms[k].log;
@@ -5764,19 +5850,29 @@
     return asList ? parts.map(tr) : parts.map(tr).join(" · ");              // HERESY 1166
   }
 
+  // HERESY 3595 (31.12.2026, the rehearsal in Windows: a page opened in the middle of a song said «3:49 left» of the 29 minutes there were, and 36 tokens a second
+  // of the 5): a stage begun before the page was opened is counted from its beginning and timed from the opening. Its pace is taken from what the page saw itself,
+  // from the first count that changed before its eyes; till then there is none
+  function stagePace(s, elapsed) {
+    if (!s.late) return elapsed > 0 ? s.done / elapsed : 0;
+    var now = Date.now();
+    if (s.d0 === undefined || LOG.backlog) s.d0 = s.done;
+    else if (!s.tb && !LOG.backlog && s.done > s.d0) { s.d0 = s.done; s.tb = now; }
+    return s.tb && s.done > s.d0 && now > s.tb ? (s.done - s.d0) / ((now - s.tb) / 1000) : 0;
+  }
   function stageRead(job, s) {
     var now = Date.now(), read = "";
     if (s.state === "skipped" || s.state === "waiting") return "";
-    var elapsed = s.t0 ? Math.max(0, ((s.t1 || now) - s.t0) / 1000) : 0;
+    var elapsed = s.t0 && !(s.late && s.state !== "running") ? Math.max(0, ((s.t1 || now) - s.t0) / 1000) : 0;
     if (s.key === "score" || s.key === "tokens") {
       var count = s.tokens || s.done;
-      if (!count && s.state === "running") return elapsed > 0.5 ? clock(elapsed) : "";
+      if (!count && s.state === "running") return elapsed > 0.5 && !s.late ? clock(elapsed) : "";
       read = "<b>" + count.toLocaleString(loc()) + "</b> tokens";
       if (s.key === "tokens") read += " · " + clock((s.state === "completed" && s.longest ? s.longest : s.done) / FRAME_RATE);
       if (s.state === "running") {
         var songs = job.request.songs || 1;
         if (songs > 1 && s.ended) read += "<br>" + s.ended + " / " + songs + " ended";
-        else if (elapsed > 0.5 && s.done) read += "<br>" + (s.done / elapsed).toFixed(0) + "/s";
+        else if (elapsed > 0.5 && s.done) { var pace = stagePace(s, elapsed); read += "<br>" + (pace ? pace.toFixed(0) : "\u2014") + "/s"; }
       } else if (s.seconds || elapsed > 0.05) {
         read += "<br>" + (s.seconds || elapsed).toFixed(1) + "s";
       }
@@ -5786,7 +5882,8 @@
       if (s.state === "running" && total && s.done > 0) {
         // A long song's sound runs for minutes at full tilt; without a
         // countdown that is indistinguishable from a hang. HERESY 2137: past the total (a count the engine did not say) «—», not «0:00»
-        read += "<br>" + (s.done < total ? clock((total - s.done) * (elapsed / s.done)) : "\u2014") + " left";
+        var rate = stagePace(s, elapsed);
+        read += "<br>" + (s.done < total && rate ? clock((total - s.done) / rate) : "\u2014") + " left";
       } else if (s.state === "completed" && elapsed > 0.05) {
         read += "<br>" + elapsed.toFixed(1) + "s";
       }
@@ -6066,6 +6163,7 @@
     if ($("cvsScore").textContent !== score) $("cvsScore").textContent = score;
     var pn = $("presetName") ? $("presetName").textContent.trim() : "", smp = pn + ($("presetMod") && !$("presetMod").hidden ? " · " + tr("changed") : "");
     if ($("cvsSmp").textContent !== smp) $("cvsSmp").textContent = smp;
+    if (window.HeresyInstru) window.HeresyInstru.paint();   // HERESY 3584
     cvPaint();
   }
   function cvPaint() {
@@ -6236,9 +6334,16 @@
     if (!g) return false;
     return (!!G && !G.done && !G.cancelled) || STATE.jobs.some(function (j) { return j.group === g && isLive(j); });
   }
+  // HERESY 3571: a job that still waited is off the queue the moment the engine has its cancel (it reports it only when its turn comes, after the
+  // song before it): its row goes now
+  function sendCancel(j) {
+    return post("/job?id=" + encodeURIComponent(j.id) + "&cancel=1").then(function (d) {
+      if (d && d.cancel === true && d.started === false) cancelledJob(j);
+    }).catch(function (error) { toast(error.message, "bad"); });
+  }
   function cancelNow(job, doomed, live) {
     Promise.all(doomed.map(function (j) {
-      return post("/job?id=" + encodeURIComponent(j.id) + "&cancel=1").catch(function (error) { toast(error.message, "bad"); });
+      return sendCancel(j);
     })).then(function () {
       var others = doomed.filter(function (j) { return j !== job; }).length;
       if (!live) toast("It had already finished; " + others + " of its versions still running or waiting are cancelled");   // the catalogs: {#0}
@@ -6252,9 +6357,12 @@
 
   function paintEngine() {
     var lamp = $("engineLamp"), state, detail, s;
+    if (!STATE.online && window.HeresyStart) window.HeresyStart.online(false);   // HERESY 3562
     var live = activeJob();
     var queued = STATE.jobs.filter(function (j) { return j.status === "queued" && !j.provisional; }).length;
-    if (!STATE.online) {
+    if (STATE.online === null) {                       // HERESY 3570: not asked to the end yet: a wait, not a refusal
+      s = "loading"; state = "Checking"; detail = "";
+    } else if (!STATE.online) {
       s = "error"; state = "Server offline"; detail = "retrying every few seconds";
     } else if (live) {
       s = "busy";
@@ -6361,8 +6469,8 @@
       rows.push({ key: "engine:" + q.job, what: "Regenerate", name: q.old, run: false, state: ["waits"] });
     });
     (act.running || []).forEach(function (r) {
-      rows.push({ key: "lab:" + r.key, what: r.what, name: r.name, run: r.status !== "queued",
-                  state: r.status === "queued" ? ["waits for a card"]
+      rows.push({ key: "lab:" + r.key, what: r.what, name: window.HeresyJobs ? window.HeresyJobs.who(r) || r.label || "" : r.name, run: r.status !== "queued", lab: !/^arc:/.test(r.key), stopping: !!r.stopping,   // HERESY 3573
+                  state: r.stopping ? ["stopping\u2026"] : r.status === "queued" ? [r.turn ? "waits its turn" : "waits for a card"]
                     : [r.gpu != null ? (window.HeresyProc ? window.HeresyProc.short(r.gpu) : r.gpu === "cpu" ? "CPU" : "GPU " + r.gpu) : "", r.steps ? (r.step || 0) + "/" + r.steps : "", r.since ? clock(Date.now() / 1000 - r.since) : ""] });
     });
     rows.forEach(function (r) { r.state = r.state.filter(Boolean); });
@@ -6373,7 +6481,7 @@
     if (!QP.el || QP.el.hidden) return;
     var rows = queueRows();
     QP.el.querySelector(".q-head").innerHTML = "<b>" + escape(QP.state) + "</b>" + (QP.detail ? '<span class="q-detail">' + queuePieces(QP.detail.split(" \u00b7 ")) + "</span>" : "");
-    var built = rows.map(function (r) { return [r.key, r.run, !!QP.gone[r.key], QP.armed === r.key, r.what, r.name].join("|"); }).join("\n");
+    var built = rows.map(function (r) { return [r.key, r.run, !!QP.gone[r.key], QP.armed === r.key, r.what, r.name, !!r.stopping].join("|"); }).join("\n");
     var list = QP.el.querySelector(".q-list");
     if (built !== QP.built) {
       QP.built = built;
@@ -6382,8 +6490,8 @@
         return '<li class="q-row' + (r.run ? " is-run" : " is-wait") + (gone ? " is-gone" : "") + '" data-q="' + escape(r.key) + '">' +
           '<span class="q-dot" aria-hidden="true"></span><span class="q-what">' + escape(r.what) + "</span>" +
           '<span class="q-name" translate="no">' + escape(r.name) + '</span><span class="q-state"></span>' +
-          (r.run || gone ? "<span></span>" : '<button type="button" class="q-off' + (armed ? " is-armed" : "") + '" data-q-off="' + escape(r.key) + '" aria-label="' +
-            (armed ? "Press again to take it off" : "Take it off the queue") + '">' + (armed ? "Take it off?" : "\u2715") + "</button>") + "</li>";
+          (r.run && !r.lab || r.stopping || gone ? "<span></span>" : '<button type="button" class="q-off' + (armed ? " is-armed" : "") + '" data-q-off="' + escape(r.key) + '" aria-label="' +
+            (r.run ? (armed ? "Press again to stop it" : "Stop it") : armed ? "Press again to take it off" : "Take it off the queue") + '">' + (armed ? (r.run ? "Stop it?" : "Take it off?") : "\u2715") + "</button>") + "</li>";
       }).join("") : '<li class="q-empty">Nothing runs and nothing waits.</li>';
     }
     var stopAll = QP.el.querySelector(".q-stop-all");                  // HERESY 2676
@@ -6407,14 +6515,19 @@
     var kind = key.split(":")[0], id = key.slice(kind.length + 1);
     // HERESY 2137 (the audit of 06.11.2026): the engine's job only while it waits (&queued=1); begun meanwhile, it runs on, said, and its row comes back.
     // The review: one that had ended by then (done, failed, cancelled) runs on nowhere: said so, its row left to the next poll
-    (kind === "engine" ? post("/job?id=" + encodeURIComponent(id) + "&cancel=1&queued=1") : post("/lab/jobs/cancel", { key: id })).then(function (d) {
+    (kind === "engine" ? post("/job?id=" + encodeURIComponent(id) + "&cancel=1&queued=1") : window.HeresyJobs.send(id)).then(function (d) {   // HERESY 3573: waiting or running
+      if (kind !== "engine" && !d) { delete QP.gone[key]; paintQueue(); return; }   // a training asked about, and kept
       var ended = kind === "engine" && d && d.cancel === false && d.status && d.status !== "running";
       if (ended && planSongOn(jobById(id))) toast("Its plan was done, and its song runs on: the song's own \u2715 stops it");   // HERESY 2161
       else if (ended) toast("It had already finished: nothing was left to cancel");
       else if (kind === "engine" && d && d.cancel === false) {
         delete QP.gone[key]; paintQueue();
         toast("It began meanwhile, so it runs on: its run's \u2715 stops it", "bad");
-      } else toast("Taken off the queue");
+      } else {
+        toast(d && d.was === "running" ? "Stopped" : "Taken off the queue");   // HERESY 3573
+        if (kind === "engine" && d && d.cancel === true && d.started === false && jobById(id)) cancelledJob(jobById(id));   // HERESY 3571: its row in the takes' column too
+      }
+      if (kind !== "engine") setTimeout(function () { delete QP.gone[key]; paintQueue(); }, 4000);
       if (kind === "engine") pollJobs(); else pollActivity();
     }).catch(function (e) { delete QP.gone[key]; paintQueue(); toast(e.message, "bad"); });
   }
@@ -6450,7 +6563,7 @@
       QP.el.setAttribute("aria-label", "What runs and what waits");
       QP.el.hidden = true;
       QP.el.innerHTML = '<div class="q-head"></div><ul class="q-list"></ul>' +
-        '<p class="q-hint">A waiting one comes off its queue with its \u2715, pressed twice. What runs stops where it is shown: a song in its run, a training in the Trainer.</p>' +
+        '<p class="q-hint">A waiting one comes off its queue with its \u2715, and the lab\u2019s work that runs ends with its own, each pressed twice. A song that runs stops in its run.</p>' +
         '<div class="q-foot"><button type="button" class="btn ghost small q-stop-all">' + escape(tr("Stop all Musician tasks")) + '</button></div>';   // HERESY 2676
       document.body.appendChild(QP.el);
       QP.el.addEventListener("mouseenter", function () { clearTimeout(QP.hideTimer); });
@@ -6464,6 +6577,7 @@
     clearTimeout(QP.hideTimer);
     if (pin) QP.pinned = true;
     QP.el.hidden = false;
+    RuachEsc.on(QP.el, queueClose);
     QP.built = "";
     paintQueue();
     placeQueue();
@@ -6487,7 +6601,6 @@
     chip.addEventListener("click", function () { if (QP.el && !QP.el.hidden && QP.pinned) queueClose(); else queueOpen(true); });
     chip.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); chip.click(); } });
     document.addEventListener("mousedown", function (e) { if (QP.el && !QP.el.hidden && !e.target.closest("#queuePanel, .engine-chip")) queueClose(); }, true);
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && QP.el && !QP.el.hidden) queueClose(); });
     window.addEventListener("resize", function () { if (QP.el && !QP.el.hidden) placeQueue(); });
   })();
   // HERESY 2721: a job of the page's modes: every 3 s awake, every 15 s seen but untouched (idle_ui), none hidden, at once awake again
@@ -6576,7 +6689,7 @@
     STATE.vaesAll.forEach(function (v) { if (v) v.label = vaeFamily(v); });
     // HERESY 3421: the 256 chain (U1 → D256-W) is the lab's, not the engine's: asked with each props applied (at load, and when the engine's change);
     // an older lab, or no weights in the chain's place, offers nothing
-    fetch("/lab/vae256").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { STATE.vae256 = d && d.ok ? d : null; STATE.vae256Info = d || null; paintDecodeSwitch(); chainOffer(); if (STATE.vaes) paintVaes(); },   // 3444: the lists offer it
+    fetch("/lab/vae256").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { STATE.vae256 = d && d.ok ? d : null; STATE.vae256Info = d || null; paintDecodeSwitch(); if (STATE.vaes) paintVaes(); decoderSays(); },   // 3444: the lists offer it
       function () { STATE.vae256 = null; });
     // HERESY 2306 (Viktor 10.11.2026: «прикручивай основным VAE версию 1… отказываемся от YuE2 VAE декодеров»): when our own decoders
     // are there, the choices are ours alone; m-a-p's stay known (the encoder, and the takes made with them keep their name)
@@ -6728,7 +6841,7 @@
     MERGES.key = key;
     fetch("/lab/models/merges").then(function (r) { return r.ok ? r.json() : Promise.reject(new Error(r.status)); }).then(function (d) {
       if (MERGES.key !== key) return;
-      MERGES.merges = (d && d.merges) || {}; MERGES.errors = (d && d.errors) || {}; MERGES.sizes = (d && d.sizes) || {};   // HERESY 3428
+      MERGES.merges = (d && d.merges) || {}; MERGES.errors = (d && d.errors) || {}; MERGES.sizes = (d && d.sizes) || {}; MERGES.names = (d && d.names) || {};   // HERESY 3428; 3598: the name its own header gives
       if (STATE.settings) { paintModelPick(STATE.settings); fillSetModel(STATE.settings, true); }
     }).catch(function () { if (MERGES.key === key) { MERGES.key = null; MERGES.failed = key; MERGES.retry = Date.now() + 30000; } });
   }
@@ -6763,12 +6876,17 @@
     return merge ? (bf16 ? " (merge)" : " (merge, quantized)") : bf16 ? " (release weights)" : " (quantized)";
   }
 
+  // HERESY 3598: the grown model's version in the lists, where the file here says it in its header (v1 and v2 share a file name)
+  function modelHere(m) {
+    var said = /\bv\d+$/.exec((MERGES.names && MERGES.names[m]) || ""), label = modelLabel(m);
+    return said && !/\sv\d+\s/.test(label) ? label.replace(/ (\S+)$/, " " + said[0] + " $1") : label;
+  }
   function paintModelPick(settings) {
     var pick = $("modelPick"), models = modelOrder((settings && settings.models) || []);   // 1490c
     loadMerges((settings && settings.models) || []);   // HERESY 1494
     pick.innerHTML = models.length ? models.map(function (m) {
       var tip = mergeTip(m);   // HERESY 1494
-      return '<option value="' + escape(m) + '" translate="no"' + (tip ? ' title="' + escape(tip) + '"' : "") + ">" + escape(modelLabel(m)) + (modelSize(m) ? " · " + modelSize(m) : "") + "</option>";   // HERESY 1017; 1166 a file's name; 1490 «YuE2 …»
+      return '<option value="' + escape(m) + '" translate="no"' + (tip ? ' title="' + escape(tip) + '"' : "") + ">" + escape(modelHere(m)) + (modelSize(m) ? " · " + modelSize(m) : "") + "</option>";   // HERESY 1017; 1166 a file's name; 1490 «YuE2 …»
     }).join("") : '<option value="">Model: as started</option>';
     pick.value = (settings && settings.model) || "";
     pick.disabled = models.length < 2;
@@ -6815,7 +6933,7 @@
       Array.prototype.filter.call(sel.options, function (o) { return o.value && !o.disabled; }).forEach(function (o, i) {
         var s = modelSection(o.value);
         if (s !== last) { items.push({ head: MODEL_SECTIONS[s] }); last = s; }
-        items.push({ value: "m" + i, raw: o.value, label: modelLabel(o.value) + (modelSize(o.value) ? " \u00b7 " + modelSize(o.value) : ""), current: o.value === cur, tip: modelTip(o.value),
+        items.push({ value: "m" + i, raw: o.value, label: modelHere(o.value) + (modelSize(o.value) ? " \u00b7 " + modelSize(o.value) : ""), current: o.value === cur, tip: modelTip(o.value),
           cls: s === 0 ? "is-grown" : "" });
       });
       if (!items.some(function (x) { return !x.head; })) return;
@@ -6834,11 +6952,95 @@
   }
   modelChooser($("modelPick")); modelChooser($("setModel"));
   if (!$("setModel").hasAttribute("data-tip")) $("setModel").setAttribute("data-tip", "");
+  // HERESY 3598 (Viktor 31.12.2026: a small button on the launch row that says what will sing, and opens it): the ☰ menu's model and decoder and the
+  // Sampling's solver and steps, seen again. Nothing is kept here: each field shows its source's options and value, and a change is made at the
+  // source, whose own code does the rest; so all of them follow each other. The row «composer» stands ready and hidden (3596)
+  (function () {
+    var btn = $("singsBtn"), pop = document.createElement("div"), shown = "";
+    var FIELDS = [["model", "modelPick", "Model"], ["vae", "vaePick", "Decoder"], ["solver", "odeSolver", "Sampler"]];
+    pop.className = "sng-pop is-hidden"; pop.id = "singsPop"; pop.tabIndex = -1;
+    pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "What sings");
+    pop.innerHTML = '<div class="sng-head"><b>What sings</b><button type="button" class="hd-x" id="singsClose" aria-label="Close">×</button></div>' +
+      '<div class="sng-row" data-sings="composer" hidden></div>' +
+      FIELDS.map(function (f) { return '<label class="sng-row" data-sings="' + f[0] + '"><span>' + f[2] + '</span><select id="sings-' + f[0] + '" aria-label="' + f[2] + '"></select></label>'; }).join("") +
+      '<label class="sng-row" data-sings="steps"><span>Steps</span><span class="sng-steps"><input type="range" id="sings-steps" min="0" max="' + (STEP_STOPS.length - 1) + '" step="1" aria-label="Steps" /><output id="singsStepsOut" for="sings-steps" translate="no"></output></span></label>' +
+      '<p class="sng-note">For the songs to come. The same settings as in ☰ and in Sampling: change one, and all follow.</p>';
+    document.body.appendChild(pop);
+    // «RS-FTW-4.6B-Q8_0» is «FTW 4.6B» here, m-a-p's own «YuE2 3B»; the whole name with its size stands in the tip and in the window
+    function shortModel(m) {
+      var p = String(m || "").split("-"), said = MERGES.names && MERGES.names[m];
+      if (said) return said.replace(/^YuE2-RS-FTW-/, "FTW ");   // our 4.6B is one file name for v1 and v2; the published files say which in their headers
+      p.pop();
+      return p.length ? p.join("-").replace(/^RS-/, "").replace(/^(FTW|TW|FW)-/, "$1 ").replace(/[-_]v(\d+)$/i, " v$1") : m ? "YuE2 3B" : "";
+    }
+    function word(sel) { var o = sel.options[sel.selectedIndex]; return o ? o.textContent.trim() : ""; }
+    function paint() {
+      var m = $("modelPick"), v = $("vaePick"), steps = String($("odeSteps").value);
+      var now = [m.value, v.value, $("odeSolver").value, steps, m.disabled, m.innerHTML.length, v.innerHTML.length, document.documentElement.lang, MERGES.names && MERGES.names[m.value]].join("|");
+      if (now === shown) return;
+      shown = now;
+      $("singsNow").innerHTML = [shortModel(m.value), word(v).replace(/^RS (?=x3)/, "").split(" · ")[0]].filter(Boolean).map(function (x) { return "<span>" + escape(x) + "</span>"; }).join('<i class="sng-dot"> · </i>') || "–";
+      btn.dataset.tip = [word(m), word(v), word($("odeSolver")) + " · " + steps].filter(Boolean).join("\n");
+      FIELDS.forEach(function (f) {
+        var from = $(f[1]), to = $("sings-" + f[0]);
+        var html = f[0] === "model" ? from.innerHTML.replace(/ · [\d.,]+ [GM]B(?=<\/option>)/g, "") : from.innerHTML;   // the size stands in the list and the tip: here the name goes whole on a phone
+        if (to._from !== html) { to._from = html; to.innerHTML = html; }
+        to.value = from.value; to.disabled = from.disabled;
+        if (from.dataset.tip) to.dataset.tip = from.dataset.tip;   // the source's own words
+      });
+      $("sings-steps").dataset.tip = $("odeStepsRange").dataset.tip || "";
+      $("sings-steps").value = String(stepStop(parseInt(steps, 10) || PAGE_STEPS)); $("singsStepsOut").textContent = steps;
+    }
+    function place() {
+      var r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, W = document.documentElement.clientWidth, H = window.innerHeight;
+      pop.style.left = Math.max(8, Math.min(W - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+      pop.style.top = Math.max(8, Math.min(H - h - 8, r.top - h - 8 >= 8 ? r.top - h - 8 : r.bottom + 8)) + "px";
+    }
+    function isOpen() { return !pop.classList.contains("is-hidden"); }
+    function close() {
+      if (!isOpen()) return;
+      var back = pop.contains(document.activeElement);
+      pop.classList.add("is-hidden"); btn.setAttribute("aria-expanded", "false");
+      if (back) btn.focus({ preventScroll: true });
+    }
+    btn.addEventListener("click", function (event) {
+      event.stopPropagation();                        // the page's own click closes every menu and says so on their buttons
+      closeMenus();
+      if (isOpen()) return close();
+      hideTip(); paint(); pop.classList.remove("is-hidden"); btn.setAttribute("aria-expanded", "true"); place();
+      var first = Array.prototype.filter.call(pop.querySelectorAll(".sng-row button, .sng-row select, .sng-row input"), function (x) { return !x.disabled && x.offsetWidth; })[0] || pop;
+      first.focus({ preventScroll: true });
+    });
+    $("singsClose").addEventListener("click", function () { close(); btn.focus({ preventScroll: true }); });
+    document.addEventListener("click", function (e) {
+      if (!isOpen() || pop.contains(e.target) || btn.contains(e.target) || !document.contains(e.target)) return;
+      if (e.target.closest && e.target.closest(".theme-popup, .hd-back, .hc-pop, .hc-veil, #toasts")) return;   // the lists and dialogs opened from it
+      close();
+    });
+    RuachEsc.on(pop, close);
+    window.addEventListener("resize", function () { if (isOpen()) place(); });
+    FIELDS.forEach(function (f) {
+      $("sings-" + f[0]).addEventListener("change", function () {
+        var from = $(f[1]);
+        from.value = this.value;
+        from.dispatchEvent(new Event("input", { bubbles: true }));
+        from.dispatchEvent(new Event("change", { bubbles: true }));
+        paint();
+      });
+    });
+    $("sings-steps").addEventListener("input", function () { $("odeStepsRange").value = this.value; $("odeStepsRange").dispatchEvent(new Event("input", { bubbles: true })); paint(); });
+    modelChooser($("sings-model"));
+    document.addEventListener("change", function (e) { if (!pop.contains(e.target)) setTimeout(paint, 0); });
+    window.addEventListener("ruach-lang", function () { setTimeout(function () { shown = ""; paint(); if (isOpen()) place(); }, 50); });
+    setInterval(paint, 400);                          // what the page sets by itself (a take's form, a refused model, the engine's change)
+    paint();
+  })();
+
   function fillSetModel(settings, keep) {   // HERESY 1494: Compute's list, again when the merges' word comes (the choice kept)
     var models = modelOrder(settings.models || []), was = $("setModel").value;   // 1490c
     $("setModel").innerHTML = models.length ? models.map(function (m) {
       var tip = mergeTip(m);
-      return '<option value="' + escape(m) + '" translate="no"' + (tip ? ' title="' + escape(tip) + '"' : "") + ">" + escape(modelLabel(m)) + tr(modelKind(m)) + "</option>";   // HERESY 1490
+      return '<option value="' + escape(m) + '" translate="no"' + (tip ? ' title="' + escape(tip) + '"' : "") + ">" + escape(modelHere(m)) + tr(modelKind(m)) + "</option>";   // HERESY 1490
     }).join("") : '<option value="">as started</option>';
     $("setModel").value = keep ? was : settings.model || "";
   }
@@ -6900,10 +7102,11 @@
     $("setUnloadAfter").classList.toggle("is-aside", once);
   }
 
+  function rowsLast(rows) { return Math.max(0, rows - 2500) / FRAME_RATE; }   // the song a context of so many rows holds with a typical prompt, seconds
   function paintComputeHint() {
     var rows = parseInt($("setMaxSeq").value, 10), notes = [];
     if (rows === 0 || isNaN(rows)) notes.push("Context: the whole " + fullContext().toLocaleString(loc()) + " rows, room for any song.");
-    else notes.push("Context " + rows.toLocaleString(loc()) + " rows: songs up to about " + clock(Math.max(0, rows - 2500) / FRAME_RATE) +
+    else notes.push("Context " + rows.toLocaleString(loc()) + " rows: songs up to about " + clock(rowsLast(rows)) +
                     " with a typical prompt; longer ones will not fit.");
     notes.push($("setKeepLoaded").checked ? "Models stay in GPU memory between songs." : "Each stage leaves GPU memory when it is done.");
     // HERESY 1287 (Viktor 09.10.2026: «BF16 не скачалась… можно ли будет со студии докачать BF16?»): where the full backbone comes from
@@ -7034,10 +7237,81 @@
     return { card: card, gib: gib, knobs: knobs, model: model, want: want, why: why, painter: (m.painter || {}).suggest || "", ready: (m.painter || {}).ready || {},
              painterWhy: (m.painter || {}).why || "" };   // HERESY 3114: an AMD machine's scan: the painters are CUDA's
   }
+  // HERESY 3563 (Viktor 28.12.2026: «гони эту тройку идей»; the idea from a look at another studio that day, the code and the words our own): one
+  // recommendation for the card found here, for Engine → Models and LoRAs and for the first start. Nothing is decided anew: the card, its limit and its
+  // knobs are machinePlan's above, asked as if every backbone were here; a song's length is Compute's own line; how long a song takes is this Studio's own
+  // last songs, else what README's «Measured» and INSTALL's table say of the very card, else the RTX 3090's, said as such
+  // ADVICE_SPEED: seconds for a second of song, YuE2-RS-FTW-4.6B, by the solver at 64 steps: the RTX 3090's 0.86 and 0.64 (README), the Arc's 2.2, measured with
+  // AB2 alone (README, INSTALL), the RX 7900 XTX's 545 s for 4:08 as the Studio ships and 296 with «AMD: new paths» on (INSTALL, HERESY 3559): said for the
+  // solver and the switch in force, and where that way was not measured, for the one that was, by its name
+  var ADVICE_ALL = ["RS-FTW-4.6B-Q8_0", "RS-FTW-4.6B-Q6_K", "RS-FTW-4.6B-BF16", "BF16", "Q8_0", "Q6_K", "Q5_K_M"];
+  var ADVICE_SPEED = [[/RTX 3090(?! Ti)/i, { heun: 0.86, multistep: 0.64 }], [/Arc.* B50\b/i, { multistep: 2.2 }], [/RX 7900 XTX/i, { heun: 2.2 }, { heun: 1.19 }]];
+  function cardSame(s) { return String(s || "").toLowerCase().replace(/\((r|tm)\)|graphics|nvidia|geforce|intel|amd|radeon|[^a-z0-9]/g, ""); }
+  function ownSpeed(card) {                            // the median of the last twelve songs made here on this very card, with a backbone of this family
+    var x = (STATE.takes || []).filter(function (t) {
+      var r = t && t.rtf;
+      return r && r.run !== "decode" && +r.audio > 20 && +r.seconds > 0 && /^RS-FTW-4\.6B/.test(String(t.model || "")) && cardSame(r.device) === cardSame(card);
+    }).slice(0, 12).map(function (t) { return t.rtf.seconds / t.rtf.audio; }).sort(function (a, b) { return a - b; });
+    return x.length >= 3 ? { per: x[Math.floor(x.length / 2)], songs: x.length } : null;
+  }
+  // planned: as the card will sing once «Set them» or the button has set Auto's context (the first start's window); else as it sings now
+  function modelAdvice(m, planned) {
+    var list = (m && m.cards) || [], gpu = STATE.hardware && (STATE.hardware.gpus || [])[0];
+    // the engine's own word where the scan does not list the card it sings on: a Mac, or an Intel card beside NVIDIA ones (index 100 and up)
+    if (gpu && gpu.total_bytes && !list.some(function (c) { return c.index === m.studio; })) list = [{ index: 0, name: gpu.description || gpu.name, total_mb: gpu.total_bytes / 1048576, limit_mb: null, bf16_cores: null }];
+    var plan = list.length ? machinePlan({ cards: list, studio: list.length === 1 ? list[0].index : m.studio }, ADVICE_ALL) : null, model = plan ? plan.model : "Q5_K_M", k = plan && plan.knobs;
+    var set = STATE.settings || {}, now = set.model || "", have = set.models || [], q = model.split("-").pop(), ftw = /^RS-FTW-/.test(model), nowQ = now.split("-").pop();
+    var full = ["Q5_K_M", "Q6_K", "Q8_0", "BF16"], rank = function (x) { return full.indexOf(x); };
+    // a copy fuller than Auto gives this much memory is no «as good or better»: it is said, and the one that fits is offered
+    var heavy = !!plan && rank(nowQ) > rank(k ? k.model : "Q5_K_M"), using = !heavy && (now === model || (ftw && /^RS-FTW-4\.6B(-v\d+)?-/.test(now) && rank(nowQ) >= rank(q)));
+    var holds = function (rows) { return Math.min(480, rowsLast(rows || fullContext())); }, auto = k ? holds(k.max_seq) : 0, seconds = k && using && !planned ? holds(+set.max_seq) : auto;
+    var row = plan && ADVICE_SPEED.filter(function (s) { return s[0].test(plan.card.name); })[0], own = ftw && plan ? ownSpeed(plan.card.name) : null, by = solverOf($("odeSolver") ? $("odeSolver").value : ""), speed = null;
+    if (own) speed = { per: own.per, songs: own.songs };
+    else if (row) {
+      var t = row[2] && m && m.amd_new ? row[2] : row[1], way = t[by] ? by : Object.keys(t)[0];
+      speed = { per: t[way], card: true, by: way === by ? "" : way, fast: row[2] && t !== row[2] && row[2][way] || 0 };
+    } else if (plan) speed = { per: ADVICE_SPEED[0][1][by] || ADVICE_SPEED[0][1].heun };
+    return { card: plan ? plan.card.name : "", gib: plan ? plan.gib : 0, model: model, quant: q, ftw: ftw, knobs: k || null, small: !!plan && !k,
+             extra: ftw ? "ftw" : "backbone", listed: have.indexOf(model) >= 0, now: now, using: using, heavy: heavy,
+             seconds: seconds, whole: seconds >= 480, auto: auto, byHand: using && !planned && seconds < auto - 1, speed: speed, plan: plan };
+  }
+  function adviceWords(a) {                            // the plain lines under the model's name, for both places
+    var out = [], span = function (per) { var s = Math.round(per * 240 / 5) * 5; return tr("{0} min {1} s").replace("{0}", Math.floor(s / 60)).replace("{1}", s % 60); };
+    if (a.heavy && !a.small) out.push(tr("The model in use, {0}, is fuller than this card carries: a longer song may stop for want of memory. This one fits.").replace("{0}", modelLabel(a.now)));
+    if (!a.card) out.push(tr("No graphics card the Studio can sing on was found, so the processor sings, and slowly. This is the lightest model; begin with a short song."));
+    else if (a.small) out.push(tr("{0} GB is little for YuE2: this is the lightest model, it wants about 3.6 GB for a short song and may still not fit.").replace("{0}", a.gib.toFixed(1)));
+    else out.push(a.whole ? tr("Songs up to 8:00, the longest the Studio makes.") : tr("Songs up to about {0}.").replace("{0}", clock(a.seconds)));
+    if (a.byHand) out.push(tr("The context is set by hand: with Auto the songs go up to {0}.").replace("{0}", clock(a.auto)));
+    if (a.speed && !a.small) out.push(a.speed.songs ? tr("A song of 4:00 takes about {0} here, by your last {1} songs.").replace("{0}", span(a.speed.per)).replace("{1}", a.speed.songs)
+      : a.speed.by ? tr("With {1} a song of 4:00 took about {0} on this card; the solver chosen now is not measured on it.").replace("{0}", span(a.speed.per)).replace("{1}", SOLVER_NAMES[a.speed.by])
+      : a.speed.card ? tr("A song of 4:00 takes about {0} on this card, as measured.").replace("{0}", span(a.speed.per)) + (a.speed.fast ? " " + tr("With «AMD: new paths» on, about {0}.").replace("{0}", span(a.speed.fast)) : "")
+      : tr("This card is not measured yet; on an RTX 3090 a song of 4:00 takes about {0}.").replace("{0}", span(a.speed.per)));
+    return out;
+  }
+  function adviceUse(a, keepModel) {                   // the model and Auto's context for this card, as «Set them» sets them; or the context alone
+    var cur = STATE.settings || {}, change = keepModel ? {} : { model: a.model };
+    if (a.knobs && a.knobs.max_seq !== cur.max_seq) change.max_seq = a.knobs.max_seq;
+    if (a.knobs && a.knobs.vae_core !== cur.vae_core) change.vae_core = a.knobs.vae_core;
+    return post("/settings", change).then(function (data) {
+      if (a.knobs) store(PRESET_KEY, "auto");
+      paintSettings(data, true);
+      if ($("memPreset") && a.knobs) $("memPreset").value = "auto";
+      toast(keepModel ? tr("Set for this machine: {0}").replace("{0}", a.knobs.max_seq ? tr("context {0}").replace("{0}", a.knobs.max_seq.toLocaleString(loc())) : tr("the whole context"))
+        : tr("Switched to {0}: the next song loads it").replace("{0}", modelLabel(a.model)), "good");
+      pollProps();
+    }, function (e) { toast(tr("Not switched: {0}").replace("{0}", e.message), "bad"); });
+  }
+  window.ruachModelAdvice = { of: modelAdvice, words: adviceWords, use: adviceUse, label: modelLabel };   // for heresy-weights.js, and for the checks
   function machineScan(asked) {
     return fetch("/lab/machine").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(function (m) {
       var plan = machinePlan(m);
-      if (!plan) { if (asked) toast(m.error ? "The cards could not be read: " + m.error : "No GPU found: the Studio needs an NVIDIA card", "bad"); return null; }
+      if (!plan && !asked && !(STATE.hardware && (STATE.hardware.gpus || []).length)) {   // HERESY 3563: a first start with no card is told so, once
+        if (recall("yue2.noCardSaid")) return null;   // said once, and the scan stays owed: a card or a driver that comes later is still offered it
+        var none = modelAdvice(m);
+        store("yue2.noCardSaid", "1");
+        return window.HeresyDialog.alert(tr("No graphics card found") + "\n\n" + adviceWords(none).join("\n")).then(function () { return null; });
+      }
+      if (!plan) { if (asked) toast(m.error ? "The cards could not be read: " + m.error : tr("No graphics card answers here: the Studio runs on the processor, slowly"), "bad"); return null; }
       var cards = (m.cards || []).map(function (c) {
         return (window.HeresyProc ? window.HeresyProc.label(c.index, c.name) : "GPU" + c.index + " · " + c.name) + " · " + tr((c.total_mb / 1024).toFixed(1) + " GB") + (c.compute ? " (" + tr("compute {0}").replace("{0}", c.compute) + ")" : "") +   // HERESY 1339
           (c.limit_mb ? ", " + tr("its limit {0} GB").replace("{0}", (c.limit_mb / 1024).toFixed(1)) : "") + (c.index === m.studio && (m.cards || []).length > 1 ? " · " + tr("the Studio's") : "");
@@ -7052,10 +7326,16 @@
       lines.push("· " + (plan.painter ? tr("artwork: {0}").replace("{0}", tr(PAINTERS[plan.painter])) + (plan.ready[plan.painter] ? "" : ", " + tr("once fetched (Engine → Models and LoRAs)"))
                                     : plan.painterWhy ? tr("artwork: {0}").replace("{0}", tr(plan.painterWhy))   // HERESY 3114
                                     : tr("artwork: no painter fits on this machine yet (Qwen-Image 2512 Q4 wants a card of 6 GB, streamed from 32 GB of RAM)")));
-      var text = tr("The machine, as the Studio found it") + "\n\n" + cards.join("\n") + "\n\n" + tr("What suits it:") + "\n" + lines.join("\n") +
-        "\n\n" + tr("Engine → Compute and Engine → Artwork keep them yours to change; «Scan the machine» there asks again.");
-      return window.HeresyDialog.confirm(text, { ok: "Set them", cancel: "Not now" }).then(function (yes) {
+      // HERESY 3563: the recommendation first and large, what the scan read and sets under a fold
+      var adv = modelAdvice(m, true), p = function (t) { return "<p>" + t.split("\n").map(escape).join("<br>") + "</p>"; };
+      var html = '<div class="wt-rec is-first"><div class="wt-rec-for">' + escape(tr("For your {0}, {1} GB").replace("{0}", adv.card).replace("{1}", adv.gib.toFixed(1))) + '</div><div class="wt-rec-model" translate="no">' + escape(modelLabel(adv.model)) + "</div>" +
+        adviceWords(adv).map(function (w) { return '<p class="wt-rec-say">' + escape(w) + "</p>"; }).join("") +
+        (adv.listed || adv.using ? "" : '<p class="wt-rec-say">' + escape(tr("It is not here yet: Engine → Models and LoRAs fetches it with one button.")) + "</p>") + "</div>" +
+        '<details class="wt-rec-more"' + (asked ? " open" : "") + "><summary>" + escape(tr("What the Studio read and sets")) + "</summary>" + p(cards.join("\n")) + p(tr("What suits it:") + "\n" + lines.join("\n")) +
+        p(tr("Engine → Compute and Engine → Artwork keep them yours to change; «Scan the machine» there asks again.")) + "</details>";
+      return window.HeresyDialog.confirm(tr("The machine, as the Studio found it"), { html: html, ok: "Set them", cancel: "Not now" }).then(function (yes) {
         store(MACHINE_KEY, JSON.stringify({ at: Math.round(Date.now() / 1000), card: plan.card.name, gib: +plan.gib.toFixed(1), model: plan.model, painter: plan.painter, set: !!yes }));
+        if (yes && !asked && !adv.listed && !adv.using && window.ruachOpenEngineAt) window.ruachOpenEngineAt("models");   // HERESY 3563: where its button is
         if (!yes) return plan;
         var cur = STATE.settings || {}, change = {};
         if (plan.model && plan.model !== cur.model) change.model = plan.model;
@@ -7254,8 +7534,8 @@
       });
     });
   }
-  window.addEventListener("ruach-lang", function () { if (ACCESS.a) paintAccess(ACCESS.a); });   // HERESY 2525 (audit №14): said again in the new language
-  function paintAccess(a) {
+  window.addEventListener("ruach-lang", function () { if (ACCESS.a) paintAccess(ACCESS.a, accessRead($("accForm"), "accMode")); });   // HERESY 2525 (audit №14): said again in the new language
+  function paintAccess(a, his) {                          // HERESY 3574: his: what he picked and wrote and has not kept, left standing
     var card = $("accessCard");
     if (!card) return;
     ACCESS.a = a;
@@ -7269,7 +7549,7 @@
     var dec = a.acknowledged ? new Date(String(a.acknowledged).replace(" ", "T")) : null, decTxt = !dec ? "" : isNaN(dec) ? String(a.acknowledged).replace("T", " ").slice(0, 16)
       : dec.toLocaleDateString(document.documentElement.lang || "en", { day: "2-digit", month: "2-digit", year: "numeric" }) + " " + dec.toLocaleTimeString(document.documentElement.lang || "en", { hour: "2-digit", minute: "2-digit" });
     $("accYou").textContent = accessYou(a) + (a.acknowledged ? " · " + tr("decided {0}").replace("{0}", decTxt) : "");
-    $("accForm").innerHTML = accessFormHtml(a, "accMode");
+    $("accForm").innerHTML = accessFormHtml(his && his.mode ? Object.assign({}, a, his) : a, "accMode");
     var notes = [];
     if (a.public) notes.push(tr("RUACH_ALLOW_PUBLIC=1 is set: the Studio answers anyone, whatever is chosen here."));
     if (!a.kept) notes.push(tr("This engine keeps no settings file, so it answers this computer and private networks; started the Studio's way (its icon or start.sh), it lets you choose."));   // HERESY 2955
@@ -7290,11 +7570,11 @@
     var v = accessRead($("accForm"), "accMode"), b = this;
     b.disabled = true;
     accessSend(v, ACCESS.a && !ACCESS.a.acknowledged ? { acknowledged: true } : null).then(function (a) {
-      if (!a) { paintAccess(ACCESS.a); return; }
+      if (!a) { paintAccess(ACCESS.a, v); return; }        // HERESY 3574: «Not now» and a refusal leave the choice and the text as he wrote them; the form
       paintAccess(a);
       toast(tr("Kept: {0}").replace("{0}", accessSay(a)), "good");
       if (accessStill(a)) toast(accessStill(a), "warn");   // HERESY 2936
-    }).catch(function (e) { toast(tr("Not kept: {0}").replace("{0}", e.message), "bad"); paintAccess(ACCESS.a); });
+    }).catch(function (e) { toast(tr("Not kept: {0}").replace("{0}", e.message), "bad"); paintAccess(ACCESS.a, v); });   // went back to private networks, and the next Keep it opened the Studio to them all
   });
   // the first start's question: a mini guide, the three choices, «My decision is a conscious one»; Later asks again at the next start
   function accessAsk(a) {
@@ -7321,14 +7601,12 @@
       accessWire(form, "accAsk", gate);
       sure.addEventListener("change", gate);
       var close = function (v) {
-        document.removeEventListener("keydown", key, true);
         back.classList.add("is-leaving");
         setTimeout(function () { back.remove(); }, 120);
         if (before && before.focus) { try { before.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
         done(v);
       };
-      var key = function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(null); } };
-      document.addEventListener("keydown", key, true);
+      RuachEsc.on(back, function () { close(null); });
       back.querySelector(".hd-no").addEventListener("click", function () { close(null); });
       yes.addEventListener("click", function () {
         var v = accessRead(form, "accAsk");
@@ -7533,11 +7811,10 @@
       var w = box.offsetWidth;
       box.style.top = Math.round(r.bottom + 6) + "px";
       box.style.left = Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))) + "px";
-      var end = function (yes) { document.removeEventListener("keydown", key, true); document.removeEventListener("pointerdown", away, true); box.remove(); done(yes); };
-      var key = function (e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(false); } };
+      var end = function (yes) { document.removeEventListener("pointerdown", away, true); box.remove(); done(yes); };
       var away = function (e) { if (!box.contains(e.target)) end(false); };
       box.addEventListener("click", function (e) { var b = e.target.closest("[data-unl]"); if (b) end(b.dataset.unl === "yes"); });
-      document.addEventListener("keydown", key, true);
+      RuachEsc.on(box, function () { end(false); });
       setTimeout(function () { document.addEventListener("pointerdown", away, true); }, 0);
       box.querySelector('[data-unl="no"]').focus();
     });
@@ -7569,7 +7846,7 @@
     if (take.eqb) return takeAudioUrl(take);           // HERESY 3476: a version B is its own FLAC
     // HERESY 1851: Engine → Defaults → the player's stream: Opus 128 from the lab for a slow line, else the engine's FLAC; 3289: or Opus 192
     var codec = listenOpus();
-    if (!take.session && codec) return "/lab/listen?codec=" + codec + "&name=" + encodeURIComponent(take.name);
+    if (!take.session && codec && !wavOnly(take)) return "/lab/listen?codec=" + codec + "&name=" + encodeURIComponent(take.name);
     return takeAudioUrl(take);
   }
   // HERESY 3289 (Viktor 06.12.2026: «OPUS 128 маловато… OPUS 192 ближе к CD качеству супротив жирному FLAC, который у меня на мобильном инете медленнее
@@ -7578,10 +7855,11 @@
     var c = recall("yue2.listenCodec");
     return (c === "opus" || c === "opus192") && !STATE.opusOff && !STATE.listenOff ? c : "";
   }
+  function wavOnly(take) { return !!(STATE.wavOnly && STATE.wavOnly[take.name]); }   // HERESY 3571: a take whose own stream would not play, the others keep theirs
   function takeAudioUrl(take) {
     if (take.session) return take.url;
     if (take.eqb) return eqbUrl(take.name, take.eqb);   // HERESY 3476
-    if (!STATE.listenOff) return "/library/listen?name=" + encodeURIComponent(take.name);
+    if (!STATE.listenOff && !wavOnly(take)) return "/library/listen?name=" + encodeURIComponent(take.name);
     return "/library/audio?name=" + encodeURIComponent(take.name);
   }
   // HERESY 3476: an equalized version B in the footer's player: the take itself with its version's file and its name after the title (heresy-autoeq.js)
@@ -7605,7 +7883,7 @@
       var take = findTake(name), a = document.createElement("a"), p = v.files[0].path;
       if (!take) return;
       a.href = c2paUrl(eqbUrl(name, { path: p }), "flac", take, p);
-      a.download = fileTitle(take) + " - EQ " + word.replace(/[\\/:*?"<>|]+/g, " ") + ".flac";
+      a.download = fileTitle(take) + " - EQ " + window.RuachFileName(word, "B") + ".flac";
       document.body.appendChild(a); a.click(); a.remove();
     },
     repaint: function () { paintLibrary(); }
@@ -7619,7 +7897,7 @@
   // "20260927-183418-last-train-home"); the server is told too, since its name beats the page's.
   function libraryNames() { return recall("yue2.dlNames") === "library"; }
   function fileTitle(take) {
-    var title = displayTitle(take).replace(/[\u0000-\u001f\u007f\\/:*?"<>|\s]+/g, " ").replace(/[\s.]+$/, "").trim();
+    var title = window.RuachFileName(displayTitle(take), take.name);   // HERESY 3571
     if (libraryNames()) {                              // HERESY 1828: the name-builder: 20261028-185457_Абба_·_иврит_·_Абрахам Фрид_v1.0.1
       var stamp = (/^(\d{8}-\d{6})/.exec(take.name) || [])[1] || "";
       var built = title.replace(/\s*·\s*/g, "_·_").replace(/\s+(v\d+(?:\.\d+)*)$/i, "_$1");
@@ -7741,6 +8019,28 @@
     return pending;
   }
 
+  // HERESY 3571: the take in hand is what the working rooms act on, so nothing that happens by itself (the player going on to the next take, a run
+  // landing) changes it while it is worked on: in the Refiner, the Artist and the Videographer, under the Section editor, and in a room looked into
+  // from one of those (the Librarian for a minute, a chain waiting in the Refiner). Everywhere else 1009 stands as it was: the passport follows the
+  // playing take. What went on meanwhile is made good when the Musician is opened: a take that landed takes its parent's place, else the passport
+  // shows the take playing now; not when a hand chose or played another take since
+  function roomWorks() { return ["post", "artist", "video"].indexOf(document.body.dataset.tab) >= 0; }
+  function handFree() {
+    if (roomWorks() || (window.HeresySectionEditor && window.HeresySectionEditor.isOpen && window.HeresySectionEditor.isOpen())) return false;
+    return (document.body.dataset.tab || "create") === "create" || !STATE.take || STATE.worked !== STATE.take.name;
+  }
+  function handChosen() { STATE.turn = null; STATE.behind = ""; STATE.worked = roomWorks() && STATE.take ? STATE.take.name : ""; }
+  function landTake(name, opts) {
+    if (handFree()) return openTake(name, opts);
+    STATE.turn = { from: STATE.take ? STATE.take.name : "", to: name, opts: opts };
+  }
+  function handCatchUp() {                              // the Musician opened
+    if (!handFree()) return;
+    var t = STATE.turn, now = STATE.take ? STATE.take.name : "", behind = !!now && STATE.behind === now, p = STATE.playerTake;
+    handChosen();
+    if (t && now === t.from && findTake(t.to)) return openTake(t.to, isPlaying() ? undefined : t.opts);
+    if (behind && p && p.name !== now) openTake(p.name);
+  }
   function openTake(name, opts) {
     var take = findTake(name);
     if (!take) return;
@@ -7749,6 +8049,7 @@
     // opens with its Style and its Lyrics folded, whatever the last one had open
     if (!STATE.take || STATE.take.name !== take.name) { cardFolds.prompt = true; cardFolds.lyrics = true; paintCardFolds(); }
     STATE.take = take;
+    handChosen();                                       // HERESY 3571
     STATE.job = null;
     STATE.stageRows = null;
     $("chain").hidden = true;
@@ -7798,12 +8099,11 @@
     $("scoreAbc").textContent = "";
     $("scoreStaff").textContent = "";
     STATE.abcRendered = "";
-    paintFromSound(take);
-    if (take.has_score) {
-      getRequest(take).then(function (req) {
-        if (STATE.take === take) renderScore(req.abc || "");
-      }).catch(function () {});
-    }
+    if (window.HeresyScore) window.HeresyScore.take("", displayTitle(take));   // HERESY 3571: the last take's score is not this one's: Markers and MIDI gave the song shown before
+    var fromSound = paintFromSound(take);
+    STATE.cardRead = !take.has_score ? fromSound : getRequest(take).then(function (req) {   // done when the card's score is here, or there is none
+      if (STATE.take === take) renderScore(req.abc || "");
+    }).catch(function () {});
 
     paintDecodeSwitch();
     paintPlayHere();
@@ -7824,6 +8124,7 @@
     if (take.seconds) eyebrow.push(clock(take.seconds) + " long");
     if (take.render_seconds && !blindHere) eyebrow.push("made in " + clock(take.render_seconds));
     $("takeEyebrow").textContent = eyebrow.map(tr).join(" · ");   // HERESY 1166
+    if (!blindHere && take.created) $("takeEyebrow").innerHTML = [whenHtml(take.created, take.name)].concat(eyebrow.slice(1).map(function (x) { return escape(tr(x)); })).join(" · ");   // HERESY 3571: «4 min ago» goes on with the cards'
     var speed = blindHere ? null : takeSpeed(take);    // HERESY 3361: the run's real time and its device beside «made in»; blind, none
     if (speed) $("takeEyebrow").insertAdjacentHTML("beforeend", " · " + speedHtml(speed, escape));
     // HERESY 1026: the take's ID, the folder name on disk; a click copies it
@@ -7962,7 +8263,8 @@
         "</dd></div>";
     };
 
-    var song = plain("Mode", MODES[take.cot] || take.cot || "—") + plain("Format", FORMAT_LABELS[take.format] || take.format || "—");
+    var brought = fromElsewhere(take);                   // HERESY 3571
+    var song = plain("Mode", brought ? "Imported" : MODES[take.cot] || take.cot || "—") + plain("Format", FORMAT_LABELS[take.format] || take.format || "—");
     // HERESY 2831: a song its floor never let end before a cap it did not ask (the window, the context): said in place of «held whole»
     if (take.floor_bound) song += plain("Limit", tr("the end not allowed before {0} (Min length {1})").replace("{0}", clock(take.floor_bound.cap)).replace("{1}", clock(take.floor_bound.floor)), "warn");
     else if (take.window_held) song += plain("Limit", tr("held whole at {0} (one window)").replace("{0}", clock(take.window_held)), "warn");   // HERESY 2509
@@ -7992,10 +8294,10 @@
     // HERESY 3186: brought in with the card another Studio put in its file (2.2.0): said, with that Studio's version
     var cardIn = req && req.imported && typeof req.imported === "object" && req.imported.card && typeof req.imported.card === "object" ? req.imported.card : null;
     if (cardIn) song += plain("Imported", tr("from another Studio: Ruach Studio {0}").replace("{0}", String(cardIn.studio || "?")));
-    var sound = plain("VAE", vaeLabel(take.vae)) + plain("Model", take.model || "—") + plain("Steps", take.steps || "—", "num");
+    var sound = plain("VAE", brought ? "—" : vaeLabel(take.vae)) + plain("Model", brought ? "—" : take.model || "—") + plain("Steps", take.steps || "—", "num");
     // HERESY 3124: the preset by the numbers and the numbers themselves, where the shape sliders' three scales were
     var preset = plain("Preset", shapes === null ? "…" : "—"), nums = "";
-    if (shapes) {
+    if (shapes && !brought) {
       var tn = takeNumbers(take, req), hit = nearestPreset(tn), off = hit ? hit.off : [];
       var nmHtml = function (p) { return "<span" + (p.own ? ' translate="no"' : "") + ">" + escape(p.name) + "</span>"; };
       // HERESY 3169: a take sung since 3156 names its preset: that name, «· changed» when a number had left it (the numbers that differ from the preset as it
@@ -8050,7 +8352,7 @@
     if (m === "reader") return [[tr("Narrator"), tr("not known here: see the model's card")]];
     if (m === "import") return [[tr("Imported"), tr("the licence of its source")]];
     var rows = [[m || "—", /^(FTW|x\d+-|\d+(\.\d+)?B\s)/i.test(m) ? tr("Ruach Studio's private model, not published") : /^(BF16|Q8_0|Q6_K|Q5_K_M)$/.test(m) ? "YuE2-3B · " + LIC_NC
-      : /^RS-(TW|FW)/.test(m) ? LIC_NCSA : /^IRA/.test(m) ? LIC_NC : tr("not known here: see the model's card")]];
+      : /^RS-(TW|FW|FTW)(-|$)/.test(m) ? LIC_NCSA : /^IRA/.test(m) ? LIC_NC : tr("not known here: see the model's card")]];
     rows.push([vaeLabel(take.vae), LIC_NC]);           // every decoder the Studio has had: Standard, Blend 0.666, VAE-RS x3 v1 and v2
     var named = {};                                    // a LoRA by the name its column gives it (its AR and NAR halves one), its licence by its folder
     (take.loras || []).forEach(function (l) {
@@ -8063,6 +8365,7 @@
     rows.push([tr("The song"), tr("M-A-P's permission for creators (16.09.2026): a creator acting on their own may publish, sell and license the song, free of charge; a company needs the licence of YuE2's authors")]);
     return rows;
   }
+  window.ruachLicenceOf = function (take) { return licenceRows(take, {}); };   // HERESY 3571: for the checks
   function licenceCol(take, labels, column) {
     var rows = licenceRows(take, labels);
     return column("Licence", '<div class="meta-rows addons lic">' + rows.map(function (r) {
@@ -8208,9 +8511,9 @@
     // партитурой. FULL SCREEN, к примеру, не работает, потому что нечего разворачивать. Туда только кнопку "Сгенерить
     // партитуру из звука"»): with no score yet the card holds that one button; the score's tools come with a score
     $("scorePanel").toggleAttribute("data-empty", !box.hidden);
-    if (box.hidden) return;
+    if (box.hidden) return Promise.resolve();
     run.textContent = ""; btn.disabled = false; btn.hidden = false;
-    fetch(soundScoreUrl(take.name)).then(function (r) { return r.status === 200 ? r.json() : null; }).then(function (d) {
+    return fetch(soundScoreUrl(take.name)).then(function (r) { return r.status === 200 ? r.json() : null; }).then(function (d) {
       if (STATE.take !== take || !d || !d.abc) return;
       $("scorePanel").removeAttribute("data-empty");
       btn.hidden = true;
@@ -8340,11 +8643,12 @@
     // HERESY 1168: a Direct take's score written from its sound (with its chords: the Full plan) goes into the form the same
     // way; the pencil shows only with a score now, so it never stands there doing nothing
     var fromSound = !take.has_score && !take.session && STATE.abcRendered;
-    if (!take.has_score && !fromSound) return Promise.resolve(false);
+    if (!take.has_score && !fromSound) { toast(tr(NO_SCORE), "bad"); return Promise.resolve(false); }   // HERESY 3571: said, not nothing
     return (fromSound ? Promise.resolve({ abc: STATE.abcRendered }) : getRequest(take)).then(function (req) {
       var cot = fromSound ? "full" : take.cot;
       $("abc").value = req.abc || "";
-      if (!fromSound && req.abc && !scoreFrom()) scoreWrittenBy(req.loras || [], "its take");   // HERESY 1327
+      if (!fromSound && req.abc && !scoreFrom()) scoreOfTake(take, req);   // HERESY 1327
+      scoreOfRecording(take.name);                     // HERESY 3584
       $("style").value = take.style;
       $("lyrics").value = take.lyrics;
       var tp = splitTitle(displayTitle(take)); setTitleParts(tp.name + " (edit)", tp.version);   // HERESY 1614
@@ -8385,10 +8689,11 @@
   });
 
   $("dlRequest").addEventListener("click", function () {
+    if (STATE.take && blindTake(STATE.take.name)) return void window.HeresyCollection.blindStop(STATE.take.name);   // HERESY 3572 (A-17): the request names the model and the adapters
     var take = STATE.take;
     if (!take) return;
     getRequest(take).then(function (req) {
-      downloadText(slug(displayTitle(take)) + ".request.json", toJSON(req, 2) + "\n", "application/json");
+      downloadText(fileTitle(take) + ".request.json", toJSON(req, 2) + "\n", "application/json");
     }).catch(function (error) { toast(error.message, "bad"); });
   });
 
@@ -8396,7 +8701,7 @@
     var take = STATE.take;
     if (!take || !take.has_score) return;
     getRequest(take).then(function (req) {
-      downloadText(slug(displayTitle(take)) + ".abc", (req.abc || "").replace(/\n?$/, "\n"), "text/plain;charset=utf-8");
+      downloadText(fileTitle(take) + ".abc", (req.abc || "").replace(/\n?$/, "\n"), "text/plain;charset=utf-8");
     }).catch(function (error) { toast(error.message, "bad"); });
   });
 
@@ -8449,7 +8754,7 @@
     // HERESY 1842 (RC3's report of 08.10.2026: «Regenerate from… с готовой секундой»): the player not on it, where its lyrics stopped being heard
     // (its timing, when it is timed: nothing is run for it here), and why
     var sung = here !== null ? Promise.resolve(null) :
-      fetch("/lab/sung?name=" + encodeURIComponent(take.name)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      fetch("/lab/sung?name=" + encodeURIComponent(take.name) + window.HeresyJobs.by(false)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     var tenth = function (t) { var m = Math.floor(t / 60), s = t - m * 60; return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1); };
     sung.then(function (sg) {
       var s = sg && sg.done === false && sg.suggest != null ? sg.suggest : null;
@@ -8538,19 +8843,19 @@
     var take = STATE.take, button = this;
     if (!take) return;
     button.disabled = true;
-    var started = Date.now(), ask = function () {
-      return fetch("/lab/textend?name=" + encodeURIComponent(take.name)).then(function (r) {
+    var started = Date.now(), ask = function (first) {
+      return fetch("/lab/textend?name=" + encodeURIComponent(take.name) + window.HeresyJobs.by(first)).then(function (r) {
         return r.json().then(function (b) {
           if (r.status === 202) {
             button.querySelector(".tl-name").textContent = "Listening\u2026 " + Math.round((Date.now() - started) / 1000) + " s";
-            return new Promise(function (res) { setTimeout(res, 2500); }).then(ask);
+            return new Promise(function (res) { setTimeout(res, 2500); }).then(function () { return ask(false); });
           }
           if (!r.ok) throw new Error(b.error || r.status);
           return b;
         });
       });
     };
-    ask().then(function (r) {
+    ask(true).then(function (r) {
       if (!r.text_end) throw new Error("No line of the text was heard in this take");
       if (r.confident === false) throw new Error("Where the text ends cannot be told with confidence here (" + r.heard + " of " + r.units +
         " lines heard in order, the last at line " + r.last_unit + "): nothing trimmed. Whisper hears some languages badly.");
@@ -8563,7 +8868,7 @@
         return replayTake(take, { semantic_tokens: toks.slice(0, r.keep_frames).join(","), duration: r.keep_frames / FRAME_RATE }, "Trimmed to the text");
         }).then(function () { toast("Rendering " + displayTitle(take) + " cut at " + clock(r.keep_seconds) + "\u2026"); });
       });
-    }).catch(function (error) { toast(error.message, "bad"); })
+    }).catch(function (error) { if (window.HeresyJobs.byHand(error)) toast(tr("Stopped")); else toast(error.message, "bad"); })
       .then(function () { button.disabled = false; button.querySelector(".tl-name").textContent = "Trim to the text"; });   // HERESY 3485: its drawing stays
   });
 
@@ -8672,8 +8977,15 @@
       p.name = p.name.join(" · ") || "Start";
       p.end = j < parts.length - 1 ? parts[j + 1].t : Math.max(total, +seconds || 0);   // the last runs to the take's end (its tail)
     });
+    // HERESY 3571: with the take's own length known, only what it really sings: a section planned past its end (the model stopped before it, or the
+    // length asked cut it) is left out, the last cut at its end. Repeat and Insert had this rule; Crop and Remove offered a nine-second take's 3:56
+    if (+seconds > 0) {
+      parts = parts.filter(function (p) { return p.t < +seconds - 0.5; });
+      parts.forEach(function (p) { p.end = Math.min(p.end, +seconds); });
+    }
     return { head: lines.slice(0, 8), parts: parts, bpm: score.bpm };
   }
+  var ONE_SUNG = "The take sings one section only, its score was planned longer: nothing to cut by sections";   // HERESY 3571
   function scoreKeep(sp, keep) {                      // the score of the parts kept, or "" when it would not parse
     var abc = sp.head.concat([].concat.apply([], sp.parts.filter(function (p, j) { return keep[j]; }).map(function (p) { return p.lines; }))).join("\n") + "\n";
     try { window.HeresyAbc.parse(abc); return abc; } catch (e) { return ""; }
@@ -8681,7 +8993,7 @@
   function editTake(take, body, said) {
     return post("/lab/take/edit", Object.assign({ name: take.name }, body)).then(function (r) {
       toast(said + ": " + r.title + " · " + clock(r.seconds), "good");
-      return refreshLibrary().then(function () { openTake(r.name); });
+      return refreshLibrary().then(function () { landTake(r.name); });
     });
   }
   // HERESY 1729: the take's own wave for an edit dialog (its peaks as the player has them, else the lab's), its seconds, and the marks' words
@@ -8696,7 +9008,7 @@
     return editScore(take).then(function (abc) {
       if (!abc) throw new Error("This take has no score to find its sections by: Transcribe this take writes one from its sound");
       var sp = scoreParts(abc, take.seconds);
-      if (sp.parts.length < 2) throw new Error("Its score has one section only: nothing to " + (what === "crop" ? "crop" : "take out") + " by sections");
+      if (sp.parts.length < 2) throw new Error(scoreParts(abc, 0).parts.length > 1 ? tr(ONE_SUNG) : "Its score has one section only: nothing to " + (what === "crop" ? "crop" : "take out") + " by sections");
       var groups = [{ label: what === "crop" ? "The sections to keep (from the first ticked to the last)" : "The sections to take out",
         items: sp.parts.map(function (p, j) { return { value: String(j), label: p.name, raw: true, note: clock(p.t) + "–" + clock(p.end) }; }) }];   // HERESY 1732: a tag, never translated
       var left = function (vals) {
@@ -8789,10 +9101,7 @@
   function arrangePick(take, what) {                  // {spans, abc, title} for the lab, or a refusal (null: put away)
     return editScore(take).then(function (abc) {
       if (!abc) throw new Error("This take has no score to find its sections by: Transcribe this take writes one from its sound");
-      var sp = scoreParts(abc, take.seconds), len = +take.seconds || Infinity;
-      // the parts the take really sings: a section planned past its end (the model stopped before it) is left out, the last cut at its end
-      sp.parts = sp.parts.filter(function (p) { return p.t < len - 0.5; });
-      sp.parts.forEach(function (p) { p.end = Math.min(p.end, len); });
+      var sp = scoreParts(abc, take.seconds);          // the parts the take really sings (HERESY 3571: scoreParts' own rule)
       var rows = sp.parts.map(function (p, j) { return { value: String(j), label: p.name, raw: true, note: clock(p.t) + "–" + clock(p.end) }; });   // HERESY 1732: a tag
       var done = function (order, title) {
         return { spans: order.map(function (j) { return [sp.parts[j].t, sp.parts[j].end]; }), abc: arrangeAbc(sp, order), title: displayTitle(take) + " · " + title };
@@ -8811,7 +9120,7 @@
           return done(order, sp.parts.slice(a, b + 1).map(function (p) { return p.name; }).join(", ") + " twice");
         });
       }
-      if (sp.parts.length < 2) throw new Error("Its score has one section only: nothing to arrange by sections");
+      if (sp.parts.length < 2) throw new Error(scoreParts(abc, 0).parts.length > 1 ? tr(ONE_SUNG) : "Its score has one section only: nothing to arrange by sections");
       return window.HeresyDialog.choose("Insert a part\n\n" + displayTitle(take) + ": which section goes in once more?", rows.map(function (r) { return Object.assign({ words: false }, r); }),
         { cancel: "Cancel", wave: Object.assign(waveFor(take), { forItem: function (v) { var q = sp.parts[+v]; return q ? [waveMark(q.t, q.end, "donor", "copied")] : []; } }) }).then(function (v) {   // HERESY 1729
         if (v === null || v === undefined) throw null;
@@ -8902,7 +9211,7 @@
   $("lyricsTxt").addEventListener("click", function () {
     var take = STATE.take;
     if (!take || !take.lyrics) return toast("Open a take first", "bad");
-    downloadText(slug(displayTitle(take)) + ".lyrics.txt", take.lyrics, "text/plain;charset=utf-8");
+    downloadText(fileTitle(take) + ".lyrics.txt", take.lyrics, "text/plain;charset=utf-8");
   });
 
   $("lyricsJson").addEventListener("click", function () {
@@ -8911,7 +9220,7 @@
     var doc = { schema: "song-lyrics-v1", title: displayTitle(take), style: take.style, lyrics: take.lyrics,
                 take: take.name, seed: seedText(take.lm_seed), sound_seed: seedText(take.seed), score_seed: seedText((STATE.requests[take.name] || {}).abc_seed),
                 sections: lyricSections(take.lyrics), timing: null };
-    downloadText(slug(displayTitle(take)) + ".song.json", JSON.stringify(doc, null, 2) + "\n", "application/json");
+    downloadText(fileTitle(take) + ".song.json", JSON.stringify(doc, null, 2) + "\n", "application/json");
   });
 
   /* ------------------------------------------- take family: VAEs and sounds */
@@ -8987,26 +9296,39 @@
     if (twin) return '<button type="button" class="chip" data-play-take="' + escape(twin.name) + '" aria-pressed="false" data-tip="' + escape("Play this version\n" + repo) + '">' + label + "</button>";
     if (DEC256[take.name]) return '<button type="button" class="chip ghosted" disabled>Rendering ' + label + "\u2026</button>";
     return '<button type="button" class="chip ghosted" data-add-vae256="' + escape(take.name) + '" data-tip="' +
-      escape("Decode this take again with this VAE: its own sound, another decoder, in seconds\n" + repo) + '">+ ' + label + "</button>";
+      escape(tr("Decode this take again with this VAE: its own sound, another decoder, in seconds") + "\n" + tr("The 256 chain, beside RS x3 v2: a little more noise between the notes, more of the middle, less of the bass and the highs") + "\n" + repo) + '">+ ' + label + "</button>";
   }
-  // HERESY 3437: the chain the Studio's decoder on an NVIDIA card. Its weights not here: offered once (the part «extras», Engine → Models' own fetch, which
-  // brings x3 v2 too, the processor's). Here: every new take decoded by it as it lands (auto), its version opened in the take's place once made
-  function chainAuto() { return !!(STATE.vae256 && STATE.vae256Info && STATE.vae256Info.cuda) && recall("yue2.chainAuto") !== "off"; }
-  function chainOffer() {
-    var d = STATE.vae256Info;
-    if (!d || d.ok || !d.cuda || LLM_SCOPE || recall("yue2.chainOffered") === "1") return;
-    store("yue2.chainOffered", "1");
-    toast(tr("The 256 chain (U1 + D256) is the Studio's decoder on an NVIDIA card from 2.2.0: cleaner and brighter, without the 150 Hz frame hum. Its weights (0.85 GB) are not here yet."), "good",
-      { label: tr("Fetch them"), fn: function () {
-        api("/lab/weights/fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ part: "extras" }) })
-          .then(function () { toast(tr("Fetching the 256 chain: Engine → Models shows how far it is")); }, function (e) { toast(e.message, "bad"); });
-      } });
+  // HERESY 3597 (Viktor 31.12.2026: «Делай/возвращай x3 v2 как декодер по умолчанию»; beside it the chain is noisier between the notes, fuller in the
+  // middle, thinner in the bass and the highs): the engine's x3 v2 decodes the songs, on every card. The chain (3437, the default on an NVIDIA card from
+  // 2.2.0 to 2.2.3) decodes the new takes only where it is chosen, in a VAE list or the take's menu: yue2.chainAuto «on»
+  function chainAuto() { return chainHere() && recall("yue2.chainAuto") === "on"; }
+  // Said once each. x3 v2 not here (an update that fetched nothing): what sings meanwhile, and its fetch, 0.8 GB (the part «decoder»). The chain
+  // decoded here before and nobody can say whether it was chosen (it was kept as no word at all): it has stopped, and one button keeps it
+  function decoderSays() {
+    if (LLM_SCOPE || !STATE.vaesAll) return;
+    var has = function (n) { return STATE.vaesAll.some(function (v) { return v.name === n; }); };
+    if (!has("rs-x3-v2") && STATE.vaesAll.some(function (v) { return /^rs-x3-/.test(v.name); }) && !recall("yue2.vae") && recall("yue2.x3v2Offered") !== "1") {
+      store("yue2.x3v2Offered", "1");
+      toast(tr("RS x3 v2, the Studio's decoder, is not here yet (0.8 GB): songs are decoded by {0} until it comes.").replace("{0}", vaeLabel(STATE.defaultVae)), "good",
+        { label: tr("Fetch it"), fn: function () {
+          api("/lab/weights/fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ part: "decoder" }) })
+            .then(function () { toast(tr("Fetching RS x3 v2: Engine → Models shows how far it is")); }, function (e) { toast(e.message, "bad"); });
+        } });
+    }
+    if (chainHere() && recall("yue2.chainAuto") === null && recall("yue2.chainStopped") !== "1" && STATE.takes.some(function (t) { return t.vae === STATE.vae256.name; })) {
+      store("yue2.chainStopped", "1");
+      toast(tr("From 2.2.4 the 256 chain no longer decodes new songs by itself: {0} does, as the engine sings them. The chain stays in the VAE list.").replace("{0}", vaeLabel(selectedVae())), "good",
+        { label: tr("Keep the 256 chain"), fn: function () { store("yue2.chainAuto", "on"); syncVaePick(); } });
+    }
   }
+  window.addEventListener("ruach-library", decoderSays);
   // HERESY 3533: the chain that could not decode a new song said it in the browser's console alone. Said on the page, once for a reason until a song goes
   // through again; where the lab offers a way (the processor, a wait for a card), the toast's button asks it
   var CHAIN_SAID = "";
   function chainWhy(e) { var b = e.busy; return b ? tr(b.small ? "the card is too small for it" : b.ranout ? "the card ran out of memory" : "the cards are busy") : e.message; }
   function chainFailed(take, auto, e) {
+    // HERESY 3573: stopped by a hand: no failure, and no reason to keep quiet about the next one
+    if (window.HeresyJobs.byHand(e)) return toast(tr("The 256 decode of \u201c{0}\u201d is stopped: the song stays in the decoder it was sung with").replace("{0}", displayTitle(take)));
     var ways = e.busy && window.HeresyDialog && window.HeresyDialog.cardsBusy ? function () {
       window.HeresyDialog.cardsBusy(e.busy).then(function (hw) { if (hw) decode256(take, auto, hw); });
     } : null;
@@ -9022,22 +9344,22 @@
     DEC256[take.name] = true;
     paintDecodeSwitch();
     if (!auto) toast("Decoding " + displayTitle(take) + " with the " + STATE.vae256.label + " VAE…");
-    var ask = function () {
-      return fetch("/lab/decode256?name=" + encodeURIComponent(take.name) + (hw ? "&hw=" + hw : "")).then(function (r) { return r.json().then(function (d) { return { code: r.status, d: d || {} }; }); });
+    var ask = function (first) {
+      return fetch("/lab/decode256?name=" + encodeURIComponent(take.name) + (hw ? "&hw=" + hw : "") + window.HeresyJobs.by(first, auto && !hw)).then(function (r) { return r.json().then(function (d) { return { code: r.status, d: d || {} }; }); });
     };
-    var loop = function () {
-      return ask().then(function (x) {
+    var loop = function (first) {
+      return ask(first).then(function (x) {
         if (x.code === 200 && x.d.status === "done") return refreshLibrary().then(function () {
           delete DEC256[take.name]; paintDecodeSwitch();
           CHAIN_SAID = "";                              // HERESY 3533
           var v = take.name.slice(0, 190) + "-rs256";   // HERESY 3437: the chain's version in the take's place, when that take is the one open
-          if (auto && STATE.take && STATE.take.name === take.name && findTake(v)) openTake(v, { keep: true });
+          if (auto && STATE.take && STATE.take.name === take.name && findTake(v)) landTake(v, { keep: true });
         });
         if (x.code >= 400 || x.d.status === "failed") { var err = new Error(x.d.error || ("HTTP " + x.code)); err.busy = x.d.busy; throw err; }
-        return new Promise(function (res) { setTimeout(res, 3000); }).then(loop);
+        return new Promise(function (res) { setTimeout(res, 3000); }).then(function () { return loop(false); });
       });
     };
-    loop().catch(function (e) { delete DEC256[take.name]; paintDecodeSwitch(); chainFailed(take, auto, e); });   // HERESY 3533
+    loop(true).catch(function (e) { delete DEC256[take.name]; paintDecodeSwitch(); chainFailed(take, auto, e); });   // HERESY 3533
   }
 
   window.ruachDecode256 = decode256;                   // HERESY 3533: for the checks
@@ -9376,8 +9698,8 @@
     }
     input.addEventListener("keydown", function (event) {
       if (event.key === "Enter") { event.preventDefault(); finish(true); }
-      if (event.key === "Escape") { event.preventDefault(); finish(false); }
     });
+    RuachEsc.on(input, function () { finish(false); });
     input.addEventListener("blur", function () { finish(true); });
   }
 
@@ -9547,7 +9869,7 @@
       paintCoverTakes();
       refreshLibrary().catch(function () {});
       var said = "Moved to the trash: " + moved.length;   // what stayed, HC.trash says itself with the lab's reasons (HERESY 2130: saidProtected, saidSkipped, the locked ones)
-      if (moved.length && HC.undoable && HC.untrash) HC.undoable(said, HC.untrash(moved)); else toast(said, moved.length ? "good" : "bad");
+      if (moved.length && HC.undoable && HC.untrash) HC.undoable(said, HC.untrash(res.d)); else toast(said, moved.length ? "good" : "bad");
     }).catch(function (error) { toast("Nothing went to the trash: " + error.message, "bad"); });
   });
 
@@ -9591,8 +9913,8 @@
 
   // HERESY 2044b (Viktor 04.11.2026: «Когда мышкой как-то зацепишь какой-то DOM элемент, появляется фрейм с бордюрной обводкой… вылечить глобально?»):
   // the focus ring is the keyboard's: a pointer's touch puts it away (html.by-pointer), Tab brings it back
-  document.addEventListener("pointerdown", function () { document.documentElement.classList.add("by-pointer"); }, true);
-  document.addEventListener("keydown", function (e) { if (e.key === "Tab") document.documentElement.classList.remove("by-pointer"); }, true);
+  RuachEsc.always("pointerdown", function () { document.documentElement.classList.add("by-pointer"); });
+  RuachEsc.always("keydown", function (e) { if (e.key === "Tab") document.documentElement.classList.remove("by-pointer"); });
   var audio = $("audio");
   var pendingSeek = null;   // the A/B switch's "same bar" handler, while its file loads
 
@@ -9726,6 +10048,7 @@
   }
   function playNow(take) {
     if (!take) return;
+    if (!STATE.playerTake || STATE.playerTake.name !== take.name) STATE.behind = "";   // HERESY 3571: another take played by hand: the passport no longer runs after it
     keepRun(take);                                       // HERESY 2908: the order this run goes on in, as the list stands now
     loadPlayer(take, false);
     audio.play().catch(playRefused);
@@ -9758,7 +10081,10 @@
     else audio.pause();
   }
 
-  $("playBtn").addEventListener("click", togglePlay);
+  $("playBtn").addEventListener("click", function () {
+    if ($("playbar").classList.contains("is-empty") && !STATE.take) return toast("Choose a take first");   // HERESY 3570: it was dead and silent
+    togglePlay();
+  });
   // HERESY 1258 (Viktor 08.10.2026: «Плеер при F5 не держит последний трек и его позицию. Ты фиксил, но не работает как
   // ожидалось»): F5 in the Librarian reads the list again and never stopped the music, but elsewhere a reload is a reload
   // (1202 asks first), and the player kept nothing of itself. Now its take, its place and whether it played are kept in this
@@ -10040,8 +10366,12 @@
     p.then(clear, clear);
     return p;
   }
+  var artsNo = 0, artsGot = 0;                          // an older question answered late never takes a newer answer away (31.12.2026: a cover just drawn was gone for twenty seconds)
   function artsAsk(fresh) {
+    var no = ++artsNo;
     return api("/lab/arts" + (fresh ? "?fresh=1" : "")).then(function (d) {
+      if (no < artsGot) return;
+      artsGot = no;
       var arts = (d && d.arts) || {}, unseen = (d && d.unseen) || [], credits = (d && d.credits) || {};
       var seen = JSON.stringify([arts, unseen, credits]);
       if (seen === artsSeen) return;
@@ -10128,13 +10458,12 @@
       if (before && before.focus) { try { before.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
     }
     function key(e) {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-      else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.ctrlKey && !e.altKey) {
+      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); e.stopPropagation();
         if (list.length > 1) step(e.key === "ArrowRight" ? 1 : -1);
       }
     }
-    document.addEventListener("keydown", key, true);
+    document.addEventListener("keydown", key, true); RuachEsc.on(back, function () { close(); });
     audio.addEventListener("play", paintPlay); audio.addEventListener("pause", paintPlay);
     back.addEventListener("click", function (e) {
       if (e.target === back || e.target.closest(".art-close")) return close();
@@ -10217,7 +10546,7 @@
     var painter = recall("yue2.artPainter") || "";      // HERESY 1167: Engine → Artwork; empty: by the cards
     var ask = function (first) {
       return api("/lab/art/draw?name=" + encodeURIComponent(name) + (first && again ? "&again=1" : "") +
-                 (first && painter ? "&painter=" + encodeURIComponent(painter) : "")).then(function (d) {
+                 (first && painter ? "&painter=" + encodeURIComponent(painter) : "") + window.HeresyJobs.by(first)).then(function (d) {
         if (d && (d.status === "queued" || d.status === "running")) {
           if (d.status === "queued" && d.waiting && ARTING[name] !== "wait") {
             ARTING[name] = "wait";
@@ -10234,7 +10563,8 @@
     return ask(true).then(function (d) {
       return refreshArts(true).then(function () { if (!quiet) toast("Artwork for “" + title + "” is ready"); return d; });
     }).catch(function (e) {
-      toast("No artwork: " + String(e.message).replace(/^no artwork:\s*/i, ""), "bad");   // HERESY 1297: the lab's error begins so too
+      if (window.HeresyJobs.byHand(e)) toast(tr("Stopped"));   // HERESY 3573
+      else toast("No artwork: " + String(e.message).replace(/^no artwork:\s*/i, ""), "bad");   // HERESY 1297: the lab's error begins so too
       // HERESY 1297: a refusal (400: no card here can hold the painter) is said once; artMany stops there
       return { status: "failed", error: e.message, refused: e.status === 400 };
     }).then(function (d) { delete ARTING[name]; return d; });
@@ -10402,7 +10732,7 @@
       if (dir > 0 ? v > now + 1e-6 && (next === now || v < next) : v < now - 1e-6 && (next === now || v > next)) next = v;
     });
     setSpeed(next);
-    if (!sel.getClientRects().length && sel.selectedIndex >= 0) toast("Playback speed: " + sel.options[sel.selectedIndex].textContent);
+    if (!(sel.nextElementSibling.matches(".hc-box") ? sel.nextElementSibling : sel).getClientRects().length && sel.selectedIndex >= 0) toast("Playback speed: " + sel.options[sel.selectedIndex].textContent);
   }
   audio.addEventListener("loadedmetadata", function () { if (audio.playbackRate !== audio.defaultPlaybackRate) audio.playbackRate = audio.defaultPlaybackRate; });
   // The play button's glyph, its state (the DMM theme draws icons from it) and its label for screen readers
@@ -10474,7 +10804,7 @@
     if (STATE.playerTake && PP.name === STATE.playerTake.name) ppKeep(STATE.playerTake, Infinity);   // HERESY 1852: played to its end, it starts anew
     paintPlayButton(false); markPlaying();
     if (repeatMode() === "one") { audio.currentTime = 0; audio.play().catch(function () {}); return; }   // HERESY 1106
-    if (playOn() || repeatMode() === "all" || STATE.playZone === "playlist") stepTake(1);   // HERESY 1731: a playlist plays on
+    if (playOn() || repeatMode() === "all" || STATE.playZone === "playlist") stepTake(1, true);   // HERESY 1731: a playlist plays on
   });
 
   // HERESY 1009: the takes in the order the list shows them, newest on top: "next"
@@ -10511,7 +10841,7 @@
     for (var k = at + dir; k >= 0 && k < run.names.length; k += dir) if (now[run.names[k]]) return run.names[k];
     return null;                                         // the end of the kept order
   }
-  function stepTake(dir) {
+  function stepTake(dir, itself) {                    // itself: the player went on alone, no hand pressed ⏭
     var names = listOrder(), from = STATE.playerTake ? names.indexOf(STATE.playerTake.name) : -1;
     var name = from < 0 ? (dir > 0 ? names[0] : null) : names[from + dir];
     var kept = STATE.playZone === "playlist" ? undefined : runNeighbour(names, dir);   // HERESY 2908
@@ -10527,7 +10857,10 @@
     STATE.stepping = true;                               // HERESY 2911: from 0:00
     try { loadPlayer(take, false); } finally { STATE.stepping = false; }
     audio.play().catch(playRefused);                   // HERESY 1361: a refusal on the way to the next take is said, not swallowed
-    if (follow) openTake(take.name);
+    // HERESY 3571: never under a room that works on it; left behind there, it follows again (1009) from the first room that does not
+    var behind = !!STATE.take && STATE.behind === STATE.take.name;
+    if ((follow && !itself) || ((follow || behind) && handFree())) openTake(take.name);
+    else if (follow) STATE.behind = STATE.take.name;
   }
   function playOn() { return recall("yue2.playOn") !== "off"; }
 
@@ -11084,7 +11417,7 @@
       });
       if (!String(take.lyrics || "").trim() || !HC || !HC.sungMark) return;
       (function poll(run, n) {
-        fetch("/lab/sung?name=" + encodeURIComponent(name) + (run ? "&run=1" + (asked ? "" : "&auto=1") : "")).then(function (r) {
+        fetch("/lab/sung?name=" + encodeURIComponent(name) + (run ? "&run=1" + (asked ? "" : "&auto=1") : "") + window.HeresyJobs.by(run, !asked)).then(function (r) {
           return r.json().then(function (b) { return { ok: r.ok || r.status === 202, b: b }; });
         }).then(function (x) {
           if (!x.ok || x.b.skipped) return;              // a timing that failed, or no card with room: its button stays for it
@@ -11108,11 +11441,11 @@
   function wordsOf(name) {                               // the lab's word on a take's lines: {lines, heard, lost, again, done}, or null when there is none
     return new Promise(function (tell) {
       (function ask(run, n, whole) {
-        fetch("/lab/sung?name=" + encodeURIComponent(name) + (run ? "&run=1" + (whole ? "" : "&auto=1") : "")).then(function (r) {
+        fetch("/lab/sung?name=" + encodeURIComponent(name) + (run ? "&run=1" + (whole ? "" : "&auto=1") : "") + window.HeresyJobs.by(run, true)).then(function (r) {
           return r.json().then(function (b) { return { ok: r.ok || r.status === 202, b: b }; });
         }).then(function (x) {
           if (!x.ok) return tell(null);
-          if (x.b.skipped) return whole || STATE.jobs.some(function (j) { return isLive(j); }) ? tell(null) : ask(true, 0, true);   // no card with room beside the resting engine: as its button does, when nothing waits to be sung
+          if (x.b.skipped) return whole || STATE.jobs.some(isLiveVisible) ? tell(null) : ask(true, 0, true);   // no card with room beside the resting engine: as its button does, when nothing waits to be sung
           if (x.b.timed === false) return n < 400 ? void setTimeout(function () { ask(false, n + 1, whole); }, 2500) : tell(null);
           tell(x.b);
         }).catch(function () { tell(null); });
@@ -11200,7 +11533,9 @@
       if (r) { store(r.dataset.def, r.value === r.dataset.defIs ? null : r.value); applyLookDefaults(); }
     });
     $("defaultsReset").addEventListener("click", function () {
-      ["yue2.seekBtn", "yue2.seekKey", "yue2.seekKeyShift", "yue2.holdStart", "yue2.clickPlay", "yue2.playNew", "yue2.tailGuard", "yue2.singAgain", "yue2.voiceGuard", "yue2.dblPlay", "yue2.samplingExpert", "yue2.showDisliked", "yue2.pbRest", "yue2.tips", "yue2.hintLines", "yue2.infoDots", "yue2.sysbar", "yue2.keyHints", "yue2.vaesActive", "yue2.waitAsk", "yue2.liveSpectrum", "yue2.daw.next", "yue2.takeCards", "yue2.cmpOne", "yue2.guidedTour", "yue2.trBaseRemember"].forEach(function (k) { store(k, null); });   // HERESY 3172: the DAW's next features off again; 3186: the take cards
+      // HERESY 3574 (A-53: a list kept by hand, five switches behind the card): whatever the card itself sets, and the decoders offered (2307), which it draws
+      Array.prototype.map.call(document.querySelectorAll("#defaultsCard [data-def], #defaultsCard [data-def-check]"), function (el) { return el.dataset.def || el.dataset.defCheck; })
+        .concat("yue2.vaesActive").forEach(function (k) { store(k, null); });
       defaultsChanged();
       refreshVaeChoices();                          // HERESY 2307
       if (window.HeresySysBar) window.HeresySysBar.apply();   // HERESY 2299
@@ -11225,16 +11560,17 @@
     var card = $("defaultsCard");
     if (!card || !card.offsetWidth) return;              // hidden: measured when it shows (its heading's size changes)
     var sels = Array.prototype.slice.call(card.querySelectorAll(".look-parts select"));
+    var face = function (s) { return s.matches(".hc-src") && s.nextElementSibling && s.nextElementSibling.querySelector(".hc-pick") || s; };   // HERESY 3570: the button that stands for it
     var cv = defaultsCols.cv || (defaultsCols.cv = document.createElement("canvas").getContext("2d"));
     var need = sels.map(function (s) {
-      var cs = getComputedStyle(s), w = 0;
+      var cs = getComputedStyle(face(s)), w = 0;
       cv.font = cs.font || cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
       if ("letterSpacing" in cv) cv.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
       Array.prototype.forEach.call(s.options, function (o) { w = Math.max(w, cv.measureText(o.text).width); });
       return w;
     });
     function defRoom(s, i) {                             // the room for the words less the longest option's (negative: cut); null for a select not laid out
-      var cs = getComputedStyle(s), r = s.getBoundingClientRect().width;
+      var cs = getComputedStyle(face(s)), r = face(s).getBoundingClientRect().width;
       if (!r) return null;
       return r - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) + 0.5 - need[i];
     }
@@ -11244,7 +11580,7 @@
     function defBalance() {                              // HERESY 3394: two columns, the line moved where one column's choice is cut and the other's spare it
       var d = sels.map(defRoom), lack = [0, 0], spare = [Infinity, Infinity], give = 0;
       var capped = sels.map(function (s, i) {            // wider than its field's 34em: cut in any column, it asks for no room
-        var f = s.closest(".field"), cs = getComputedStyle(s), cap = f ? parseFloat(getComputedStyle(f).maxWidth) : NaN;
+        var f = s.closest(".field"), cs = getComputedStyle(face(s)), cap = f ? parseFloat(getComputedStyle(f).maxWidth) : NaN;
         return need[i] + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) > cap;
       });
       sels.forEach(function (s, i) {
@@ -11380,7 +11716,7 @@
   }
   audio.addEventListener("error", function () {
     var src = audio.getAttribute("src") || "", t0 = Date.now(), lab = 0, waited = false, net = !!audio.error && audio.error.code === 2, wanted = playWanted;
-    if (!/^\/(?:lab|library)\//.test(src) || t0 - (CUT_BACK[src] || 0) < 60000) { playerFailed(wanted); return; }
+    if (!/^\/(?:lab|library)\//.test(src) || t0 - (CUT_BACK[src] || 0) < 60000) { playerFailed(wanted, 0); return; }
     var at = LIFT.pend ? LIFT.pend.at : audio.currentTime, go = LIFT.pend ? LIFT.pend.go : wanted;
     (function ask() {
       streamAnswer(src).then(function (st) {
@@ -11388,7 +11724,7 @@
         var away = st === 0 || st === 502 || st === 503 || st === 504;
         lab = away && st ? lab || Date.now() : 0;
         if (away && Date.now() - t0 < 90000 && !(lab && Date.now() - lab > 15000)) { waited = true; setTimeout(ask, 2000); return; }
-        if (away || st >= 400 || !(waited || net)) { playerFailed(wanted); return; }
+        if (away || st >= 400 || !(waited || net)) { playerFailed(wanted, st); return; }
         CUT_BACK[src] = Date.now();
         audio.src = src;
         audio.addEventListener("loadedmetadata", function () { try { if (at > 0) audio.currentTime = at; } catch (e) { /* not seekable yet */ } if (go) realPlay().catch(playRefused); }, { once: true });
@@ -11396,7 +11732,10 @@
     })();
   });
   // wanted: playWanted as the error came (a pause may be heard after it, while the address is asked)
-  function playerFailed(wanted) {                      // HERESY 1053: an older server, no FLAC: the WAV, as before
+  // st: what the address answers now (0: not asked). HERESY 3571: a stream refused is read as «this Studio has no such road» only when the take's own
+  // file does answer; a take whose sound is gone from the disk says so and changes nothing for the others (it turned the whole session to WAV),
+  // and a stream that answers and does not play is that take's own trouble: it alone plays its file
+  function playerFailed(wanted, st) {                  // HERESY 1053: an older server, no FLAC: the WAV, as before
     var lc = liftOf(audio.getAttribute("src") || "");
     if (lc) {                                          // HERESY 2835: its lifted copy would not play: the take's own file, and why
       var lat = LIFT.pend ? LIFT.pend.at : audio.currentTime, lgo = LIFT.pend ? LIFT.pend.go : wanted;
@@ -11418,7 +11757,22 @@
     }
     var src = audio.getAttribute("src") || "";
     if (/^blob:/.test(src)) src = audio.dataset.url || "";   // HERESY 1746: what failed is the element's own src; a held take's blob is its address
-    if (src.indexOf("/lab/listen?") === 0 && STATE.playerTake && !STATE.opusOff) {   // HERESY 1851: no Opus from the lab: the FLAC, as before
+    var pt = STATE.playerTake;
+    if (!pt || pt.session || pt.eqb || !/^\/(?:lab\/listen|library\/listen|library\/audio)\?/.test(src)) return;
+    var was = audio.getAttribute("src");
+    streamAnswer(wavUrl(pt)).then(function (own) {
+      if (STATE.playerTake !== pt || audio.getAttribute("src") !== was) return;   // another take, or another way, since
+      if (own >= 400 && own < 502) {
+        toastWhy(tr("“{0}” does not play").replace("{0}", displayTitle(pt)), tr("Its sound is not in the library's folder: the file was moved or deleted. The other takes play as before."), "bad");
+        paintPlayButton(false); markPlaying();
+        return;
+      }
+      if (src.indexOf("/library/audio?") !== 0) streamFailed(src, wanted, st >= 200 && st < 300);
+    });
+  }
+  function streamFailed(src, wanted, mine) {           // mine: the address answers, so the fault is this take's stream, not the road
+    if (mine) { STATE.wavOnly = STATE.wavOnly || {}; STATE.wavOnly[STATE.playerTake.name] = true; }
+    if (src.indexOf("/lab/listen?") === 0 && STATE.playerTake && !STATE.opusOff && !mine) {   // HERESY 1851: no Opus from the lab: the FLAC, as before
       STATE.opusOff = true;
       var oat = audio.currentTime, otake = STATE.playerTake, oasked = wanted;
       audio.dataset.url = playerAudioUrl(otake); HOLD.url = ""; holdPaint();
@@ -11428,8 +11782,8 @@
       toast("No Opus stream from the lab: the player streams FLAC this session", "bad");
       return;
     }
-    if (src.indexOf("/library/listen?") !== 0 || !STATE.playerTake) return;
-    STATE.listenOff = true;
+    if (!STATE.playerTake || (!mine && src.indexOf("/library/listen?") !== 0)) return;
+    if (!mine) STATE.listenOff = true;
     // HERESY 1361: a take asked to play goes on; asked as the events say it (playWanted): Chrome has paused the element silently by the
     // time its error is heard (measured: a capture listener still saw it playing, this handler paused, no pause event between)
     var at = audio.currentTime, take = STATE.playerTake, asked = wanted;
@@ -11437,7 +11791,7 @@
     audio.src = wavUrl(take);
     try { audio.currentTime = at; } catch (e) { /* not seekable yet */ }
     if (asked) audio.play().catch(playRefused);
-    toast("No FLAC route on this server: the player plays the WAVs this session", "bad");
+    toast(mine ? tr("This take's stream does not play: its own file plays instead") : "No FLAC route on this server: the player plays the WAVs this session", "bad");
   }
 
   // HERESY 1854 (Viktor 29.10.2026: «Только по кнопке, но с жирным красным сигнальным маркером в плеере и на карточке клипа»): a take whose timing
@@ -11703,12 +12057,12 @@
     return fetch("/lab/machine").then(function (r) { return r.ok ? r.json() : null; })
       .then(function (m) { STATE.machineCards = m && Array.isArray(m.cards) ? m.cards.filter(function (c) { return !c.kind; }).length : 0; return STATE.machineCards; }).catch(function () { return 0; });   // HERESY 3114: the CUDA cards, where Whisper runs
   }
-  function timeSections(name, force) {                       // the lab's karaoke timing of a take, then its sections from it
+  function timeSections(name, force, self) {                 // the lab's karaoke timing of a take, then its sections from it
     if (sectionsAsked[name] === "running") return Promise.reject(new Error("already being heard"));
     sectionsAsked[name] = "running";
     bindingChanged();                                        // HERESY 1409: the wave says «wait»
     var poll = function (first) {
-      return fetch("/lab/timing?name=" + encodeURIComponent(name) + (first && force ? "&force=1" : ""))
+      return fetch("/lab/timing?name=" + encodeURIComponent(name) + (first && force ? "&force=1" : "") + window.HeresyJobs.by(first, self))   // HERESY 3573
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { code: r.status, d: d }; }); })
         .then(function (x) {
           if (x.code === 202 || (x.d && (x.d.status === "queued" || x.d.status === "running"))) return new Promise(function (ok) { setTimeout(ok, 2500); }).then(function () { return poll(false); });
@@ -11756,7 +12110,7 @@
       window.dispatchEvent(new CustomEvent("heresy-sections", { detail: { name: name } }));   // HERESY 2232: the room's wave of this take draws them anew
       // by itself on a machine of two cards or more, where Whisper takes a card of its own (never on a test page)
       if (x.how !== "ear" && tagged && !sectionsAsked[name] && !navigator.webdriver && !/[?&]scope=/.test(location.search)) {
-        machineCards().then(function (n) { if (n >= 2 && STATE.playerTake && STATE.playerTake.name === name) timeSections(name, false).catch(function () {}); });
+        machineCards().then(function (n) { if (n >= 2 && STATE.playerTake && STATE.playerTake.name === name) timeSections(name, false, true).catch(function () {}); });
       }
     }).catch(function () {});
   }
@@ -11982,15 +12336,14 @@
         if (free) rows.push({ id: free.id, ar: 0.5, nar: 0.5, curve: "" });
         paintRows(); return;
       }
-      if (e.target.closest(".hd-no")) return done(false);
+      if (e.target.closest(".hd-no")) return RuachEsc.leave(back);
       if (e.target.closest(".hd-yes")) return done(true);
     });
     var key = function (e) {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
-      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); done(true); }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); done(true); }
     };
-    document.addEventListener("keydown", key, true);
-    back.addEventListener("mousedown", function (e) { if (e.target === back) done(false); });
+    document.addEventListener("keydown", key, true); RuachEsc.on(back, function () { done(false); }, { asks: true });
+    back.addEventListener("mousedown", function (e) { if (e.target === back) RuachEsc.leave(back); });
     paintTimes(); paintRows();
     requestAnimationFrame(function () { back.classList.add("is-on"); draw(); });
   }
@@ -12066,13 +12419,12 @@
               function (e) { toast(e.message, "bad"); });
     };
     var key = function (e) {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
-      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); done(true); }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); done(true); }
     };
-    document.addEventListener("keydown", key, true);
-    back.addEventListener("mousedown", function (e) { if (e.target === back) done(false); });
+    document.addEventListener("keydown", key, true); RuachEsc.on(back, function () { done(false); }, { asks: true });
+    back.addEventListener("mousedown", function (e) { if (e.target === back) RuachEsc.leave(back); });
     back.querySelector(".hd-yes").addEventListener("click", function () { done(true); });
-    back.querySelector(".hd-no").addEventListener("click", function () { done(false); });
+    back.querySelector(".hd-no").addEventListener("click", function () { RuachEsc.leave(back); });
     requestAnimationFrame(function () { back.classList.add("is-on"); var b = back.querySelector(".hd-text"); if (b) b.focus(); });
   }
   // HERESY 1718 (RIVALS 13, «перепеть одну строку»): one line of a section heard by ear sung anew, the rest of the take as it was; Replace a
@@ -12803,6 +13155,9 @@
 
   // HERESY 3311: libraryNewest, the newest read's promise: an older reply landing after it was asked waits for it (see below)
   var libraryAsk = 0, libraryNewest = null;
+  // HERESY 3571: a recording brought in was made by no model of ours: the engine's list fills what its request does not say with its own defaults (a
+  // decoder, 64 steps, the guidance), and the passport told them as facts
+  function fromElsewhere(take) { return !!take && take.model === "import"; }
   function refreshLibrary() {
     if (!STATE.library) {
       STATE.takes = STATE.session.slice();
@@ -12817,6 +13172,7 @@
       // a big library read slowly while the second pass ran, and left them «Batch Song» for good (the full runs of 07.12)
       if (ask !== libraryAsk) return libraryNewest;
       STATE.takes = STATE.session.concat((data && data.takes) || []);
+      STATE.takes.forEach(function (t) { if (fromElsewhere(t)) { delete t.vae; delete t.steps; delete t.cfg_scale; delete t.cfg_lyrics; } });   // HERESY 3571
       setTimeout(function () { try { window.dispatchEvent(new CustomEvent("ruach-library")); } catch (e) { /* no CustomEvent */ } }, 0);   // HERESY 3435: the compare window drops what left
       if (STATE.take) {
         var fresh = findTake(STATE.take.name);
@@ -12930,7 +13286,14 @@
 
     if (!shown.length) {
       lz().rows = [];                                   // HERESY 2671: the player's order and the guard read it
-      var empty = STATE.favOnly ? "No favourites yet. Tap ☆ on a take to keep it here."      // HERESY 1169: one paragraph, no break
+      // HERESY 3571: takes there are, and none of them answers: said as the Librarian says it, never «no takes yet»
+      var some = STATE.takes.length > 0, byFilter = STATE.favOnly || F.liked || F.noted || F.dislikedOnly || (inWs && !!q);
+      var empty = some && q ? escape(tr(byFilter ? "No take matches “{0}” with the filters on." : "No take matches “{0}”.").replace("{0}", q))
+        : STATE.favOnly ? "No favourites yet. Tap ☆ on a take to keep it here."      // HERESY 1169: one paragraph, no break
+        : some && refinedOnly ? "No takes here to refine"
+        : some && byFilter ? "No take passes the filters."
+        : some && inWs ? "No take in this workspace yet."
+        : some ? "No take passes the filters."
         : (STATE.library ? "No takes yet. Every finished song lands here."
                          : "The server keeps no library: songs made in this tab stay until it reloads.");   // HERESY 2955: no command line
       list.innerHTML = running + '<div class="lib-empty">' + empty + "</div>";
@@ -12975,7 +13338,7 @@
   function libCard(take) {
       var HC = window.HeresyCollection;
       var active = STATE.take && STATE.take.name === take.name ? " is-active" : "";
-      var title = displayTitle(take), tags = '<span class="tag ' + escape(take.cot || "off") + '">' + escape(take.cot || "?") + "</span>";
+      var title = displayTitle(take), tags = fromElsewhere(take) ? '<span class="tag">imported</span>' : '<span class="tag ' + escape(take.cot || "off") + '">' + escape(take.cot || "?") + "</span>";
       var vaeTag = take.vae && take.vae !== STATE.defaultVae ? '<span class="tag vae">' + escape(vaeLabel(take.vae)) + "</span>" : "";   // HERESY 1421: in the title's row
       if (take.song > 0 && !/ · v\d+/.test(title)) tags += '<span class="tag">v' + (take.song + 1) + "</span>";
       if (take.variation > 0 && !/ · sound \d+/.test(title)) tags += '<span class="tag">sound ' + (take.variation + 1) + "</span>";
@@ -13173,6 +13536,7 @@
       if ($("coverMelodyOnly").checked) abc = stripChordSymbols(abc);
       if (!$("lyrics").value.trim()) { $("lyrics").value = take.lyrics || ""; growLyrics(); }
       applyCoverScore(abc, "Melody loaded from \u201c" + displayTitle(take) + "\u201d. Now write the new style and generate.");
+      scoreOfRecording(take.name);                     // HERESY 3584
     }).catch(function (error) { toast(error.message, "bad"); });
   });
 
@@ -13530,7 +13894,8 @@
     });
   });
   // HERESY 2377: the Library's sheet asks with the same choice (heresy-collection.js), read from what this browser keeps
-  window.RuachTranscriber = { query: function () { return transcriberQuery($("transcribers") ? selectedTranscriber() : keptTranscriber()); }, name: transcriberName };
+  window.RuachTranscriber = { query: function () { return transcriberQuery($("transcribers") ? selectedTranscriber() : keptTranscriber()); }, name: transcriberName,
+    lack: function () { return STATE.props && !STATE.transcriber ? PACK_LINES.score : ""; } };   // HERESY 3539: the words for a room that needs one, "" when it is here
   $("transcribers").addEventListener("change", function () {
     store("yue2.transcriber4", selectedTranscriber());   // HERESY 2359, 2377
     $("transcriberModesRow").hidden = !refinedMode(selectedTranscriber());
@@ -13583,6 +13948,7 @@
     $("coverAudioStatus").textContent = "Transcribing " + name + "…";
     api("/transcribe?take=" + encodeURIComponent(take.name) + (task !== "full" ? "&melody_only=1" : "") + transcriberQuery(), { method: "POST" }).then(function (data) {
       var job = registerJob(data.id, { kind: "transcribe", title: name, task: task, fileName: name, transcriber: transcriber }, {});
+      job.ofTake = take.name;                          // HERESY 3584
       clearInterval(coverTicker);
       coverTicker = setInterval(function () {
         if (!isLive(job)) { clearInterval(coverTicker); return; }
@@ -13606,6 +13972,7 @@
       var seconds = job.started ? Math.round(((job.finished || Date.now()) - job.started) / 1000) : null;
       applyCoverScore(abc, "Transcribed " + job.fileName + (seconds !== null ? " in " + seconds + "s" : "") +
         ". Check the melody under Setup → Score, then write the new lyrics and style.", mode);
+      scoreOfRecording(job.ofTake);                    // HERESY 3584
       $("coverAudioStatus").textContent = "Done: " + job.fileName + " → score loaded (" +
         (mode === "full" ? "Full plan, chords kept" : job.task === "melody-vocal" ? "Melody only, vocal line" : "Melody only") + ", " +
         transcriberName(data.transcriber || job.transcriber) + ").";   // HERESY 2328: which transcriber wrote it (2359: by the engine's word first)
@@ -13708,13 +14075,13 @@
   function backWait(url, done, every) {                 // asked again until done(answer) says it is over; each answer to tick
     return new Promise(function (resolve, reject) {
       var t0 = Date.now();
-      (function ask() {
-        api(url).then(function (r) {
+      (function ask(first) {
+        api(url + (/\/backing\/read\?/.test(url) ? window.HeresyJobs.by(first) : "")).then(function (r) {   // HERESY 3573: the read is waited for by the ask that starts it
           var over = done(r, (Date.now() - t0) / 1000);
           if (over) return resolve(r);
-          setTimeout(ask, every || 2500);
+          setTimeout(function () { ask(false); }, every || 2500);
         }).catch(reject);
-      })();
+      })(true);
     });
   }
   function stageSaid(job) {
@@ -13868,7 +14235,7 @@
       if (held) said += ". " + tr("Bars {0} needed more than {1} % of stretch: held to it, the bars after caught up").replace("{0}", rep.held.join(", ")).replace("{1}", Math.round((rep.limit || 0.15) * 100));
       backSay(said);
       toast(said, held ? "" : "good");
-      return refreshLibrary().then(function () { openTake(r.name); });
+      return refreshLibrary().then(function () { landTake(r.name); });
     }).catch(function (e) {
       if (e && e.cancelled) { backSay(""); return; }
       backSay(e.message);
@@ -14024,7 +14391,7 @@
           var said = tr("Done: «{0}», the song's own voice over the new arrangement; both open in the Refiner's DAW").replace("{0}", r.title) + ". " + arrFollowed(rep);
           arrSay(said);
           toast(said, rep.sure && !arrBars(rep) ? "good" : "");
-          return refreshLibrary().then(function () { openTake(r.name); });
+          return refreshLibrary().then(function () { landTake(r.name); });
         });
       }).catch(function (e) {
         if (e && e.cancelled) { arrSay(""); return; }
@@ -14655,7 +15022,7 @@
       ? escape(st.use) + ' <span class="dim">· ' + escape(LLM_NAME[st.conn]) + "</span>"
       : '<span class="dim">' + escape(!st.configured ? "none yet · tick a writer under Engine → Writer and Artwork"
         : (st.available && !st.nokey ? "none yet · load a model in the chat server" : "none yet · the writer is not answering")) + "</span>";
-    if ($("museBtn")) $("museBtn").disabled = !st.use;
+    if ($("museBtn")) $("museBtn").disabled = !st.use || $("museBtn").dataset.busy === "1";
     if ($("ownUse")) paintOwn(OWN);                    // HERESY 1811: «Use this writer» lit while the Writer writes with the Studio's own
     var link = $("chatLink");
     if (link) {                                        // the state is the Chat Server button; what to do about it is its tip
@@ -14722,7 +15089,7 @@
   }
 
   window.ruachChat = { refresh: function () { return refreshWriter(false); },   // HERESY 1824: the Videographer writes with the Writer's pick (2097)
-                       complete: function (messages, model, max, schema, temperature) { return chatComplete(messages, model, max, schema, temperature, LLM.pick); },
+                       complete: function (messages, model, max, schema, temperature, stop) { return chatComplete(messages, model, max, schema, temperature, LLM.pick, stop); },   // HERESY 3574: stop
                        // HERESY 3490: who writes now, and a question with a stop: the Studio's own writer keeps a grammar, another host a schema where it can
                        who: function () { return refreshWriter(false).then(function (s) { return Object.assign({ many: s.conn === "openrouter" || s.conn === "vllm" }, scoreWriter(s)); }); },
                        ask: function (o) {
@@ -14914,7 +15281,7 @@
     var idea = $("idea").value.trim();
     if (!idea) { $("idea").focus(); return toast("Describe the song in a line first", "bad"); }
     var button = $("museBtn"), started = Date.now(), model = null, conn = "";
-    button.dataset.busy = "1";
+    button.dataset.busy = "1"; button.disabled = true;     // HERESY 3570: it says why under the pointer
     $("museLabel").textContent = $("autoRun").checked ? "Writing, then generating…" : "Writing…";
     $("museStatus").classList.remove("bad");
     $("museStatus").textContent = "asking the writer";
@@ -15008,7 +15375,7 @@
       toast(error.message, "bad");
     }).then(function () {
       clearInterval(ticker);
-      button.dataset.busy = "0";
+      button.dataset.busy = "0"; button.disabled = false;
       $("museLabel").textContent = "Write the brief";
     });
   }
@@ -15025,9 +15392,10 @@
       var wasOnline = STATE.online;
       STATE.online = true;
       if (propsChanged(STATE.props, props)) { applyProps(props); refreshSettings(); }
+      if (!wasOnline && window.HeresyStart) window.HeresyStart.online(true);        // HERESY 3562
       if (!wasOnline) { paintEngine(); paintSubmitNote(); refreshLibrary().catch(function () {}); }
     }).catch(function () {
-      if (STATE.online) { STATE.online = false; paintEngine(); paintSubmitNote(); }
+      if (STATE.online !== false) { STATE.online = false; paintEngine(); paintSubmitNote(); }
     });
   }
 
@@ -15607,6 +15975,7 @@
       });
       try { loadRequestIntoForm(req, { draft: true }); keyStays(); } catch (error) { console.warn("draft not restored:", error); }   // HERESY 1613: a draft
       if ($("allModes")) $("allModes").checked = req.all_modes === true && !$("instrumental").checked && !STATE.codes;   // HERESY 3030: the draft's own (a take never says it)
+      paintInstru();
     } else if (window.HeresyPresets && window.HeresyPresets.fresh) window.HeresyPresets.fresh();   // HERESY 3137: a fresh page starts from the preset in hand
     // HERESY 2348: the Engine's octave setting of 1743 comes into the form once, where the draft does not say its own, and goes
     var octOld = recall(OCT_OLD_KEY);
@@ -15777,6 +16146,7 @@
       restoreJobs();
       connectLogs();
       startPolls();
+      if (window.HeresyStart) window.HeresyStart.begin();                 // HERESY 3562
       // HERESY 1304: a new studio's first start reads the machine and offers what suits it, once (never a test browser by itself)
       Promise.all([refreshSettings(), refreshHardware()]).then(function () {
         if (navigator.webdriver || /[?&]scope=/.test(location.search)) { refreshAccess(); return; }
@@ -16332,12 +16702,13 @@
       openModelsAt(part);
     },
     idle: function () { return !STATE.jobs.some(function (j) { return isLive(j); }); } });
+  window.ruachOpenModelsAt = openModelsAt;         // for the checks
   function openModelsAt(part) {                     // the card at a part's row, as the last check lists it (3095)
     if ($("view-engine").classList.contains("is-hidden")) show("engine");
     engineTab("models");
     if (window.HeresyWeights) window.HeresyWeights.load().then(function () {
       var row = document.querySelector('#wtParts .wt-part[data-part="' + String(part || "").replace(/[^a-z]/g, "") + '"]');
-      if (row) row.scrollIntoView({ block: "center" });
+      if (row) window.HeresyWeights.show(row);        // HERESY 3563: from under the fold
     });
   }
   // HERESY 1169 (Viktor: «…продублировать в правильных местах в самом Огранщике»): the Refiner's ways out, to the same window
@@ -16442,6 +16813,8 @@
       ].filter(Boolean)));   // HERESY 2540: drawn
     }
     var ws = HC && HC.workspaces ? HC.workspaces() : [], inWs = row ? row.workspaces : [], hand = recall("yue2.writerDoc");
+    // HERESY 3572 (A-17): in blind listening what tells the take's model, hour, folder or parent is grey and says why
+    var shut = function (it) { return it && blindTake(name) ? Object.assign(it, { muted: true, hint: HC.blindWhy ? HC.blindWhy() : "" }) : it; };
     var here = document.body.dataset.tab || "create";
     var changed = function () { paintLibrary(); paintRate(); };
     var go = function (where) { return function () { openTake(name); setTab(where); }; };
@@ -16464,7 +16837,7 @@
       bulk ? { head: bulk.length + " checked: a line with a number acts on all of them" } : null,
       // HERESY 2020 (Viktor 02.11.2026: «Уведи Лист и Паспорт в корень вверху как Листовка и Паспорт»): the take's two readings head its menu
       HC && HC.openSheet && here === "collection" ? { icon: "\u25a4", label: "Sheet", action: function () { HC.openSheet(name); } } : null,
-      HC && HC.datasheet ? { icon: "\u2630", label: "Datasheet", hint: "all it was made with", action: function () { HC.datasheet(name); } } : null,
+      HC && HC.datasheet ? shut({ icon: "\u2630", label: "Datasheet", hint: "all it was made with", action: function () { HC.datasheet(name); } }) : null,
       here !== "post" && !take.session && !RDT ? { icon: "✨", label: "Refine", action: go("post") } : null,   // HERESY 1877: the card's button, at the head
       { icon: now ? "❚❚" : "▶", label: now ? "Pause" : "Play", action: function () {
         if (now) return togglePlay();
@@ -16476,7 +16849,7 @@
       RD ? RD.open : here !== "create" && !RDT ? { icon: "✎", label: "Open in the Musician", room: "Musician", action: function () { openInCreator(name); } } : null,
       here !== "post" && !take.session && !RDT ? { icon: "\u2697", label: "Open in the Refiner", room: "Refiner", action: go("post") } : null,   // HERESY 1906: in «Open ›» too, where he looks for it
       HC && HC.reveal && here !== "collection" ? { icon: "▦", label: "Open in the Librarian", room: "Librarian", action: function () { setTab("collection"); HC.reveal(name); } } : null,
-      !take.session && !bulk && window.HeresyLineage ? { icon: "\ud83c\udf33", label: "Family tree…", hint: "where it came from and what came of it", action: function () { window.HeresyLineage.open(name); } } : null,   // HERESY 1988
+      !take.session && !bulk && window.HeresyLineage ? shut({ icon: "\ud83c\udf33", label: "Family tree…", hint: "where it came from and what came of it", action: function () { window.HeresyLineage.open(name); } }) : null,   // HERESY 1988
       // HERESY 1315: the lyrics' sections placed on the wave by Whisper's hearing (once; the lab keeps it)
       !take.session && !bulk && !RDT && taggedParts(take.lyrics) >= 2 ? { icon: "\u00a7", label: sectionsTimed[name] ? "Find the sections by ear again" : "Find the sections by ear",
         hint: !hasPack("whisper") ? "it needs Whisper large-v3, which this Studio does not have yet: Engine → Models" : sectionsAsked[name] === "running" ? "being heard now" : "Whisper hears the words; about half a minute on a card",
@@ -16495,9 +16868,9 @@
         bulk ? null : { icon: "\u223f", label: "Check its end now", hint: "where its sound comes back after a silence; sung to the end? (Whisper)", action: function () { guardTails([name], true); } },
         { label: "On every new take", hint: "off unless chosen; Whisper only while a card has room", checked: tailGuard(), action: function () { setTailGuard(!tailGuard()); } }
       ].filter(Boolean) } : null,
-      // HERESY 3437: the 256 chain on every new take, on unless turned off here (with an NVIDIA card and its weights here)
+      // HERESY 3437: the 256 chain on every new take, 3597: off unless turned on here (with an NVIDIA card and its weights here)
       !take.session && STATE.vae256 && STATE.vae256Info && STATE.vae256Info.cuda ? { icon: "\u2194", label: "The 256 chain", items: [
-        { label: "On every new take", hint: "its version plays in the new take's place; the engine's stays beside it", checked: chainAuto(), action: function () { store("yue2.chainAuto", chainAuto() ? "off" : null); syncVaePick(); } }   // 3444: the VAE lists say it
+        { label: "On every new take", hint: "its version plays in the new take's place; the engine's stays beside it", checked: chainAuto(), action: function () { store("yue2.chainAuto", chainAuto() ? "off" : "on"); syncVaePick(); } }   // 3444: the VAE lists say it
       ] } : null,
       // HERESY 2434 (Viktor 12.11.2026: «Виспер нужно опцией в Чтеце… или постпроцессингом того же трека»): a Narrator's take heard by Whisper
       // afterwards (heresy-reader.js, lab/reader.py check): the letters off and the words flagged into its note and beside it, its audio untouched
@@ -16510,7 +16883,7 @@
       bulk && bulk.length >= 2 && bulk.length <= 4 && window.HeresyAB ? { icon: "\u25e7", label: "Compare: first and second", hint: "two to four, each against 1: the original if one of them is, else the first checked; in the window any can be made 1", action: function () {
         var side = function (n) { var t = findTake(n); return { name: n, path: "", label: t ? displayTitle(t) : n }; }, all = bulk.map(side);
         all.forEach(function (x) { if (all.filter(function (y) { return y.label === x.label; }).length > 1) x.dup = true; });
-        all.forEach(function (x) { if (x.dup) x.label += " \u00b7 " + x.name; });   // namesakes told apart
+        all.forEach(function (x, i) { if (x.dup) x.label += " \u00b7 " + (blindTake(x.name) ? "\ud83e\udee3 " + (i + 1) : x.name); });   // namesakes told apart; 3572: blind, by their number
         window.HeresyAB.open(all);
       } } : null,
       !take.session && !bulk && namesakes(take).length > 1 ? { icon: "\u2261", label: "Compare with its namesakes\u2026", hint: namesakes(take).length + " in all", action: function () { compareNamesakes(take); } } : null,
@@ -16759,7 +17132,7 @@
         { label: "Title", action: copy("Title", function () { return displayTitle(take); }) },
         { label: "Style", action: copy("Style", function () { return getRequest(take).then(function (q) { return q.style; }); }) },
         { label: "Lyrics", action: copy("Lyrics", function () { return getRequest(take).then(function (q) { return q.lyrics; }); }) },
-        { label: "Take id", hint: name.slice(0, 15), action: copy("Take id", function () { return name; }) }
+        shut({ label: "Take id", hint: name.slice(0, 15), action: copy("Take id", function () { return name; }) })
       ] },
       { icon: "⤓", label: "Download", items: [
         // HERESY 2059 (Viktor 03.11.2026: «Пройтись по бару… и добавить недостающие действия в контекстное меню»): the ZIP of the checked names its format
@@ -16783,7 +17156,7 @@
         !bulk && convertible(take) ? { label: "MP3 · " + mp3Rate() + " kbps", hint: artUrl(name) ? "with its artwork" : "", action: save(mp3Url(take), fileTitle(take) + ".mp3") } : null,
         !bulk && artUrl(name) ? { label: "Artwork · JPEG", action: save(artUrl(name), fileTitle(take) + ".jpg") } : null,
         bulk || take.session ? null : { sep: true },
-        bulk || take.session ? null : cardItem(name, "#dlRequest", "Request"),
+        bulk || take.session ? null : shut(cardItem(name, "#dlRequest", "Request")),
         bulk || take.session || RDT ? null : cardItem(name, "#dlScore", "Score"),
         bulk || take.session || RDT ? null : cardItem(name, "#takeMidi", "MIDI"),
         bulk || take.session || RDT ? null : cardItem(name, "#takeMarkers", "Markers"),
@@ -16815,7 +17188,7 @@
           : window.HeresyDialog.confirm((list.length > 1 ? "Move the " + list.length + " checked takes to the trash?" : "Move “" + displayTitle(take) + "” to the trash?") +
           "\n\nNothing is deleted: the trash in the Librarian gives it back until it is emptied.", { ok: "To the trash", danger: true }))
           .then(function (ok) { if (ok) return HC.trash(list).then(function (d) {     // HERESY 1135: with its undo
-            if (HC.undoable && d && d.moved && d.moved.length) HC.undoable("Moved to the trash", HC.untrash(d.moved));
+            if (HC.undoable && d && d.moved && d.moved.length) HC.undoable("Moved to the trash", HC.untrash(d));
             // HERESY 1368: none went: HC.trash said why. HERESY 2130 (the audit of 06.11.2026): «Moved to the trash» when none went was a lie; said only when no reason was
             else if (d && d.moved && d.moved.length) toast("Moved to the trash");
             else if (!d || !((d.protected || []).length || (d.locked || []).length || (d.missing || []).length)) toast("Nothing went to the trash", "bad");
@@ -16886,14 +17259,22 @@
     for (var p = el; p && p.id !== "takeBody"; p = p.parentElement) if (p.hidden || p.classList.contains("is-hidden")) return true;
     return false;
   }
+  // HERESY 3571: an item presses its card's button once the card has read the take: over another take the buttons still held the last one's score. An
+  // item that needs a score says so: grey over the take in hand, in words over another
+  var NO_SCORE = "This take has no score: Transcribe this take writes one from its sound", SCORE_ITEMS = { "#reuseScore": 1, "#takeMarkers": 1, "#dlScore": 1 };
   function cardItem(name, sel, label, room) {
-    var inHand = STATE.take && STATE.take.name === name;
-    return { label: label, disabled: inHand && cardOff(document.querySelector(sel)), action: function () {
-      if (!STATE.take || STATE.take.name !== name) openTake(name);
+    var inHand = STATE.take && STATE.take.name === name, scored = !!SCORE_ITEMS[sel];
+    if (inHand && scored && !STATE.take.has_score && !(STATE.abcRendered && sel !== "#dlScore")) return { label: label, hint: tr(NO_SCORE), muted: true };
+    return { label: label, disabled: inHand && cardOff(document.querySelector(sel)), why: "Not for this take", action: function () {
+      if (!STATE.take || STATE.take.name !== name) openTake(name); else handChosen();   // HERESY 3571: this take asked for by name: the Musician opened for it does not go to the one playing
       if (room && document.body.dataset.tab !== room) setTab(room);
-      var el = document.querySelector(sel);
-      if (cardOff(el)) return toast(tr("Not for this take") + (el && (el.getAttribute("data-tip") || el.title) ? ": " + tr(el.getAttribute("data-tip") || el.title) : ""), "bad");
-      el.click();
+      Promise.resolve(STATE.cardRead).then(function () {
+        if (!STATE.take || STATE.take.name !== name) return;
+        var el = document.querySelector(sel);
+        if (scored && !STATE.take.has_score && !(STATE.abcRendered && sel !== "#dlScore")) return toast(tr(NO_SCORE), "bad");
+        if (cardOff(el)) return toast(tr("Not for this take") + (el && (el.getAttribute("data-tip") || el.title) ? ": " + tr(el.getAttribute("data-tip") || el.title) : ""), "bad");
+        el.click();
+      });
     } };
   }
   // HERESY 1474 (Viktor 16.10.2026: «пересмотри все пункты в контекстнике. Если логично, сделай подпункты, потому что оно у нас скоро
@@ -17302,7 +17683,8 @@
     var g = followGuard();
     el.classList.toggle("is-risk", !!(g && g.risk));
     el.textContent = !g ? "" : tr("{0} sections, {1} breaks: a plan of about {2} to {3}").replace("{0}", g.n).replace("{1}", g.breaks).replace("{2}", clock(g.lo)).replace("{3}", clock(g.hi)) +
-      (g.risk ? " · " + tr("past {0}, where long plans have fallen apart").replace("{0}", clock(FOLLOW_FALL)) : "");
+      (g.hi > FOLLOW_FALL ? " · " + tr("past {0}, where long plans have fallen apart").replace("{0}", clock(FOLLOW_FALL)) :
+        g.risk ? " · " + tr("past your Max length {0}: the song is cut there").replace("{0}", clock(g.cap)) : "");   // HERESY 3571: two reasons, each its own words
   }
   // HERESY 2896b (Viktor's «Как закалялся кремний» 1.0.1, 20.11.2026: a [Breakdown] of four sung lines of dialogue): a tag of the interlude's family
   // whose block holds words (anything but blanks before the next tag) is a sung section, told to the planner as a bridge; told «interlude», the
@@ -17566,8 +17948,9 @@
     if (tab === "write") paintCurrentSong();
     if (tab === "post") { paintPost(); refreshRefined(); restorePostTake(); if (window.HeresyAutoEq && STATE.take) window.HeresyAutoEq.remind(STATE.take.name); }   // HERESY 1132; 3476: the Refiner takes A
     paintLibrary();                                                          // the Refiner's column is its own
-    if (tab === "create") drawWave();
+    if (tab === "create") { handCatchUp(); drawWave(); }                     // HERESY 3571
     else frameOver(null);                            // HERESY 1168: a frame lifted in the Creator does not follow to another room
+    if (roomWorks() && STATE.take) STATE.worked = STATE.take.name;                // HERESY 3571: the take these rooms act on
     window.dispatchEvent(new Event("resize"));   // pictures measure their new width
     placeLogDock();                              // HERESY 1258: left in the Artist, back where it was in the others
   }
@@ -17951,9 +18334,7 @@
       fetch("/lab/llm/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(function () { /* the page's own stop holds */ });
     };
     $("assistStop").addEventListener("click", stopAssist);
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && assistStop && !document.querySelector(".hd-back") && currentTab() === "write") { e.preventDefault(); stopAssist(); }
-    });
+    RuachEsc.on(function () { return !!assistStop && currentTab() === "write"; }, stopAssist, { id: "assistant" });
     var assistTask = "song";                           // HERESY 2466: the task the draft on the page was asked with
     // HERESY 2476 (the audit of 12.11.2026, item 9): the Studio's own writer keeps the draft's shape by llama-server's grammar: the five strings the
     // charter asks for and nothing else, so a 9B in a narrow window never answers half an object (any other host as before)
@@ -18019,6 +18400,8 @@
       // HERESY 2471: the target is said above the button now (the open document, unless it is the Musician's song), so nothing is asked
       var target = writeTarget();
       paintTarget();
+      var wrongNum = window.HeresyFields.wrong(document.querySelector(".assist-nums"));   // HERESY 3573 (A-92): a Temperature of 9, a ceiling of 5: refused here with a word
+      if (wrongNum) { $("assistStatus").textContent = wrongNum; return toast(wrongNum, "bad"); }
       var task = $("assistTask").value, temp = $("assistTemp").value.trim();
       var max = Math.max(256, parseInt($("assistMax").value, 10) || 32768);   // HERESY 1390
       button.disabled = true;
@@ -18500,6 +18883,11 @@
       window.HeresyGloss.useSource(path, true);
     },
     pauseMain: function () { audio.pause(); },
+    // HERESY 3576: a take made of the user's own stems is in the Library: it opens here, as an import does
+    brought: function (r, words) {
+      if (window.HeresyCollection) { if (r.workspace) window.HeresyCollection.reload(); else window.HeresyCollection.landed([r.name]); }
+      refreshLibrary().then(function () { openTake(r.name); setTab("post"); toast(words, "good"); }).catch(function () { toast(words, "good"); });
+    },
     // HERESY 2044 (Viktor: «если проигрывается трек, выбранный в сравнение, он продолжает играться в попапе. По ESC попапа оставляем проигрывание
     // текущего в глобальном плеере»): the player's take and second for the compare window, and the version it played handed back here
     playingAt: function () { return STATE.playerTake ? { name: STATE.playerTake.name, at: audio.currentTime || 0, playing: isPlaying() } : null; },
@@ -18537,7 +18925,7 @@
     return familyOf(take).filter(function (t) { return t.name !== take.name && !(HC && HC.rating && HC.rating(t.name) < 0); })
       .map(function (t) {
         return { name: t.name, label: displayTitle(t), seconds: t.seconds, url: playerAudioUrl(t), flac: takeAudioUrl(t),   // HERESY 1871
-                 group: "The same music · " + [t.vae ? t.vae + " decoder" : "", t.seed != null ? "sound seed " + seedText(t.seed) : "", t.created ? String(t.created).slice(11, 16) : ""].filter(Boolean).join(" · ") };
+                 group: blindTake(t.name) ? "\ud83e\udee3" : "The same music · " + [t.vae ? t.vae + " decoder" : "", t.seed != null ? "sound seed " + seedText(t.seed) : "", t.created ? String(t.created).slice(11, 16) : ""].filter(Boolean).join(" · ") };
       });
   }
   window.ruachFamily = compareFamily;                  // HERESY 1311: for the checks
@@ -18574,22 +18962,42 @@
     }
     return String(created).slice(0, 16).replace("T", " ");
   }
+  // HERESY 3571: takes of one title told apart by what they differ in: the decoder first (a re-decode stood beside its take under the same name), then the
+  // model, the solver's steps, the sound seed, the time; a blind workspace's takes tell nothing. {name: " · what"}
+  function tellApart(list) {
+    var by = {}, out = {};
+    list.forEach(function (t) { if (!blindTake(t.name)) (by[displayTitle(t)] = by[displayTitle(t)] || []).push(t); });
+    Object.keys(by).forEach(function (k) {
+      var g = by[k], said = g.map(function () { return ""; });
+      if (g.length < 2) return;
+      [function (t) { return t.vae ? vaeLabel(t.vae) : ""; }, function (t) { return t.model || ""; }, function (t) { return t.steps ? tr("{0} steps").replace("{0}", t.steps) : ""; },
+        function (t) { return t.seed ? tr("sound seed {0}").replace("{0}", t.seed) : ""; }, function (t) { return takeWhen(t.created); }, function (t) { return t.name; }].forEach(function (of) {
+        var v = g.map(of), more = {}, alone = said.every(function (s, i) { return said.indexOf(s) === i; });
+        v.forEach(function (x) { more[x] = 1; });
+        if (alone || Object.keys(more).length < 2) return;
+        said = said.map(function (s, i) { return v[i] ? s + " \u00b7 " + v[i] : s; });
+      });
+      g.forEach(function (t, i) { out[t.name] = said[i]; });
+    });
+    return out;
+  }
   function compareTakes(names) {                             // two to four takes in the Refiner's compare player
     var list = names.map(findTake).filter(Boolean);
     var one = window.ruachCmpOne();                          // HERESY 3313: one take, with the experimental switch on
     if (list.length < (one ? 1 : 2)) return toast(one ? "Tick 1 at least, 24 at most" : "Tick 2 at least, 24 at most", "bad");   // HERESY 1621; 2043: twelve; 2627: 24
     if (list.length > 24) { toast("24 at most: the first 24"); list = list.slice(0, 24); }   // HERESY 1724 («можно смело 12 вместо 6»)
     if (!window.HeresyDerived || !window.HeresyDerived.compareList) return;
+    var apart = tellApart(list);                             // HERESY 3571
     window.HeresyDerived.compareList(baseShown(displayTitle(list[0])) || displayTitle(list[0]), list.map(function (t) {   // HERESY 2057: its case kept
-      return { label: displayTitle(t), path: "take:" + t.name, seconds: t.seconds, url: playerAudioUrl(t), flac: takeAudioUrl(t), take: t.name,   // HERESY 1871
+      return { label: displayTitle(t) + (apart[t.name] || ""), path: "take:" + t.name, seconds: t.seconds, url: playerAudioUrl(t), flac: takeAudioUrl(t), take: t.name,   // HERESY 1871
                group: blindTake(t.name) ? "\ud83e\udee3" : takeWhen(t.created) };   // HERESY 1619; 1874: blind, no time   // HERESY 1425: the thumbs and star its own buttons now
     }), 0);
   }
   function compareNamesakes(take) {
-    var all = namesakes(take);
+    var all = namesakes(take), apart = tellApart(all);       // HERESY 3571
     window.HeresyDialog.pick("Compare with its namesakes\n\n2 to 24, played in one player from the same second: a click (or its number) switches.",   // HERESY 1621
       [{ label: "Its namesakes", items: all.map(function (t) {
-        return { value: t.name, label: displayTitle(t), checked: t.name === take.name, note: (t.seconds ? clock(t.seconds) + " \u00b7 " : "") + takeWhen(t.created) };   // HERESY 1619
+        return { value: t.name, label: displayTitle(t) + (apart[t.name] || ""), checked: t.name === take.name, note: (t.seconds ? clock(t.seconds) + " \u00b7 " : "") + (blindTake(t.name) ? "\ud83e\udee3" : takeWhen(t.created)) };   // HERESY 1619; 3572: apart has nothing of a blind take
       }) }], { ok: "Compare", wide: true, count: function (v) { return v.length; } })
       .then(function (r) { if (r && r.values) compareTakes(r.values); });
   }
@@ -18958,6 +19366,7 @@
       body.appendChild(meter);
       back.addEventListener("click", function (e) { if (e.target === back) lyricsOver(false); });
       $("lyricsBack").addEventListener("click", function () { lyricsOver(false); });
+      RuachEsc.on(back, function () { lyricsOver(false); });
       // HERESY 1169 · 1239 (Viktor 08.10.2026: «Ужасно мелкий шрифт по умолчанию. Увеличь умолчание всех текстов в таком оверлее на 40%… Ты не прикручивал ещё кнопки -+?»): the box 1.54 times the form's (it was 1.1), a press a tenth up or down from there, kept in this browser. HERESY 1169 · 1246 («В Lyrics можно + и - только в самой зоне текста, а не весь интерфейс?»): the press scales the text alone, its numbers along; the box, its buttons and the meter stay at 1.54
       back.querySelector(".lyr-over-fs").addEventListener("click", function (e) {
         var b = e.target.closest("[data-lyr-z]");
@@ -18997,8 +19406,7 @@
   // the box has words, put in as typed (one Ctrl+Z brings the old ones back); a file that is not UTF-8, or longer than the box
   // holds, is refused out loud, never cut or garbled; an empty Title takes the file's name
   function lyricsTxtName() {
-    var t = fullTitle().replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "").slice(0, 120).trim();
-    return (t || "lyrics") + ".txt";
+    return window.RuachFileName(fullTitle(), "lyrics") + ".txt";   // HERESY 3571
   }
   $("lyricsTxtOut").addEventListener("click", function (e) {
     e.preventDefault(); e.stopPropagation();
@@ -19075,12 +19483,11 @@
       back.querySelector(".tg-now").value = now;
       back.querySelector(".tg-then").value = then;
       document.body.appendChild(back);
-      function done(v) { document.removeEventListener("keydown", key, true); back.remove(); resolve(v); }
-      function key(e) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); } }
-      document.addEventListener("keydown", key, true);
+      function done(v) { back.remove(); resolve(v); }
+      RuachEsc.on(back, function () { done(null); }, { asks: true });
       back.addEventListener("click", function (e) {
         var b = e.target.closest("[data-tg]");
-        if (e.target === back || (b && b.dataset.tg === "close")) return done(null);
+        if (e.target === back || (b && b.dataset.tg === "close")) return RuachEsc.leave(back);
         if (b && b.dataset.tg === "apply") return done({ text: back.querySelector(".tg-then").value });
         if (b && b.dataset.tg === "again") return done({ again: true });
       });
@@ -19183,13 +19590,6 @@
       try { area.setSelectionRange(at, at); } catch (err) { /* a box without a cursor */ }
     }
   }, true);
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape" || !lyrOver) return;
-    if (document.querySelector(".hd-back.is-on, .tc-pop:not([hidden]), .find-bar:not([hidden]), .hi-back:not([hidden])")) return;
-    e.preventDefault();
-    e.stopPropagation();
-    lyricsOver(false);
-  }, true);
   new MutationObserver(function () { if (lyrOver && document.body.dataset.tab !== "create") lyricsOver(false); }).observe(document.body, { attributes: true, attributeFilter: ["data-tab"] });
   // HERESY 1169 (Viktor 07.10.2026: «Давай лучше в попапе доделаем Музыканта. Тоже дадим ему две колонки»; the plan he called
   // GOOD: «Слева действия (скачать, сделать ещё, Огранщик, файлы, заметка), справа карта «как сделан», VAE, промпт. Во время
@@ -19233,6 +19633,7 @@
     if (!FRAMES[which] || document.body.dataset.tab !== "create") which = null;
     if ((document.body.dataset.frame || null) === which) return;
     if (which) document.body.dataset.frame = which; else delete document.body.dataset.frame;
+    if (which) RuachEsc.on(function () { return !!document.body.dataset.frame; }, function () { frameOver(null); }, { id: "frame", box: function () { return $(FRAMES[document.body.dataset.frame]); } });
     $("frameVeil").hidden = !which;
     all(".frame-big").forEach(function (b) {
       var up = b.dataset.frame === which;
@@ -19458,7 +19859,7 @@
     saveDraft();
     keepForm("save");                                  // HERESY 1596
     if (window.HeresySettings && window.HeresySettings.flush) window.HeresySettings.flush();
-    var W = window.HeresyWriter, w = W && W.flush ? W.flush() : null;
+    var W = window.HeresyWriter, held = null, w = W && W.flush ? W.flush().catch(function (e) { held = e; }) : null;   // HERESY 3571: a held cut is said at the end; the Musician's song is saved all the same
     // HERESY 2863: in the Musician, the song in the form reaches the Writer's document in hand too (the same song): one song, one truth
     // HERESY 2905: a titled song into its own document, made on its first save and in hand from then on; an untitled one into the document in hand, as before
     if (document.body.dataset.tab === "create" && W && (W.keepSong || W.syncHand)) w = Promise.resolve(w).then(function () {
@@ -19467,7 +19868,7 @@
     }).then(function (r) {
       if (r && r.saved) toast(tr("The Writer's “{0}” now holds the song as the Musician has it (the version before is kept)").replace("{0}", r.doc.title));
     });
-    return Promise.resolve(w).then(function () { edited = false; toast("Saved: the song in the form, the Writer's open document, the settings"); },
+    return Promise.resolve(w).then(function () { if (held) throw held; }).then(function () { edited = false; toast("Saved: the song in the form, the Writer's open document, the settings"); },
       function (e) { toast("Not everything was saved: " + ((e && e.message) || e), "bad"); });
   }
   window.ruachSaveAll = saveAll;   // for the checks
@@ -19493,6 +19894,7 @@
   window.addEventListener("keydown", function (event) {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.code !== "KeyS") return;
     event.preventDefault(); event.stopImmediatePropagation();
+    if (window.HeresyPost && window.HeresyPost.saveKey && window.HeresyPost.saveKey(event.shiftKey)) return;   // HERESY 3573 (A-14): on the Refiner's canvas they keep the way, as 1957 has it
     saveAll();
   }, true);
   window.addEventListener("keydown", function (event) {
@@ -19547,14 +19949,6 @@
       if (bad) return toast("The song library was read again, but the Librarian's catalog was not: " + bad, "bad");
       toast("The library read again (F5 here keeps the page and the music); Ctrl+F5 reloads the page");
     }, function (error) { toast("Could not read the song library: " + ((error && error.message) || error), "bad"); });
-  }, true);
-  window.addEventListener("keydown", function (event) {
-    if (event.key !== "Escape" || !document.body.dataset.frame) return;
-    // (HERESY 1168: the find bar of a box and the tags offered under a «[» close by their own Esc too, the frame stays)
-    var over = document.querySelectorAll(".menu-pop:not(.is-hidden), .hm-menu, .hz-view, .hd-back, .ds-back, .hi-back, .cmp-back, .hg-back, .dw-back, .coll-sheet, .find-bar, .tc-pop, .se-back, " +
-      ".song-hist:focus-within, .score-set:focus-within");   // 2810; 3507: the column's list with the keys in it closes first
-    if (Array.prototype.some.call(over, function (e) { return e.getClientRects().length > 0; })) return;   // some wait [hidden]
-    frameOver(null);
   }, true);
 
   buildKnobs();

@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 import unicodedata
 from pathlib import Path
+import failwords
 
 FONTS = Path(__file__).resolve().parent / "fonts"
 PARTS = ("card", "lower", "marker", "end")              # the parts a clip's titles may show; the sung line is the lyrics' own switch
@@ -516,14 +517,42 @@ def line_top(sh, rows=2):
     return sh.y1 - sh.em(sh.look["line"]) * (0.98 + sh.look.get("lead", 1.24) * (rows - 1)) - sh.u * 0.075
 
 
+def _sung_top(sh, blk):
+    if sh.id != "cinema":
+        return sh.y1 - blk.h
+    y0 = sh.h * (1 - _bars(sh)[1])
+    return y0 + (sh.h * _bars(sh)[1] - blk.h) / 2 if sh.kind != "tall" else y0 + sh.u * 0.045
+
+
+def asides(sh, rows, lines):
+    """HERESY 3574: where timing.placed's asides stand: [(block, its top, from, to)], in the look's own letter at two thirds of its size, over whatever is
+    sung under them (lines: [(text, from, to)]) and on the picture, not in the cinema look's black bar."""
+    out = []
+    for r in rows:
+        a, b = float(r["start"]), float(r["end"])
+        full = _line_block(sh, r["text"])
+        blk = Block(_clean(r["text"]), full.stack, sh.em(sh.look["line"]) * 0.66, (sh.x1 - sh.x0) * (0.86 if sh.kind == "wide" else 1.0), 3 if sh.kind != "wide" else 2, 0.8,
+                    lead=sh.look.get("lead", 1.24))
+        top = min([_sung_top(sh, _line_block(sh, t)) for t, x, y in lines if x < b and y > a] + [line_top(sh, 1) + sh.u * 0.075])
+        if sh.id == "cinema":
+            top = min(top, sh.h * (1 - _bars(sh)[1]))
+        out.append((blk, top - sh.u * 0.03 - blk.h, a, b))
+    return out
+
+
+def aside(sh, blk, y, a, b):
+    left = sh.id == "column"
+    al = ("r" if blk.rtl else "l") if left else "c"
+    x = (sh.x1 - sh.u * 0.032 if blk.rtl else sh.x0 + sh.u * 0.032) if left else sh.w / 2
+    cx = sh.w / 2 if al == "c" else (x - blk.w / 2 if al == "r" else x + blk.w / 2)
+    sh.rect(cx - blk.w / 2 - sh.u * 0.03, y, blk.w + sh.u * 0.06, blk.h, a, b, "000000", 0.3, (180, 200), layer=0, blur=sh.u * 0.04)
+    sh.text(blk, x, y, a, b, sh.look["ink"], al, (180, 200), 0, True, 0.12, part="aside")
+
+
 def sung(sh, text, a, b, spans=None):
     L, k = sh.look, sh.id
     blk = _line_block(sh, text)
-    if k == "cinema":
-        y0 = sh.h * (1 - _bars(sh)[1])
-        y = y0 + (sh.h * _bars(sh)[1] - blk.h) / 2 if sh.kind != "tall" else y0 + sh.u * 0.045
-    else:
-        y = sh.y1 - blk.h
+    y = _sung_top(sh, blk)
     left = k == "column"
     al = ("r" if blk.rtl else "l") if left else "c"
     x = (sh.x1 - sh.u * 0.032 if blk.rtl else sh.x0 + sh.u * 0.032) if left else sh.w / 2
@@ -621,17 +650,29 @@ def build(look, w, h, end, title="", author="", verse="", credits="", rows=None,
         top, low = _bars(sh)
         sh.rect(-4, -4, w + 8, h * top + 4, 0.0, end + 1, "000000", 0, (0, 0), layer=1)
         sh.rect(-4, h * (1 - low), w + 8, h * low + 4, 0.0, end + 1, "000000", 0, (0, 0), layer=1)
+    small, lines = [], []                                 # HERESY 3574: the unheard runs above the sung line, and the titles above both
+    if lyrics:
+        import timing
+        rows, over, _ = timing.placed([r for r in rows or [] if _clean(r.get("text"))], end)   # a line with no time of its own stands with its neighbour
+        for i, r in enumerate(rows):
+            a, b = max(0.0, float(r["start"]) - 0.1), float(r["end"]) + 0.3
+            if i + 1 < len(rows):
+                b = min(b, float(rows[i + 1]["start"]) - 0.05)
+            lines.append((r, a, min(b, end)))
+        small = asides(sh, over, [(_clean(r["text"]), a, b) for r, a, b in lines])
+        got["lines"] = got["whole"] = len(small)
+    above = lambda a, b: min([foot] + [y - sh.u * 0.03 for _, y, x0, x1 in small if x0 < b and x1 > a])   # noqa: E731
     own, at = at or {}, spans(end, parts if titles else (), bool(title))
     at = {k: own.get(k, v) for k, v in at.items()}
     if "card" in at:
-        card(sh, title, sub, *at["card"], foot)
+        card(sh, title, sub, *at["card"], above(*at["card"]))
         got["titles"].append("card")
     if "lower" in at:
-        lower(sh, title, sub, *at["lower"], foot)
+        lower(sh, title, sub, *at["lower"], above(*at["lower"]))
         got["titles"].append("lower")
     if "end" in at:
         cr = [x for x in str(credits or "").splitlines() if x.strip()]
-        card(sh, title, sub, *at["end"], sh.y1 if not lyrics else foot, True, cr[:12])
+        card(sh, title, sub, *at["end"], sh.y1 if not lyrics else above(*at["end"]), True, cr[:12])
         got["titles"].append("end")
     if titles and "marker" in parts:
         busy = [at[k] for k in ("card", "end") if k in at]
@@ -640,20 +681,16 @@ def build(look, w, h, end, title="", author="", verse="", credits="", rows=None,
             if b - a > 1 and not any(a < y and b > x for x, y in busy):
                 marker(sh, name, a, b)
                 got["titles"].append("marker")
-    if lyrics:
-        rs = sorted((r for r in rows or [] if r.get("start") is not None and r.get("end") is not None and _clean(r.get("text"))), key=lambda r: float(r["start"]))
-        for i, r in enumerate(rs):
-            a, b = max(0.0, float(r["start"]) - 0.1), float(r["end"]) + 0.3
-            if i + 1 < len(rs):
-                b = min(b, float(rs[i + 1]["start"]) - 0.05)
-            b = min(b, end)
-            if b - a < 0.3:
-                continue
-            ws, n = word_spans(r, a, b) if words else ([], 0)
-            sung(sh, _clean(r["text"]), a, b, ws or None)
-            got["lines"] += 1
-            got["heard"] += n
-            got["timed" if ws else "whole"] += 1
+    for r, a, b in lines:
+        if b - a < 0.3:
+            continue
+        ws, n = word_spans(r, a, b) if words else ([], 0)
+        sung(sh, _clean(r["text"]), a, b, ws or None)
+        got["lines"] += 1
+        got["heard"] += n
+        got["timed" if ws else "whole"] += 1
+    for x in small:
+        aside(sh, *x)
     return dict(got, ass=sh.out(), faces=sorted(sh.faces, key=lambda f: str(f.path)), boxes=sh.boxes, safe=(sh.x0, sh.y0, sh.x1, sh.y1))
 
 
@@ -719,7 +756,7 @@ def still(kit, look, part="card", shape="16:9", src=None, title="", author="", v
                             f"trim=start={at},subtitles=t.ass:fontsdir=fonts,scale={width}:-2:flags=lanczos", "-frames:v", "1", "-q:v", "3", "out.jpg"],
                            cwd=str(tmp), capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not (tmp / "out.jpg").is_file():
-            raise RuntimeError("ffmpeg, the look's still: " + (p.stderr.strip()[-300:] or "no output"))
+            raise RuntimeError("ffmpeg, the look's still: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         part_f = out.with_suffix(f".{id(b):x}.part")
         part_f.write_bytes((tmp / "out.jpg").read_bytes())
         part_f.replace(out)

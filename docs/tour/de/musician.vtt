@@ -1,0 +1,287 @@
+WEBVTT
+Kind: captions
+Language: de
+Title: Der Musiker
+Voice: musician.opus
+
+NOTE title: Der Musiker
+
+room
+00:00:00.000 --> 00:00:05.839
+Das ist der Musiker, das Herz des Studios. Hier kommt ein Song zur Welt.
+
+room.2
+00:00:06.259 --> 00:00:18.229
+Du bringst zwei Dinge mit: ein paar Worte dazu, wie er klingen soll, und den Liedtext. Der Musiker bringt die Melodie, die Akkorde, die Band und die Stimme.
+
+room.3
+00:00:18.649 --> 00:00:25.305
+Zuerst kommt dein Song, dann die Art, wie er entsteht. Und ganz unten hörst du zu.
+
+NOTE title: Was hereinkommt, was hinausgeht
+
+links
+00:00:26.055 --> 00:00:34.279
+Kein Raum steht hier für sich allein. Liedtexte, die du beim Schreiber aufbewahrst, kommen direkt in dieses Formular.
+
+links.2
+00:00:34.699 --> 00:00:44.064
+Ein Song von hier kann zum Veredler gehen, für seinen Klang, zum Maler, für sein Cover, und zum Videografen, für seinen Clip.
+
+links.3
+00:00:44.484 --> 00:00:48.947
+Und jeder Song, den du machst, wartet beim Bibliothekar auf dich.
+
+NOTE title: Ein Name und eine Tonart
+
+title
+00:00:49.697 --> 00:00:55.180
+Wir beginnen mit einem Namen. Irgendeiner genügt, du kannst ihn später ändern.
+
+title.2
+00:00:55.600 --> 00:01:04.162
+Daneben steht die Tonart. Wenn du keine im Sinn hast, lass „wie notiert“ stehen, und das Modell sucht sich eine aus.
+
+NOTE title: Der Stil
+
+style
+00:01:04.912 --> 00:01:11.982
+Das ist der Stil, und er zählt mehr als alles andere auf dieser Seite. Sag, was du hören willst.
+
+style.2
+00:01:12.402 --> 00:01:27.983
+Die Sprache, die Art der Musik, die Stimme, ein paar Instrumente, das Tempo. Zum Beispiel: English folk ballad, warm male vocals, acoustic guitar, cello, 80 BPM.
+
+style.3
+00:01:28.403 --> 00:01:39.817
+Eine oder zwei schlichte Zeilen genügen. Schreib ihn auf Englisch, denn das Modell hat mit englischen Tags gelernt. Der Liedtext darf in deiner eigenen Sprache sein.
+
+NOTE title: Der Liedtext
+
+lyrics
+00:01:40.567 --> 00:01:42.711
+Hier schreibst du, was gesungen wird.
+
+lyrics.2
+00:01:43.131 --> 00:01:55.041
+Setz den Namen jedes Teils auf eine eigene Zeile, in eckige Klammern: Verse, Chorus, Bridge, Outro. Darunter kommen seine Zeilen.
+
+lyrics.3
+00:01:55.461 --> 00:02:01.494
+Diese Namen sagen dem Modell, wo der Song sich aufschwingen und wo er ausruhen soll.
+
+lyrics.4
+00:02:01.914 --> 00:02:11.341
+Halt die Zeilen einer Strophe ungefähr gleich lang, dann liegen sie gut auf der Musik. Die Balken neben dem Text helfen dir, das zu sehen.
+
+NOTE title: Noch keine Worte?
+
+example
+00:02:12.091 --> 00:02:21.582
+Wenn heute keine Worte kommen, drück diesen Knopf und such dir ein Beispiel aus. Es füllt das Formular mit einem Stil und einem Liedtext.
+
+example.2
+00:02:22.002 --> 00:02:34.580
+Es tritt an die Stelle dessen, was dort steht, also probier es, solange das Formular leer ist. Mach den Song einmal, ändere dann eine Sache und hör, was anders geworden ist.
+
+NOTE title: Eine Stimme dazu, oder ein Instrument
+
+loras
+00:02:35.330 --> 00:02:50.165
+Gleich unter dem Stil ist ein Block, der LoRAs heißt. Ein LoRA ist ein kleiner Zusatz zum Modell. Eines bringt eine Stimme mit, ein anderes ein Instrument, ein drittes einen ganzen Stil.
+
+loras.2
+00:02:50.585 --> 00:03:05.950
+Öffne „Ein LoRA hinzufügen“ und drück auf eines. Es bekommt seine Regler, einen für die Musik und einen für den Klang. Bleib dort, wo die Farbe grün ist. Im Roten fällt der Song auseinander.
+
+loras.3
+00:03:06.370 --> 00:03:14.134
+Deine ersten Songs brauchen keines. Wenn dir in ihnen etwas fehlt, komm hierher zurück und fang mit einem an.
+
+NOTE title: Der Plan
+
+plan
+00:03:14.884 --> 00:03:17.450
+Nun dazu, wie der Song erdacht wird.
+
+plan.2
+00:03:17.870 --> 00:03:32.937
+Mit „Voller Plan“ schreibt das Modell zuerst eine Partitur, mit Melodie und Akkorden, und singt sie dann. Du kannst diese Partitur lesen und sogar ändern. Für einen neuen Song ist das die richtige Wahl.
+
+plan.3
+00:03:33.357 --> 00:03:43.798
+„Nur Melodie“ passt zu einem Cover von einer Melodie, die du schon hast. „Direkt“ geht von den Worten gleich zum Klang, ohne Partitur dazwischen.
+
+plan.4
+00:03:44.218 --> 00:03:55.743
+Und mit einem Häkchen bei „Instrumental“ spielt ein Instrument die Melodie anstelle der Stimme. Dein Liedtext darf bleiben, denn er formt den Song trotzdem.
+
+NOTE title: Die Akkorde
+
+chords
+00:03:56.493 --> 00:04:03.244
+Darunter noch eine Kleinigkeit. „Akkorde“ sagt, wie weit die Harmonie umherwandern darf.
+
+chords.2
+00:04:03.664 --> 00:04:13.361
+„Sanft“ ist ein guter Platz für deine ersten Songs. Wenn alles anfängt, gleich zu klingen, probier „Abwechslungsreich“ oder „Kühn“.
+
+chords.3
+00:04:13.781 --> 00:04:21.131
+Die beiden Schritte daneben, „Partitur“ und „Sampling“, können warten. Sie sind schon vernünftig eingestellt.
+
+NOTE title: Wie viele auf einmal
+
+count
+00:04:21.881 --> 00:04:24.862
+Jeder Druck kann mehr als einen Song bringen.
+
+count.2
+00:04:25.282 --> 00:04:33.079
+Proben sind verschiedene Songs aus denselben Worten. Variationen sind derselbe Song mit neu gemachtem Klang.
+
+count.3
+00:04:33.499 --> 00:04:42.502
+Eins und eins genügt für den Anfang. Später mach ein paar und behalt den besten. So werden die meisten guten Songs gefunden.
+
+NOTE title: Mach ihn
+
+generate
+00:04:43.252 --> 00:04:48.147
+Und das ist der Knopf. Drück ihn, und der Musiker fängt an.
+
+generate.2
+00:04:48.567 --> 00:05:01.012
+Auf einer guten Grafikkarte dauert ein ganzer Song ein paar Minuten. Während er singt, kannst du weiterschreiben und schon den nächsten bestellen. Er wartet, bis er an der Reihe ist.
+
+NOTE title: Während er singt
+
+run
+00:05:01.762 --> 00:05:12.339
+Sobald du drückst, kommt diese Seite von selbst nach vorn. Sie zeigt jede Etappe: zuerst die Partitur, dann die Musik, dann den Klang.
+
+run.2
+00:05:12.759 --> 00:05:16.810
+Wenn du es dir anders überlegt hast, kannst du hier abbrechen.
+
+NOTE title: Der Steckbrief
+
+passport
+00:05:17.560 --> 00:05:22.053
+Wenn der Song fertig ist, findest du ihn hier, in seinem Steckbrief.
+
+passport.2
+00:05:22.473 --> 00:05:35.762
+Der Steckbrief merkt sich alles, woraus der Song gemacht wurde: die Worte, den Stil und die Zahlen, die man Seeds nennt. Mit diesen Zahlen lässt sich derselbe Song noch einmal machen.
+
+passport.3
+00:05:36.182 --> 00:05:54.890
+„Ganzer Steckbrief“ öffnet alles. Dort findest du auch „Herunterladen“ und „Neu erzeugen“, um den Song mitzunehmen oder ihn noch einmal zu verlangen. Wenn du sie nicht siehst, drück die drei Punkte neben dem Titel und wähl „Die Knöpfe der Karte“.
+
+NOTE title: Zuhören
+
+player
+00:05:55.640 --> 00:05:59.719
+Hier unten ist der Player. Er bleibt in jedem Raum bei dir.
+
+player.2
+00:06:00.139 --> 00:06:06.549
+Drück irgendwo auf die Welle, um dorthin zu springen. Die Leertaste startet und hält an.
+
+player.3
+00:06:06.969 --> 00:06:17.753
+Sag dem Studio, was du denkst. Ein Daumen hoch, ein Feuer, ein Diamant oder ein Daumen runter. In einem Monat wirst du froh darüber sein.
+
+NOTE title: Wenn eine Zeile danebenging
+
+mend
+00:06:18.503 --> 00:06:26.073
+Manchmal ist der ganze Song wunderschön, und eine Zeile ist es nicht. Du musst ihn nicht wegwerfen.
+
+mend.2
+00:06:26.493 --> 00:06:49.828
+Drück die rechte Maustaste auf der Welle, über der Stelle, die wehtut. „Diesen Abschnitt ersetzen“ singt den ganzen Teil neu. „Diese Zeile neu singen“ singt eine einzelne Zeile. Du darfst auch die Worte ändern. Behalt nur ungefähr so viele Silben wie vorher, sonst hetzt das Modell sie oder zieht sie in die Länge.
+
+mend.3
+00:06:50.248 --> 00:07:10.864
+Wenn beide grau sind, sagt das Menü, warum. Meistens hat das Studio den Song einfach noch nicht angehört. Wähl im selben Menü „Die Abschnitte nach Gehör finden“ und wart ein wenig. Dann zeigt die Welle die Teile, die es gehört hat: Strophe, Refrain, Bridge.
+
+mend.4
+00:07:11.284 --> 00:07:22.302
+Was neu gesungen wird, kommt als neuer Take, oder als zwei zur Auswahl. Der Rest des Songs bleibt, wie er war, und der alte Take bleibt auch.
+
+NOTE title: Deine Takes
+
+takes
+00:07:23.052 --> 00:07:31.173
+Hier sind deine Takes. Ein Take ist ein fertiger Song, und der neueste steht oben. Ein Klick spielt ihn ab.
+
+takes.2
+00:07:31.593 --> 00:07:37.389
+Ein Daumen runter blendet einen Take aus den Listen aus, aber er löscht nichts.
+
+NOTE title: Was man mit einem Take noch alles tun kann
+
+menu
+00:07:38.139 --> 00:07:46.374
+Eines solltest du dir für jeden Raum merken. Drück die rechte Maustaste auf einem Song, und sein ganzes Menü geht auf.
+
+menu.2
+00:07:46.794 --> 00:07:59.398
+„Neu erzeugen“ zum Beispiel macht den Song noch einmal. Du kannst ihn auch zuschneiden, einen Abschnitt ausbessern, sein Cover zeichnen oder ihn in einen anderen Raum schicken.
+
+menu.3
+00:07:59.818 --> 00:08:05.260
+Du musst dieses Menü nicht auswendig lernen. Merk dir nur, dass es da ist.
+
+NOTE title: Eine Melodie, die du schon hast
+
+cover
+00:08:06.010 --> 00:08:12.455
+Das Modell muss die Melodie nicht selbst erfinden. Hier sagst du, woher die Partitur kommt.
+
+cover.2
+00:08:12.875 --> 00:08:26.230
+„Aus einer Aufnahme“ hört sich eine Datei an, ein altes Lied, das du liebst, und schreibt seine Noten auf. „Aus deinem Take“ tut dasselbe mit einem Song, den du hier gemacht hast.
+
+cover.3
+00:08:26.650 --> 00:08:39.862
+Dann gibst du ihm einen anderen Stil, und andere Worte, wenn du magst, und es singt diese Melodie auf neue Art. Es nimmt nur die Melodie. Die Stimme des Sängers wird nicht kopiert.
+
+NOTE title: Sag der Partitur, was sie tun soll
+
+words
+00:08:40.612 --> 00:08:48.808
+Wenn im Feld darüber eine Partitur steht, musst du keine Noten können, um sie zu ändern. Drück „Mit Worten ändern“.
+
+words.2
+00:08:49.228 --> 00:09:01.465
+Such dir ein paar Takte aus und sag in eigenen Worten, was dort geschehen soll. Lass hier nur die Instrumente spielen. Mach das leiser. Gib mir reichere Akkorde.
+
+words.3
+00:09:01.885 --> 00:09:18.426
+Das Sprachmodell des Schreibers schreibt diese Takte, und das Studio prüft sie. Erst hörst du die Fassungen, dann suchst du dir eine aus. Alles außerhalb dieser Takte bleibt, wie es war, und die alte Partitur lässt sich zurückholen.
+
+NOTE title: Derselbe Song in anderen Kleidern
+
+arrange
+00:09:19.176 --> 00:09:29.407
+Und diese Karte ist ein kleines Wunder. Sie nimmt einen Song, den du schon hast, und spielt ihn neu in einem anderen Stil, mit denselben Akkorden.
+
+arrange.2
+00:09:29.827 --> 00:09:47.278
+Sie trägt noch das Zeichen „experimentell“, also trau deinen Ohren mehr als der Karte. Drück darauf und wähl den Song. Nenn ein Genre und drei oder vier Instrumente. Dann legt sich die Stimme genau dieses Songs über die neue Musik.
+
+arrange.3
+00:09:47.698 --> 00:10:02.354
+Du bekommst zwei Songs: einen ohne Stimme und einen mit ihr. Der Takt kann ein wenig wandern, und das Studio sagt dir, wo. Wenn es dir nicht gefällt, spiel es noch einmal, und es wird anders.
+
+NOTE title: Wohin jetzt?
+
+bye
+00:10:03.104 --> 00:10:09.190
+Das ist der Musiker. Ein paar Worte, ein Stil, ein Knopf und ein Song.
+
+bye.2
+00:10:09.610 --> 00:10:26.271
+Dieser Raum hat ein zweites Kapitel, darüber, wie aus einem guten Song ein besserer wird. Wir können gleich hineingehen. Oder mach erst ein paar Songs und komm zurück: Es wartet in der Liste der Räume, und der Bibliothekar auch.

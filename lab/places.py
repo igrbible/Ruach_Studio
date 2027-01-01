@@ -39,7 +39,7 @@ JOB = {}                   # the one move at a time: name, phase, done, total, f
 LOCK = threading.Lock()
 SIZES = {}                 # name -> {"real", "files", "bytes", "at"}, counted in the background
 COUNTING = set()
-MARGIN = 1 << 30           # a copy wants this much more free room than it takes
+MARGIN = 10 ** 9           # HERESY 3574: decimal, as the page counts; a copy wants this much more free room than it takes
 
 
 NT_STAYS = ("moving the Studio's folders elsewhere works on Linux and macOS for now: on Windows they stay inside the Studio's folder "
@@ -233,7 +233,7 @@ def plan(name, to):
     free = shutil.disk_usage(parent).free
     out = {"ok": True, "dest": dest, "home": home, "same_disk": same, "need": need, "free": free, "why": ""}
     if not same and need is not None and need + MARGIN > free:   # not counted yet: the move counts first and says so then
-        out.update(ok=False, why=f"{need / 2**30:.1f} GB to copy and {free / 2**30:.1f} GB free there (with 1 GB to spare)")
+        out.update(ok=False, why=f"{need / 1e9:.1f} GB to copy and {free / 1e9:.1f} GB free there (with 1 GB to spare)")
     return out
 
 
@@ -336,7 +336,7 @@ def _run(name, dest, home, same):
             f, b = _walk(real)
             free = shutil.disk_usage(os.path.dirname(built)).free
             if b + MARGIN > free:
-                raise RuntimeError(f"{b / 2**30:.1f} GB to copy and {free / 2**30:.1f} GB free there (with 1 GB to spare); nothing was copied")
+                raise RuntimeError(f"{b / 1e9:.1f} GB to copy and {free / 1e9:.1f} GB free there (with 1 GB to spare); nothing was copied")
             _set(phase="copy", total=b, of=f)
             made = True
             _copy_tree(real, built)

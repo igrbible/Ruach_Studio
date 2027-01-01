@@ -10,7 +10,7 @@ export_*()           a ZIP of chosen takes (FLAC or WAV, with or without what is
                      built as a job into tmp/exports and fetched as a file
 The marks live in the Studio's user/ folder (user/collection.json), as the settings do.
 """
-import json, os, random, re, shutil, subprocess, threading, time, uuid, zipfile
+import copy, json, os, random, re, shutil, subprocess, threading, time, uuid, zipfile
 from pathlib import Path
 
 import name_rule                                    # HERESY 2462: one rule for every name
@@ -18,7 +18,9 @@ import ws_emoji                                     # HERESY 2919: a workspace's
 import lineage                                     # HERESY 3456: bad_take
 import winx                                        # HERESY 3456: replace
 
-LOCK = threading.Lock()
+# HERESY 3572 (the audit of 28.12.2026, R7): every write of collection.json holds it, save() itself and a snapshot put back (backups.recover) too. Taken
+# again by the thread that holds it: load() writes on a new install's first read, and is called both inside and outside
+LOCK = threading.RLock()
 
 
 def _store(config_dir):
@@ -33,6 +35,17 @@ def pl_ws(n):
 
 
 def load(config_dir):
+    d = _load(config_dir)
+    if "fresh_since" not in d:                   # from the day this came: the takes before it are not all fresh at once
+        with LOCK:                               # HERESY 3572: read again under the lock: two threads of a first start wrote one .part, and one found it gone
+            d = _load(config_dir)
+            if "fresh_since" not in d:
+                d["fresh_since"] = int(time.time())
+                save(config_dir, d)
+    return d
+
+
+def _load(config_dir):
     p = _store(config_dir)
     try:
         d = json.loads(Path(p).read_text(encoding="utf-8")) if p.is_file() else {}
@@ -74,9 +87,6 @@ def load(config_dir):
     d.setdefault("ws_emoji", {})               # HERESY 2919: {workspace: emoji}, each level its own (lab/ws_emoji.py)
     d.setdefault("radio", {})                  # HERESY 3519: the Librarian's headphones, {take: {channel: "in" | "out"}}
     with_parents(d)                              # HERESY 1935: an orphan section of before gets its parents back
-    if "fresh_since" not in d:                   # from the day this came: the takes before it are not all fresh at once
-        d["fresh_since"] = int(time.time())
-        save(config_dir, d)
     return d
 
 
@@ -329,11 +339,12 @@ def save(config_dir, d):
     tmp = Path(str(p) + ".part")
     if isinstance(d.get("workspaces"), dict):
         with_parents(d)                          # HERESY 1935: none written without its parents
-    with open(tmp, "w", encoding="utf-8") as fh:   # HERESY 2083: written whole and on the disk before it takes the file's place
+    with LOCK, open(tmp, "w", encoding="utf-8") as fh:   # HERESY 2083: written whole and on the disk before it takes the file's place
         json.dump(d, fh, ensure_ascii=False, indent=1)
         fh.flush()
         os.fsync(fh.fileno())
-    winx.replace(tmp, p)                         # HERESY 3456: tried again on Windows while a read holds it
+        fh.close()
+        winx.replace(tmp, p)                     # HERESY 3456: tried again on Windows while a read holds it
 
 
 REALMS = ("creator", "reader")
@@ -770,6 +781,112 @@ def emoji_upgrade(config_dir, outputs, data):
     return out
 
 
+# HERESY 3572 (the audit of 28.12.2026, A-15, A-16, A-76): an undo gives back what was, never the opposite act. The opposite of Hide shows what had been
+# hidden before it too; a workspace deleted and undone by its takes alone came back without the takes that were spared, its sections, its emoji; a take put
+# back into a workspace came without its pin. A write asked with «undo» keeps the marks it changed, as they were and as it left them, and its answer
+# carries a token; {op: "undo", token} puts them back. What another write changed since (a take that landed, a note) stays: where the marks are still as
+# the act left them they are given back whole, else name by name
+UNDO_KEPT = 40                                   # the last ones only, in the lab's memory: the page offers an undo for ten seconds
+_UNDO = {}
+_NONE = ...                                      # a key that is not there (an object copy.deepcopy leaves itself)
+
+
+def _moved(was, done):
+    """What an act changed: the keys of two marks that differ, a map's by its own keys. → {key: (was, done)}, (map: {sub: (was, done)})"""
+    out = {}
+    both = lambda x, y: list(x) + [k for k in y if k not in x]   # noqa: E731
+    for k in both(was, done):
+        a, b = was.get(k, _NONE), done.get(k, _NONE)
+        if a == b:
+            continue
+        if isinstance(a, dict) and isinstance(b, dict):
+            out[k] = {x: (a.get(x, _NONE), b.get(x, _NONE)) for x in both(a, b) if a.get(x, _NONE) != b.get(x, _NONE)}
+        else:
+            out[k] = (a, b)
+    return out
+
+
+def _list_back(was, done, now):
+    """A list given back while another write changed it since: what the act took goes in again after the one it stood after, what it gave goes out."""
+    key = lambda x: x.get("name") if isinstance(x, dict) else x   # noqa: E731  (an album by its name)
+    had, left = [key(x) for x in was], [key(x) for x in done]
+    out = [x for x in now if key(x) in had or key(x) not in left]
+    for i, x in enumerate(was):
+        here = [key(y) for y in out]
+        if key(x) in here:
+            if isinstance(x, dict):
+                at = here.index(key(x))
+                y = done[left.index(key(x))] if key(x) in left else None
+                if out[at] == y:
+                    out[at] = x
+            continue
+        if key(x) in left:                       # another write took it out since: it stays out
+            continue
+        prev = next((here.index(h) + 1 for h in reversed(had[:i]) if h in here), 0)
+        out.insert(prev, x)
+    return out
+
+
+def _back(was, done, now):
+    if now == done:
+        return was
+    if isinstance(now, list) and (was is _NONE or isinstance(was, list)) and (done is _NONE or isinstance(done, list)):
+        out = _list_back([] if was is _NONE else was, [] if done is _NONE else done, now)
+        return _NONE if was is _NONE and not out else out
+    return now                                   # a value set anew since: the newer word stays
+
+
+def _undo_keep(config_dir, was, d):
+    """The token of an act just done on the marks, "" when it changed nothing there."""
+    moved = _moved(was, d)
+    if not moved:
+        return ""
+    token = uuid.uuid4().hex
+    _UNDO[token] = (str(config_dir), copy.deepcopy(moved), frozen_takes(was), {w for w in was["workspaces"] if frozen_ws(was, w)}, {w for w in was["workspaces"] if ws_locked(was, w)})
+    while len(_UNDO) > UNDO_KEPT:
+        _UNDO.pop(next(iter(_UNDO)))
+    return token
+
+
+def _undo(config_dir, d, token):
+    """The marks as they were before the act of that token, in place. A workspace frozen or locked since the act is not reached into, as by any other hand."""
+    kept = _UNDO.get(str(token or ""))
+    if not kept or kept[0] != str(config_dir):
+        raise ValueError("this change can no longer be undone")
+    _dir, moved, ice0, cold0, shut0 = kept
+    ice, names = frozen_takes(d), set()
+    ws = moved.get("workspaces")
+    for w, (a, b) in ws.items() if isinstance(ws, dict) else []:
+        lost, got = set([] if a is _NONE else a) - set([] if b is _NONE else b), set([] if b is _NONE else b) - set([] if a is _NONE else a)
+        names |= lost | got
+        if w in d["workspaces"] and frozen_ws(d, w) and w not in cold0:
+            raise ValueError(f"\u201c{w}\u201d is frozen: unfreeze it first (\u22ef beside its name)")
+        if got and w in d["workspaces"] and ws_locked(d, w) and w not in shut0:
+            raise ValueError(f"\u201c{w}\u201d is locked: unlock it first to take takes out of it (right-click on its name)")
+    for k in TAKE_LISTS + TAKE_MAPS:
+        v = moved.get(k)
+        names |= set(v) if isinstance(v, dict) else {n for n in (set([] if v[0] is _NONE else v[0]) ^ set([] if v[1] is _NONE else v[1])) if isinstance(n, str)} if v else set()
+    n = len((names & ice) - ice0)
+    if n:
+        raise ValueError(f"{n} take{'s' if n > 1 else ''} frozen with {'their' if n > 1 else 'its'} workspace: unfreeze it first")
+    for k, v in moved.items():
+        if isinstance(v, dict):
+            now = d.setdefault(k, {})
+            for x, (a, b) in v.items():
+                y = _back(a, b, now.get(x, _NONE))
+                if y is _NONE:
+                    now.pop(x, None)
+                else:
+                    now[x] = copy.deepcopy(y)
+        else:
+            y = _back(v[0], v[1], d.get(k, _NONE))
+            if y is _NONE:
+                d.pop(k, None)
+            else:
+                d[k] = copy.deepcopy(y)
+    _UNDO.pop(str(token), None)
+
+
 def collection_post(config_dir, outputs, data):
     op = data.get("op")
     if op == "ws-emoji-upgrade":                   # HERESY 2919: its own lock and write, a dry run by default
@@ -777,8 +894,17 @@ def collection_post(config_dir, outputs, data):
     migrate_once(config_dir, SAY)                  # HERESY 2919c: the upgrade once, before the first write after the update
     names = [n for n in (data.get("names") or []) if isinstance(n, str) and ((str(op).startswith(("playlist-", "album-")) and pl_ws(n)) or ("/" not in n and not n.startswith(".") and not pl_ws(n)))]   # HERESY 2042: a playlist's own entry, there only; 2058: and an album's
     ws = ws_name(data.get("workspace"))
+    if op == "undo":                               # HERESY 3572
+        with LOCK:
+            d = load(config_dir)
+            _undo(config_dir, d, data.get("token"))
+            prune_pins(d)
+            save(config_dir, d)
+        return catalog(outputs, config_dir)
+    token, there = None, False
     with LOCK:
         d = load(config_dir)
+        undo_was = copy.deepcopy(d) if data.get("undo") else None   # HERESY 3572: what the marks were, for its undo (a name no act below takes for its own)
         # HERESY 2919c (Viktor's scripts and probes file takes under the names as they were, «🧪 X · 20.11 / Y»): a name that comes with its emoji first
         # means the workspace that keeps that emoji in its field, through the upgrade's moves or its emoji taken off; an add, a move or a making
         # into one not there makes it by the name without the emoji, the emoji in its field: never a second workspace under the old name
@@ -845,12 +971,13 @@ def collection_post(config_dir, outputs, data):
         elif op == "ws-create":
             if not ws:
                 raise ValueError("a workspace needs a name")
+            there = ws in d["workspaces"]              # HERESY 3572: nothing made then, and said so (its emoji stays its own)
             fresh_parts(d, ws)                         # HERESY 1167: 32 characters a level, for what is new
             born(d, ws)                                # HERESY 2129: nothing inherited from one of that name gone
             parts = ws.split(SEP)
             for i in range(1, len(parts) + 1):         # a section's parents come with it
                 d["workspaces"].setdefault(SEP.join(parts[:i]), [])
-            if emo:                                    # HERESY 2919: its emoji, chosen beside its name
+            if emo and not there:                      # HERESY 2919: its emoji, chosen beside its name
                 _emoji_fits(ws, emo)
                 d["ws_emoji"][ws] = emo
         elif op == "ws-rename":
@@ -1208,7 +1335,14 @@ def collection_post(config_dir, outputs, data):
                 d["ws_emoji"][k] = e
         prune_pins(d)                              # HERESY 1166: no pin left where its take is not
         save(config_dir, d)
-    return catalog(outputs, config_dir)
+        if undo_was is not None:
+            token = _undo_keep(config_dir, undo_was, d)
+    out = catalog(outputs, config_dir)
+    if token is not None:
+        out["undo"] = token
+    if there:
+        out["there"] = True
+    return out
 
 
 # ---- trash: KIT/trash/DATE/TAKE; the date folder is when it went there
@@ -1258,7 +1392,7 @@ def trash_move(kit, outputs, names, config_dir=None):
     apart (HERESY 1368)."""
     day = trash_dir(kit) / time.strftime("%Y-%m-%d")
     day.mkdir(parents=True, exist_ok=True)
-    moved, kept, shielded, missing = [], [], [], []
+    moved, kept, shielded, missing, lie = [], [], [], [], []
     marks = load(config_dir) if config_dir else None
     guard = (locked_takes(marks) | frozen_takes(marks)) if marks else set()     # HERESY 1166: a frozen take stays too
     shield = set(marks["protected"]) if marks else set()
@@ -1285,7 +1419,8 @@ def trash_move(kit, outputs, names, config_dir=None):
         if places:
             (dst / ".places.json").write_text(json.dumps({"workspaces": places}, ensure_ascii=False), encoding="utf-8")
         moved.append(n)
-    out = {"moved": moved, "locked": kept, "protected": shielded}
+        lie.append({"day": day.name, "name": dst.name})   # HERESY 3572: where each lies now, for its undo (a second of the same name is n~2)
+    out = {"moved": moved, "locked": kept, "protected": shielded, "lie": lie}
     if missing:
         out["missing"] = missing
     return out

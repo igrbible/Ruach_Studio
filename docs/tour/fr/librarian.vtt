@@ -1,0 +1,185 @@
+WEBVTT
+Kind: captions
+Language: fr
+Title: Le Bibliothécaire
+Voice: librarian.opus
+
+NOTE title: Le Bibliothécaire
+
+room
+00:00:00.000 --> 00:00:04.076
+Voici le Bibliothécaire, et ici c'est plus calme.
+
+room.2
+00:00:04.496 --> 00:00:12.275
+Tout ce que le Studio a jamais fait pour toi est gardé dans cette salle. Chaque chanson, et chaque lecture.
+
+room.3
+00:00:12.695 --> 00:00:27.180
+Tu viens ici pour écouter, pour choisir, et pour mettre de l'ordre. En une semaine, tu auras peut-être cent chansons, et trois d'entre elles te seront chères. C'est ici que tu trouves ces trois-là.
+
+NOTE title: Comment il rejoint les autres salles
+
+links
+00:00:27.930 --> 00:00:32.749
+Les autres salles font des choses, et toutes finissent ici.
+
+links.2
+00:00:33.169 --> 00:00:41.127
+Une marque que tu mets ici se voit aussitôt chez le Musicien et dans le lecteur. C'est la même marque partout.
+
+links.3
+00:00:41.547 --> 00:00:52.047
+Et depuis n'importe quelle carte, tu peux renvoyer une chanson : chez le Musicien, pour la refaire, ou chez l'Affineur, pour soigner son son.
+
+NOTE title: Les étagères
+
+places
+00:00:52.797 --> 00:00:56.188
+Voici tes étagères, les espaces de travail.
+
+places.2
+00:00:56.608 --> 00:01:10.241
+« Tous les espaces » montre tout. « Favoris » montre ce à quoi tu as donné une étoile. En dessous se trouvent tes propres étagères, chacune avec le nombre de ses chansons.
+
+places.3
+00:01:10.661 --> 00:01:17.657
+Appuie sur l'une d'elles, et seules ses chansons restent devant toi. Les nouvelles chansons s'y poseront aussi.
+
+NOTE title: Une étagère à toi
+
+new
+00:01:18.407 --> 00:01:26.540
+Ici, tu en fais une nouvelle. Donne-lui un nom : un album, un ami, une saison.
+
+new.2
+00:01:26.960 --> 00:01:35.429
+Une chanson peut se tenir sur plusieurs étagères à la fois. C'est toujours une seule chanson, et elle ne prend pas plus de place.
+
+new.3
+00:01:35.849 --> 00:01:48.755
+Pour déplacer une chanson, glisse sa carte sur une étagère. Le Studio te demande d'abord. Tiens Contrôle en glissant, et la chanson reste aussi sur l'ancienne étagère.
+
+NOTE title: Les chansons d'un ancien Studio
+
+return
+00:01:49.505 --> 00:01:57.404
+Avais-tu déjà un Studio, sur un vieux disque ou dans un vieux dossier ? Ses chansons ne sont pas obligées d'y rester.
+
+return.2
+00:01:57.824 --> 00:02:22.015
+Appuie ici, et montre ce dossier au Studio. D'abord, il regarde seulement, et te dit ce qu'il a trouvé. Puis, si tu dis oui, il copie les chansons ici, avec leurs étagères, leurs marques, leurs notes et leurs albums. Tes textes, tes images et tes voix peuvent venir aussi, chacun avec sa propre case.
+
+return.3
+00:02:22.435 --> 00:02:28.640
+L'ancien dossier reste comme il était. Et ce que tu as déjà ici n'est jamais écrasé.
+
+NOTE title: Trouver une chanson
+
+search
+00:02:29.390 --> 00:02:38.625
+Tape un mot ici, et seules restent les chansons qui le portent. La recherche regarde le titre, ta note, et le nom de l'étagère.
+
+search.2
+00:02:39.045 --> 00:02:45.972
+Plusieurs mots resserrent la recherche. Un point d'exclamation devant un mot écarte ces chansons-là.
+
+NOTE title: Une carte
+
+card
+00:02:46.722 --> 00:02:55.570
+Chaque chanson a une carte : son titre, sa durée, et comment elle a été faite. Si elle a une pochette, tu la vois aussi.
+
+card.2
+00:02:55.990 --> 00:03:05.126
+Le triangle la joue. Une pression sur le titre ouvre sa page, avec les mots, le style et tout ce dont elle est faite.
+
+card.3
+00:03:05.546 --> 00:03:10.579
+Un trait en pointillés autour d'une carte veut dire que tu ne l'as pas encore entendue.
+
+NOTE title: Les marques
+
+marks
+00:03:11.329 --> 00:03:13.953
+Au bas de la carte, il y a les marques.
+
+marks.2
+00:03:14.373 --> 00:03:24.141
+Un pouce levé dit qu'elle te plaît. Le feu et le diamant sont pour celles qui sont plus que bonnes. L'étoile la met parmi tes favoris.
+
+marks.3
+00:03:24.561 --> 00:03:31.802
+Et le bouclier la protège. Une chanson protégée ne peut pas être jetée, même par erreur.
+
+NOTE title: Le menu de la carte
+
+menu
+00:03:32.552 --> 00:03:37.184
+Les trois points ouvrent le menu de la carte, et le clic droit aussi.
+
+menu.2
+00:03:37.604 --> 00:03:46.112
+Ici, tu peux renommer la chanson, écrire une note à son sujet, la télécharger, ou dessiner sa pochette.
+
+menu.3
+00:03:46.532 --> 00:03:53.976
+Une note vaut la peine d'être écrite. Une semaine plus tard, tu ne sauras plus pourquoi tu aimais le second refrain.
+
+NOTE title: Plusieurs à la fois
+
+many
+00:03:54.726 --> 00:04:00.517
+Pour faire une même chose avec beaucoup de chansons, coche cette petite case sur chacune.
+
+many.2
+00:04:00.937 --> 00:04:12.404
+Une barre apparaît au-dessus des cartes, et ce que tu y presses est fait à toutes celles qui sont cochées : une marque, une nouvelle étagère, un téléchargement, ou la corbeille.
+
+NOTE title: Côte à côte
+
+compare
+00:04:13.154 --> 00:04:22.615
+Quand deux chansons sont presque pareilles, coche-les toutes les deux et appuie dans cette barre sur le bouton aux deux colonnes : c'est « Comparer ».
+
+compare.2
+00:04:23.035 --> 00:04:33.499
+Elles jouent dans une seule fenêtre, à partir de la même seconde, et tu passes de l'une à l'autre pendant qu'elles sonnent. Tes oreilles décident vite, alors.
+
+compare.3
+00:04:33.919 --> 00:04:36.710
+Tu peux en comparer ainsi jusqu'à vingt-quatre.
+
+NOTE title: Ce qui est caché
+
+eye
+00:04:37.460 --> 00:04:45.159
+Les chansons au pouce baissé quittent les listes, et la salle reste propre. Elles sont seulement hors de vue.
+
+eye.2
+00:04:45.579 --> 00:04:53.736
+Appuie sur cet œil, et elles reviennent, un peu plus pâles. Appuie encore une fois, et elles repartent.
+
+NOTE title: La corbeille
+
+trash
+00:04:54.486 --> 00:05:03.961
+Et voici la corbeille. Rien de ce qui y tombe n'est encore perdu. Ouvre-la, choisis une chanson, et appuie sur « Rendre ».
+
+trash.2
+00:05:04.381 --> 00:05:13.088
+Elle y reste jusqu'à ce que tu la vides toi-même, sauf si tu dis au Studio de le faire pour toi au bout de quelques jours.
+
+NOTE title: Voilà le Bibliothécaire
+
+bye
+00:05:13.838 --> 00:05:19.959
+Voilà le Bibliothécaire. Écoute, marque, et donne une étagère à tes chansons.
+
+bye.2
+00:05:20.379 --> 00:05:27.264
+Tu n'as pas à le faire à la perfection. Marque celles qui te touchent, et le reste trouvera sa place.
+
+bye.3
+00:05:27.684 --> 00:05:33.216
+Merci d'avoir marché avec moi. Et maintenant, va, et fais quelque chose.

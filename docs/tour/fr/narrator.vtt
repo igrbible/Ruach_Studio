@@ -1,0 +1,199 @@
+WEBVTT
+Kind: captions
+Language: fr
+Title: Le Lecteur
+Voice: narrator.opus
+
+NOTE title: Le Lecteur
+
+room
+00:00:00.000 --> 00:00:04.990
+Voici le Lecteur, et ici le Studio lit à voix haute.
+
+room.2
+00:00:05.410 --> 00:00:15.615
+Tu apportes un texte : un chapitre, une lettre, une histoire pour s'endormir, les mots d'un film. Le Lecteur lui donne une voix.
+
+room.3
+00:00:16.035 --> 00:00:21.766
+Nous irons dans l'ordre : d'abord le texte, puis la voix, et à la fin un bouton.
+
+NOTE title: Ce qui entre, ce qui sort
+
+links
+00:00:22.516 --> 00:00:31.825
+Colle un texte directement dans cette salle, ou envoie-le ici de chez l'Écrivain. L'Écrivain garde aussi chaque texte que tu as fait lire ici.
+
+links.2
+00:00:32.245 --> 00:00:41.995
+Une lecture finie reste dans cette salle, et elle t'attend aussi chez le Bibliothécaire, de son propre côté, à part des chansons.
+
+links.3
+00:00:42.415 --> 00:00:47.038
+Si tu veux un son plus propre, l'Affineur a des outils faits pour la parole.
+
+NOTE title: Le texte
+
+text
+00:00:47.788 --> 00:00:57.877
+Mets ton texte ici, et il sera lu mot pour mot. Relis-le donc avant. Le Lecteur lit les fautes de frappe avec un grand respect.
+
+text.2
+00:00:58.297 --> 00:01:03.010
+Laisse une ligne vide là où la voix doit se reposer un peu plus longtemps.
+
+text.3
+00:01:03.430 --> 00:01:07.796
+Au-dessus du texte, tu vois à peu près combien de temps il durera.
+
+NOTE title: À partir d'un enregistrement
+
+record
+00:01:08.546 --> 00:01:19.245
+Parfois, les mots ont été dits et jamais écrits. Choisis le fichier ici : un cours, une causerie, une note de ton téléphone.
+
+record.2
+00:01:19.665 --> 00:01:32.944
+Appuie sur l'oreille, et le Studio écrit ce qu'il entend. Quand c'est fini, l'œil l'ouvre. Lis-le en entier, corrige ce qui a été mal entendu, et envoie-le dans le texte.
+
+record.3
+00:01:33.364 --> 00:01:37.843
+S'il n'a encore rien pour écouter, il te dira ici quoi télécharger.
+
+NOTE title: Une voix, ou une conversation
+
+mode
+00:01:38.593 --> 00:01:41.403
+« Mode » demande combien de personnes parlent.
+
+mode.2
+00:01:41.823 --> 00:01:58.537
+« Narration », c'est une seule voix, de la première ligne à la dernière. Si un paragraphe en veut une autre, appuie sur la petite flèche à côté. Les paragraphes suivants gardent aussi cette voix, jusqu'à ce que tu choisisses de nouveau.
+
+mode.3
+00:01:58.957 --> 00:02:15.758
+« Dialogue » s'écrit comme une pièce de théâtre. Un nom, deux points, et les mots, chaque réplique sur sa propre ligne. Les noms apparaissent alors parmi les voix, chacun avec la sienne déjà, et tu la changes comme tu veux.
+
+NOTE title: Qui lit
+
+voice
+00:02:16.508 --> 00:02:32.453
+Ici, tu choisis qui lit. Le Studio apporte une douzaine de voix toutes prêtes, une pour chacune d'une douzaine de langues. Prends-en une dans la langue de ton texte, et appuie sur le petit haut-parleur pour l'entendre.
+
+voice.2
+00:02:32.873 --> 00:02:42.357
+Ou laisse faire le moteur. Il trouve une voix tout seul et la garde jusqu'à la fin. La prochaine fois, ce sera peut-être quelqu'un d'autre.
+
+NOTE title: Une voix de ta fabrication
+
+make
+00:02:43.107 --> 00:02:45.732
+Ces deux boutons apportent de nouvelles voix.
+
+make.2
+00:02:46.152 --> 00:03:06.095
+La baguette magique ouvre le « Constructeur de voix ». Décris une voix en quelques mots, de préférence en anglais : si elle est grave ou claire, calme ou vive. Quelques candidats te lisent un passage, et tu gardes celui qui te plaît. Personne de réel ne se tient derrière.
+
+make.3
+00:03:06.515 --> 00:03:24.970
+Le petit personnage avec un plus prend une voix dans un enregistrement. Une demi-minute de parole nette suffit largement. Prends seulement ta propre voix, ou celle d'une personne qui a clairement dit oui. Le Studio te demande ta parole là-dessus, et il est sérieux.
+
+NOTE title: Comment c'est lu
+
+manner
+00:03:25.720 --> 00:03:35.108
+« Style » est un mot au lecteur sur le texte entier. Par exemple : calm, warm, unhurried narration.
+
+manner.2
+00:03:35.528 --> 00:03:40.911
+Quelques mots en anglais suffisent, et le champ peut aussi rester vide.
+
+NOTE title: Un soupir, un rire
+
+tags
+00:03:41.661 --> 00:03:59.788
+Et ceci est pour un seul endroit. Mets le curseur dans le texte, appuie sur un mot de la « Palette de balises », et la voix soupirera là, ou rira, ou fredonnera un peu. D'autres mots y apportent une humeur, un chuchotement, une pause.
+
+tags.2
+00:04:00.208 --> 00:04:14.257
+Juste au-dessus de la palette, il y a une case, « Lire les balises en ligne ». Elle se coche toute seule quand tu appuies sur un mot. Décoche-la, et les balises sont laissées de côté sans bruit.
+
+NOTE title: Les mots qui résistent
+
+stress
+00:04:15.007 --> 00:04:19.704
+Tout lecteur trébuche sur un nom rare. Ici, tu peux l'aider.
+
+stress.2
+00:04:20.124 --> 00:04:31.470
+Ouvre le « Dictionnaire des accents » et écris le mot une fois, avec son accent, ou écrit comme il se prononce. Il est retenu pour toutes les lectures à venir.
+
+stress.3
+00:04:31.890 --> 00:04:39.994
+Pour le russe et l'ukrainien, le Studio apporte de grands dictionnaires à lui, alors laisse « Placer les accents » allumé.
+
+stress.4
+00:04:40.414 --> 00:04:46.054
+Et si un mot s'entête, dis-le autrement. Les bons lecteurs font cela aussi.
+
+NOTE title: Ce qui lit
+
+engine
+00:04:46.804 --> 00:04:59.469
+Voici le moteur, le modèle qui parle. Il est gros. S'il n'est pas encore sur cet ordinateur, cette carte le dit et propose de le télécharger. Donne-lui du temps.
+
+engine.2
+00:04:59.889 --> 00:05:13.554
+« Quantification », c'est à quel point le modèle est tassé. La plus grande copie est plus près de l'original, la plus petite est plus rapide. Laisse sur « Auto », et le Studio prend ce qui tient.
+
+engine.3
+00:05:13.974 --> 00:05:17.830
+La ligne en dessous dit combien de temps ton texte prendra.
+
+NOTE title: Lire
+
+go
+00:05:18.580 --> 00:05:27.918
+Et voici le bouton. Appuie sur « Lire », et cela commence. Si la carte graphique est occupée, la lecture attend son tour.
+
+go.2
+00:05:28.338 --> 00:05:39.325
+Avant un long texte, goûte un peu. « Longueur » peut ne lire que les premières minutes, et « Versions » en fait jusqu'à quatre lectures.
+
+NOTE title: Ce qui a été lu
+
+runs
+00:05:40.075 --> 00:05:54.580
+Tes lectures se rassemblent ici, la plus récente en haut. Le triangle en joue une, une pression sur la carte l'ouvre, et le clic droit apporte tout son menu, avec le téléchargement dedans.
+
+runs.2
+00:05:55.000 --> 00:06:04.249
+Le Studio s'écoute aussi lui-même. Là où il entend un mot perdu ou changé, il relit ce morceau, et la carte te le dit.
+
+runs.3
+00:06:04.669 --> 00:06:23.172
+Si ce n'était qu'un avant-goût et qu'il te plaît, ouvre la carte et appuie sur les curseurs, « Voix et réglages ». La même voix revient dans le formulaire. Puis mets « Longueur » sur le texte entier et « Versions » sur une, et appuie sur « Lire ».
+
+NOTE title: Un mot a mal tourné
+
+fix
+00:06:23.922 --> 00:06:32.782
+S'il te plaît, ne relis pas tout un chapitre à cause d'un seul mot. Ouvre la carte de la lecture, et appuie sur la clé.
+
+fix.2
+00:06:33.202 --> 00:06:45.690
+Ton texte est là, en petits morceaux. Choisis-en un, corrige un mot ou déplace un accent, et fais relire ce seul morceau. Tout ce qui l'entoure reste comme avant.
+
+fix.3
+00:06:46.110 --> 00:06:48.623
+Et n'importe quel pas peut être annulé.
+
+NOTE title: Et maintenant, où aller ?
+
+bye
+00:06:49.373 --> 00:06:56.544
+Voilà le Lecteur. Un texte, une voix, d'abord un petit avant-goût, puis le tout.
+
+bye.2
+00:06:56.964 --> 00:07:07.219
+À la porte d'à côté, il y a l'Écrivain, où les textes s'écrivent et se gardent, chansons et lectures ensemble. On y jette un œil ?

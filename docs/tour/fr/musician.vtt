@@ -1,0 +1,287 @@
+WEBVTT
+Kind: captions
+Language: fr
+Title: Le Musicien
+Voice: musician.opus
+
+NOTE title: Le Musicien
+
+room
+00:00:00.000 --> 00:00:05.979
+Voici le Musicien, le cœur du Studio. C'est ici que naît une chanson.
+
+room.2
+00:00:06.399 --> 00:00:19.651
+Tu apportes deux choses : quelques mots sur la façon dont elle doit sonner, et les paroles. Le Musicien apporte la mélodie, les accords, l'orchestre et la voix.
+
+room.3
+00:00:20.071 --> 00:00:26.760
+D'abord vient ta chanson, puis la manière dont elle est faite. Et tout en bas, tu écoutes.
+
+NOTE title: Ce qui entre, ce qui sort
+
+links
+00:00:27.510 --> 00:00:35.154
+Aucune salle ici ne vit seule. Les paroles que tu gardes chez l'Écrivain arrivent directement dans ce formulaire.
+
+links.2
+00:00:35.574 --> 00:00:44.502
+Une chanson faite ici peut aller chez l'Affineur pour son son, chez le Peintre pour sa pochette, et chez le Vidéaste pour son clip.
+
+links.3
+00:00:44.922 --> 00:00:48.921
+Et chaque chanson que tu fais t'attend chez le Bibliothécaire.
+
+NOTE title: Un nom et une tonalité
+
+title
+00:00:49.671 --> 00:00:55.070
+Nous commençons par un nom. N'importe lequel, tu pourras le changer plus tard.
+
+title.2
+00:00:55.490 --> 00:01:04.948
+À côté, il y a la tonalité. Si tu n'en as aucune en tête, laisse « tel qu'écrit », et le modèle choisira.
+
+NOTE title: Le style
+
+style
+00:01:05.698 --> 00:01:12.622
+Voici le style, et il compte plus que tout le reste sur cette page. Dis ce que tu veux entendre.
+
+style.2
+00:01:13.042 --> 00:01:28.953
+La langue, le genre de musique, la voix, quelques instruments, le tempo. Par exemple : English folk ballad, warm male vocals, acoustic guitar, cello, 80 BPM.
+
+style.3
+00:01:29.373 --> 00:01:40.680
+Une ou deux lignes toutes simples suffisent. Écris-le en anglais, car le modèle a appris avec des mots-clés anglais. Les paroles, elles, peuvent être dans ta langue.
+
+NOTE title: Les paroles
+
+lyrics
+00:01:41.430 --> 00:01:44.117
+Ici, tu écris ce qui sera chanté.
+
+lyrics.2
+00:01:44.537 --> 00:01:55.018
+Mets le nom de chaque partie sur sa propre ligne, entre crochets : Verse, Chorus, Bridge, Outro. Et ses vers en dessous.
+
+lyrics.3
+00:01:55.438 --> 00:02:00.930
+Ces noms disent au modèle où la chanson doit s'élever, et où elle doit se reposer.
+
+lyrics.4
+00:02:01.350 --> 00:02:11.556
+Garde les vers d'un couplet à peu près de la même longueur, et ils se poseront bien sur la musique. Les barres à côté des paroles t'aident à le voir.
+
+NOTE title: Pas encore de mots ?
+
+example
+00:02:12.306 --> 00:02:22.147
+Si aucun mot ne vient aujourd'hui, appuie sur ce bouton et choisis un exemple. Il remplit le formulaire avec un style et des paroles.
+
+example.2
+00:02:22.567 --> 00:02:36.525
+Il prend la place de ce qui est écrit là, alors essaie-le tant que le formulaire est vide. Fais la chanson une fois, puis change une seule chose, et écoute ce qui a changé.
+
+NOTE title: Une voix en plus, ou un instrument
+
+loras
+00:02:37.275 --> 00:02:51.451
+Juste sous le style, il y a un bloc qui s'appelle LoRA. Un LoRA est un petit ajout au modèle. L'un apporte une voix, un autre un instrument, un troisième tout un style.
+
+loras.2
+00:02:51.871 --> 00:03:06.417
+Ouvre « Ajouter un LoRA » et appuie sur l'un d'eux. Il reçoit ses curseurs, un pour la musique et un pour le son. Reste là où la couleur est verte. Dans le rouge, la chanson se défait.
+
+loras.3
+00:03:06.837 --> 00:03:14.862
+Tes premières chansons n'en ont pas besoin. Quand quelque chose te manquera, reviens ici, et commence par un seul.
+
+NOTE title: Le plan
+
+plan
+00:03:15.612 --> 00:03:18.502
+Maintenant, comment la chanson est pensée.
+
+plan.2
+00:03:18.922 --> 00:03:34.625
+Avec « Plan complet », le modèle écrit d'abord une partition, avec la mélodie et les accords, puis il la chante. Tu peux lire cette partition, et même la changer. Pour une chanson nouvelle, c'est ce qu'il faut choisir.
+
+plan.3
+00:03:35.045 --> 00:03:45.089
+« Mélodie seule » convient pour reprendre un air que tu as déjà. « Direct » passe tout de suite des mots au son, sans partition entre les deux.
+
+plan.4
+00:03:45.509 --> 00:03:56.926
+Et si tu coches « Instrumental », un instrument joue l'air à la place de la voix. Tes paroles peuvent rester, car elles donnent quand même sa forme à la chanson.
+
+NOTE title: Les accords
+
+chords
+00:03:57.676 --> 00:04:05.031
+Une petite chose, juste en dessous. « Accords » dit jusqu'où l'harmonie peut se promener.
+
+chords.2
+00:04:05.451 --> 00:04:14.087
+« Doux » est un bon endroit pour tes premières chansons. Quand tout commence à se ressembler, essaie « Varié », ou « Audacieux ».
+
+chords.3
+00:04:14.507 --> 00:04:22.400
+Les deux étapes à côté, « Partition » et « Échantillonnage », peuvent attendre. Elles sont déjà bien réglées.
+
+NOTE title: Combien à la fois
+
+count
+00:04:23.150 --> 00:04:25.930
+Chaque pression peut apporter plus d'une chanson.
+
+count.2
+00:04:26.350 --> 00:04:35.997
+Les sondes sont des chansons différentes sur les mêmes mots. Les variations sont la même chanson, avec un son refait à neuf.
+
+count.3
+00:04:36.417 --> 00:04:46.585
+Une et une suffisent pour commencer. Plus tard, fais-en quelques-unes et garde la meilleure. C'est ainsi qu'on trouve la plupart des bonnes chansons.
+
+NOTE title: Fais-la
+
+generate
+00:04:47.335 --> 00:04:51.805
+Et voici le bouton. Appuie, et le Musicien commence.
+
+generate.2
+00:04:52.225 --> 00:05:04.405
+Sur une bonne carte graphique, une chanson entière prend quelques minutes. Pendant qu'il chante, tu peux continuer à écrire, et demander la suivante. Elle attendra son tour.
+
+NOTE title: Pendant qu'il chante
+
+run
+00:05:05.155 --> 00:05:16.128
+Dès que tu appuies, cette page vient d'elle-même au premier plan. Elle montre chaque étape : d'abord la partition, puis la musique, puis le son.
+
+run.2
+00:05:16.548 --> 00:05:19.838
+Si tu as changé d'avis, tu peux annuler ici.
+
+NOTE title: Le passeport
+
+passport
+00:05:20.588 --> 00:05:25.009
+Quand la chanson est prête, tu la trouves ici, dans son passeport.
+
+passport.2
+00:05:25.429 --> 00:05:37.245
+Le passeport se souvient de tout ce qui a fait la chanson : les mots, le style, et des nombres qu'on appelle des graines. Avec ces nombres, on peut refaire la même chanson.
+
+passport.3
+00:05:37.665 --> 00:05:55.362
+« Passeport complet » ouvre tout. « Télécharger » et « Régénérer » sont là aussi, pour emporter la chanson ou pour la demander encore une fois. Si tu ne les vois pas, appuie sur les trois points à côté du titre et choisis « Les boutons de la carte ».
+
+NOTE title: Écouter
+
+player
+00:05:56.112 --> 00:06:01.550
+Ici, en bas, il y a le lecteur. Il reste avec toi dans toutes les salles.
+
+player.2
+00:06:01.970 --> 00:06:09.296
+Appuie n'importe où sur l'onde pour y sauter. La barre d'espace lance la chanson et l'arrête.
+
+player.3
+00:06:09.716 --> 00:06:21.068
+Dis au Studio ce que tu en penses. Un pouce levé, un feu, un diamant, ou un pouce baissé. Dans un mois, tu seras content de l'avoir fait.
+
+NOTE title: Quand un vers a mal tourné
+
+mend
+00:06:21.818 --> 00:06:28.223
+Parfois, toute la chanson est belle, et un vers ne l'est pas. Inutile de la jeter.
+
+mend.2
+00:06:28.643 --> 00:06:49.582
+Fais un clic droit sur l'onde, à l'endroit qui fait mal. « Remplacer cette section » rechante toute la partie. « Rechanter cette ligne » rechante un seul vers. Tu peux aussi changer les mots. Garde seulement à peu près autant de syllabes, sinon le modèle les pressera, ou les étirera.
+
+mend.3
+00:06:50.002 --> 00:07:10.702
+Si les deux sont grisés, le menu dit pourquoi. Le plus souvent, le Studio n'a tout simplement pas encore écouté la chanson. Choisis « Trouver les sections à l'oreille » dans le même menu, et attends un peu. L'onde montre alors les parties qu'il a entendues : couplet, refrain, pont.
+
+mend.4
+00:07:11.122 --> 00:07:22.059
+Ce qui est rechanté arrive comme une nouvelle prise, ou comme deux, au choix. Le reste de la chanson reste tel quel, et l'ancienne prise reste aussi.
+
+NOTE title: Tes prises
+
+takes
+00:07:22.809 --> 00:07:31.077
+Voici tes prises. Une prise, c'est une chanson finie, et la plus récente est en haut. Un clic la fait jouer.
+
+takes.2
+00:07:31.497 --> 00:07:36.327
+Un pouce baissé cache une prise des listes, mais il n'efface rien.
+
+NOTE title: Tout ce qu'une prise sait encore faire
+
+menu
+00:07:37.077 --> 00:07:44.486
+Il y a une chose à retenir dans toutes les salles. Fais un clic droit sur une chanson, et tout son menu s'ouvre.
+
+menu.2
+00:07:44.906 --> 00:07:55.611
+« Régénérer », par exemple, refait la chanson. Tu peux aussi la couper, réparer une section, dessiner sa pochette, ou l'envoyer dans une autre salle.
+
+menu.3
+00:07:56.031 --> 00:08:00.754
+Tu n'as pas besoin d'apprendre ce menu. Souviens-toi seulement qu'il est là.
+
+NOTE title: Un air que tu as déjà
+
+cover
+00:08:01.504 --> 00:08:07.293
+Le modèle n'est pas obligé d'inventer l'air. Ici, tu dis d'où vient la partition.
+
+cover.2
+00:08:07.713 --> 00:08:20.635
+« À partir d'un enregistrement » écoute un fichier, une vieille chanson que tu aimes, et note ses notes. « De ta prise » fait la même chose avec une chanson que tu as faite ici.
+
+cover.3
+00:08:21.055 --> 00:08:33.311
+Ensuite, tu lui donnes un autre style, et d'autres mots si tu veux, et il chante cet air d'une manière nouvelle. Il ne prend que la mélodie. La voix du chanteur n'est pas copiée.
+
+NOTE title: Dis à la partition quoi faire
+
+words
+00:08:34.061 --> 00:08:43.807
+Quand il y a une partition dans le champ au-dessus, tu n'as pas besoin de connaître le solfège pour la changer. Appuie sur « Modifier avec des mots ».
+
+words.2
+00:08:44.227 --> 00:08:57.503
+Choisis quelques mesures, et dis avec tes propres mots ce qui doit s'y passer. Ici, que les instruments jouent seuls. Rends cela plus calme. Donne-moi des accords plus riches.
+
+words.3
+00:08:57.923 --> 00:09:14.491
+Le modèle de langage de l'Écrivain écrit ces mesures, et le Studio les vérifie. Tu entends d'abord les versions, puis tu en choisis une. Tout ce qui est hors de ces mesures reste comme avant, et l'ancienne partition peut revenir.
+
+NOTE title: La même chanson sous d'autres habits
+
+arrange
+00:09:15.241 --> 00:09:24.729
+Et cette carte est une petite merveille. Elle prend une chanson que tu as déjà, et la rejoue dans un autre style, avec les mêmes accords.
+
+arrange.2
+00:09:25.149 --> 00:09:42.747
+Elle est encore marquée « expérimental », alors fie-toi à tes oreilles plus qu'à la carte. Appuie dessus, et choisis la chanson. Nomme un genre et trois ou quatre instruments. Puis la voix de cette même chanson se pose sur la musique nouvelle.
+
+arrange.3
+00:09:43.167 --> 00:09:56.405
+Tu reçois deux chansons : une sans voix, et une avec. Le rythme peut dériver un peu, et le Studio te dit où. Si elle ne te plaît pas, rejoue-la, et elle sortira autrement.
+
+NOTE title: Et maintenant, où aller ?
+
+bye
+00:09:57.155 --> 00:10:03.268
+Voilà le Musicien. Quelques mots, un style, un bouton, et une chanson.
+
+bye.2
+00:10:03.688 --> 00:10:19.469
+Cette salle a un second chapitre, sur la façon dont une bonne chanson devient meilleure. Nous pouvons y aller maintenant. Ou fais d'abord quelques chansons, et reviens : il attend dans la liste des salles, et le Bibliothécaire aussi.

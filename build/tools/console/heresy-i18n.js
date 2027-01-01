@@ -109,7 +109,15 @@
         }
         // the longest fixed piece of the key: a text without it cannot match, so most texts skip the expression
         var lit = en.split(/\{#?\d\}/).sort(function (a, b) { return b.length - a.length; })[0];
-        pat.push({ re: re, lit: lit, fixed: en.replace(/\{#?\d\}/g, "").length, out: table[raw], lines: /\n/.test(raw) });   // 1359
+        // HERESY 3572 (A-84): what a key holds in “…” is a name the user gave (a take, a workspace, a section, a document): it stands as written, «Instrumental»
+        // too; the Studio's own names go into such quotes only in the lines of presets, styles, profiles and the queue
+        var own = {};
+        if (!/preset|style|profile|built.in|queue|cards|stopped at|the lab's job/i.test(en)) en.replace(/\u201c\{#?(\d)\}\u201d/g, function (_, n) { own[n] = 1; });
+        // HERESY 3572 (the reader of 2.2.4): a place that is a member of the key's own sentence («{0} of {1}», «{0} failed: {1}», «from {0}») takes no piece of a
+        // sentence of ours (prose, below); a long key («{0} ends at which moment (m:ss)? …») is sure of its line, and its place is a title. Free are a name in quotes, a count, a part between « · », and what a colon brings at the end (a program's own words)
+        var fixed = en.replace(/\{#?\d\}/g, "").length, tight = {};
+        if (fixed <= 30 && /^(\{\d|[a-z])/.test(en)) en.replace(/\{(\d)\}/g, function (w, n, at) { if (!own[n] && (/[A-Za-z,] $/.test(en.slice(0, at)) || /^(:| ?[A-Za-z,])/.test(en.slice(at + w.length)))) tight[n] = 1; });
+        pat.push({ re: re, own: own, tight: tight, lit: lit, fixed: fixed, out: table[raw], lines: /\n/.test(raw) });   // 1359
       } else {
         cat[en] = typeof table[raw] === "string" ? table[raw] : (table[raw] || {}).other || "";   // forms need a number
       }
@@ -131,6 +139,15 @@
     try { form = isNaN(n) ? "other" : (RULES[html] || (RULES[html] = new Intl.PluralRules(html))).select(n); } catch (e) { /* no rules: other */ }
     return out[form] !== undefined ? out[form] : out.other !== undefined ? out.other : out.many || out.one || "";
   }
+  // HERESY 3572: whether a part a small pattern would take is a piece of an English sentence the catalog does not know («say what each stem is: 1 to 7» of
+  // «{0} of {1}»): the line is then said whole in English and not half in each language. A title («Love in the Rain») is none: it begins with a capital
+  // and has no verb of these
+  var SAYS = /(?:^|[\s(])(?:is|are|was|were|has|have|had|does|do|did|can|cannot|could|will|must|goes|needs|not|no|nothing|none|it|its|it's|they|them|that|which|what)(?=[\s,:;.)]|$)/,
+      JOINS = /(?:^|[\s(])(?:the|a|an|of|in|on|at|for|from|with|without|and|or|to|as|than|by|this|these|those|one|any|every|each|here|there|first|only)(?=[\s,:;.)]|$)/;
+  function prose(v, least) {       // least: the smallest keys, a unit or «{0} of {1}», where two plain words are a sentence already
+    var s = v.replace(/\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb|`[^`]*`/g, " ").trim();
+    return SAYS.test(s) || (least && (JOINS.test(s) || /[a-z]{2,}[ ,]+[a-z]{2,}/.test(s))) || (/^[^A-Za-z\u0370-\uffff]*[a-z]/.test(s) && (JOINS.test(s) || /(?:[a-z]+[ ,]+){3}[a-z]+/.test(s)));
+  }
   // the English for this language, or null when the catalog has none; the parts of a pattern are looked up in turn
   // (a word, or a pattern of their own, three deep), and kept as they are when the catalog does not know them.
   // HERESY 1169 · 1359: lines, a text of its own lines: only by a pattern whose key had its line breaks too
@@ -144,14 +161,24 @@
     for (var i = 0; i < pats.length; i++) {
       if ((lines && !pats[i].lines) || (pats[i].lit && en.indexOf(pats[i].lit) < 0)) continue;
       var m = pats[i].re.exec(en);
-      if (m) return plural(pats[i].out, m, c).replace(/\{#?(\d)\}/g, function (_, n) {
-        var v = m.groups["p" + n];
-        if (v === undefined) return "";
-        var inner = (depth || 0) < 3 ? look(v, c, (depth || 0) + 1) : null;
-        return inner === null ? v : inner;
-      });
+      if (!m) continue;
+      var part = {}, half = false;
+      for (var n in m.groups) {
+        var v = m.groups[n], k = n.slice(1), inner = v !== undefined && (depth || 0) < 3 && !pats[i].own[k] ? look(v, c, (depth || 0) + 1) : null;
+        if (inner === null && v !== undefined && pats[i].tight[k] && prose(v, pats[i].fixed <= 4)) { half = true; break; }
+        part[k] = v === undefined ? "" : inner === null ? v : inner;
+      }
+      if (!half) return plural(pats[i].out, m, c).replace(/\{#?(\d)\}/g, function (_, n) { return part[n] === undefined ? "" : part[n]; });
     }
     return null;
+  }
+  // HERESY 3572: a number and the word after it agree in every language (heresy-count.js); an English line of one that has no key of its own is looked up
+  // as the pattern of many knows it, whose plural forms have the one
+  var COUNT = window.RuachCount || { agree: function (s) { return s; }, many: function (s) { return s; } };
+  function agree(s, code) { return COUNT.agree(s, code || lang); }
+  function lookOne(en) {
+    var tr = look(en), some;
+    return tr === null && (some = COUNT.many(en)) !== en ? look(some) : tr;
   }
   // a whole string with its own spaces kept: "  Save " -> "  Сохранить "
   // HERESY 1169 · 1359: lines, a text with line breaks of its own (a dialog's message under white-space: pre-line; true, or a function
@@ -159,7 +186,7 @@
   // not run across the lines and join them into one paragraph (the machine's scan read as one in the six other languages); only when
   // no line of it is known does the whole go to the patterns as before, and is taken where it says something new
   function render(en, lines) {
-    if (lang === "en") return en;
+    if (lang === "en") return agree(en);
     var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(en), tr;
     if (lines && m[2].indexOf("\n") >= 0) {
       tr = look(m[2], null, 0, true);
@@ -167,21 +194,52 @@
       if (typeof lines !== "function" || lines()) {
         var each = m[2].split("\n").map(function (l) { return /\S/.test(l) ? render(l) : l; }).join("\n");
         if (each !== m[2]) return m[1] + each + m[3];
-        tr = look(m[2]);
+        tr = lookOne(m[2]);
         return m[1] + (tr !== null && norm(tr) !== norm(m[2]) ? tr : each) + m[3];
       }
     }
-    tr = m[2] ? look(m[2]) : null;
+    tr = m[2] ? lookOne(m[2]) : null;
     // HERESY 1169 · 1247: the page draws a warning's ⚠ apart (app.js .warn-ico) and writes its words alone; the catalog keeps them
     // under «⚠ …», so they are looked up there and given back without the sign
     if (tr === null && m[2] && m[2].charAt(0) !== "\u26a0") {
       var signed = look("\u26a0 " + m[2]);
       if (signed !== null) tr = signed.replace(/^\u26a0\ufe0f?[ \u00a0]?/, "");
     }
+    if (tr === null && JOINED.has(norm(m[2]))) tr = norm(m[2]).split(" · ").map(function (p) { var x = look(p); return x === null ? p : x; }).join(" · ");
     if (tr === null && MISS && /[A-Za-z]{2}/.test(m[2]) && !TAG.test(norm(m[2]))) { var k = norm(m[2]); if (!MISS.has(k)) MISS.set(k, CUR); }
-    return tr === null ? en : m[1] + tr + m[3];
+    return tr === null ? agree(agree(en, "en")) : m[1] + agree(tr) + m[3];
   }
-  function t(en) { return lang === "en" ? en : render(String(en)); }
+  // HERESY 3570 (A-115: after another language was chosen, pieces of the one before stood on: «עכשיו F16», a button's tip): what a module drew with t() is
+  // no English to look up again. The words given out are remembered with their English while a language is on, and the walk to the next one reads them
+  // back: a text whole, one with its places filled, or a line of such pieces parted by « · »
+  var GAVE = new Map(), GAVE_PAT = null, GAVE_MAX = 20000, JOINED = new Set();   // JOINED: lines read back piece by piece, so given piece by piece
+  function t(en) {
+    if (lang === "en") return typeof en === "string" ? render(en) : en;   // HERESY 3572: a count of one agrees with its word in English too
+    en = String(en);
+    var out = render(en), key = norm(out);
+    if (out !== en && key.length > 1 && !GAVE.has(key) && GAVE.size < GAVE_MAX) { GAVE.set(key, norm(en)); if (/\{#?\d\}/.test(key)) GAVE_PAT = null; }
+    return out;
+  }
+  function readBack(text, depth) {                     // its English, or null
+    var s = norm(text).replace(/\u00ad/g, ""), en = GAVE.get(s), i, m;
+    if (en !== undefined) return en;
+    if (!GAVE_PAT) {
+      GAVE_PAT = [];
+      GAVE.forEach(function (e, o) { if (/\{#?\d\}/.test(o) && o.replace(/\{#?\d\}/g, "").trim().length > 1) { try { GAVE_PAT.push({ re: keyPattern(o), en: e, fixed: o.replace(/\{#?\d\}/g, "").length }); } catch (x) { /* one that will not compile */ } } });
+      GAVE_PAT.sort(function (a, b) { return b.fixed - a.fixed; });
+    }
+    for (i = 0; i < GAVE_PAT.length; i++) if ((m = GAVE_PAT[i].re.exec(s))) return GAVE_PAT[i].en.replace(/\{#?(\d)\}/g, function (whole, n) {
+      var v = m.groups["p" + n], back = v === undefined || depth > 1 ? null : readBack(v, (depth || 0) + 1);
+      return v === undefined ? whole : back === null ? v : back;
+    });
+    if (s.indexOf(" · ") > 0) {
+      var some = false, parts = s.split(" · ").map(function (p) { var b = GAVE.get(p); if (b === undefined && !depth) b = readBack(p, 1); if (b === undefined || b === null) return p; some = true; return b; });
+      if (some) { JOINED.add(parts.join(" · ")); return parts.join(" · "); }
+    }
+    return null;
+  }
+  var LEAVING = false;                                 // while the page is walked out of a language that gave words of its own
+  function english(v) { if (!LEAVING || !v) return v; var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(v), b = m[2] ? readBack(m[2]) : null; return b === null ? v : m[1] + b + m[3]; }
 
   // ---- the page
   function skipped(node) {
@@ -192,7 +250,7 @@
   }
   function source(node) {             // its English: what was seen, unless the page wrote something new since
     var mine = MINE.get(node);
-    return mine !== undefined && mine === node.nodeValue && SRC.has(node) ? SRC.get(node) : node.nodeValue;
+    return mine !== undefined && mine === node.nodeValue && SRC.has(node) ? english(SRC.get(node)) : english(node.nodeValue);
   }
   // HERESY 1169 · 1359: a text's line breaks are its own where its element keeps them (pre-line, pre-wrap, pre, break-spaces); the
   // style is read only for a text of several lines the catalog does not know whole (own: read already by the walk, all in one go)
@@ -202,6 +260,7 @@
   }
   function doText(node, own) {
     if (MISS) CUR = where(node.parentNode);
+    if (lang === "en" && !LEAVING && MINE.get(node) === undefined && !/1[ \u00a0]/.test(node.nodeValue)) return;   // HERESY 3572: English is the page's own: only its «1 takes» is mended
     var en = source(node);
     SRC.set(node, en);
     var out = render(en, LINES.test(en) && (own !== undefined ? own : function () { return ownLines(node.parentNode); }));
@@ -209,10 +268,12 @@
     MINE.set(node, out);
   }
   function doAttr(el, a) {
+    if (a === "data-tip" && el.getAttribute("data-tip-own")) return;   // HERESY 3572 (A-84): the user's own words as a tip: «Instrumental», a section, was read «Инструментал»
     var v = el.getAttribute(a);
     if (v === null) return;
     var mine = MINEA.get(el), src = SRCA.get(el);
-    var en = mine && mine[a] === v && src && src[a] !== undefined ? src[a] : v;
+    if (lang === "en" && !LEAVING && !mine && !/1[ \u00a0]/.test(v)) return;
+    var en = english(mine && mine[a] === v && src && src[a] !== undefined ? src[a] : v);
     if (!src) SRCA.set(el, src = {});
     if (!mine) MINEA.set(el, mine = {});
     src[a] = en;
@@ -338,13 +399,16 @@
 
   // ---- the language
   function apply(code) {
+    var was = lang;
     lang = known(code) && (code === "en" || CAT[code]) ? code : "en";
+    LEAVING = was !== lang && GAVE.size > 0;
     var html = document.documentElement, info = LANGS.filter(function (l) { return l.code === lang; })[0];
     html.lang = info.html;
     html.dir = info.dir || "ltr";           // HERESY 2331: Hebrew right to left, every other language left to right again
     watch(false);
     walk(document.body);                     // every node back to its English, then into the language
-    if (lang !== "en") watch(true);          // English needs no watching: what the page writes is already it
+    if (LEAVING) { LEAVING = false; GAVE = new Map(); GAVE_PAT = null; }
+    watch(true);                             // HERESY 3572: English too: what the page writes is already it, but for a count of one
     paintLogo();
     html.classList.remove("i18n-wait");
     var btn = document.getElementById("langButton");

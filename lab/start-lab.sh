@@ -9,5 +9,5 @@ PORT="${LAB_PORT:-41870}"
 pid_of() { for p in /proc/[0-9]*; do cat "$p/cmdline" 2>/dev/null | tr "\0" " " | grep -q "$HERE/lab.py" && echo "${p#/proc/}"; done; }   # a process may end while it is read
 if [ "${1:-}" = stop ]; then P=$(pid_of); [ -n "$P" ] && kill $P && echo "heresy-lab остановлен ($P)" || echo "heresy-lab не запущен"; exit 0; fi
 P=$(pid_of); [ -n "$P" ] && { echo "heresy-lab уже работает ($P), порт $PORT"; exit 0; }
-cd "$HERE" && (setsid nohup "$PY" "$HERE/lab.py" >> "$HERE/lab.log" 2>&1 &)
+cd "$HERE" && (PYTHONFAULTHANDLER=1 setsid nohup "$PY" "$HERE/lab.py" >> "$HERE/lab.log" 2>&1 &)
 sleep 1; curl -s "http://127.0.0.1:$PORT/health" && echo

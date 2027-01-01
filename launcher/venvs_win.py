@@ -20,6 +20,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(os.path.abspath(__file__)).parent))
+import setup_win  # noqa: E402
+
 ROOT = Path(os.path.abspath(__file__)).parent.parent
 NT = os.name == "nt"
 CUDA_INDEX = "https://download.pytorch.org/whl/cu128"
@@ -79,13 +82,14 @@ def art_requirements(root, dev):
 
 
 def plan(name, root=ROOT, dev="cuda", uv="uv", nt=None):
-    """The commands that make it, in order (nothing run): the venv by uv with the install's Python 3.12, its packages by uv, then its imports."""
+    """The commands that make it, in order, each run in ROOT (nothing run here): the venv by uv with the install's Python 3.12, its packages by uv, then its imports."""
     root = Path(root)
     d, py = root / ENVS[name]["dir"], python_of(name, root, nt)
     cmds = [] if py.is_file() else [[uv, "venv", "--python", "3.12", "--seed", str(d)]]
     pip = [uv, "pip", "install", "--python", str(py)]
     req = root / "tmp" / f"requirements-art-{dev}.txt"
-    cmds.append(pip + ["--index-strategy", "unsafe-best-match", "-r", str(req)])
+    held = root / "lab" / "constraints" / f"{name}-windows-{dev}.txt"      # HERESY 3592: the versions tried
+    cmds.append(pip + ["--index-strategy", "unsafe-best-match", "-r", str(req)] + setup_win.built(root) + (["-c", setup_win.listed(held, root)] if held.is_file() else []))
     cmds.append([str(py), "-c", ENVS[name]["check"]])
     return cmds
 
@@ -112,8 +116,7 @@ def make(name, root=ROOT, dev=None, out=None, run=subprocess.run, uv=None, nt=No
     root = Path(root)
     if here(name, root, nt):
         return None
-    if uv is None:
-        import setup_win                               # the uv the install brought (tmp/uv)
+    if uv is None:                                     # the uv the install brought (tmp/uv)
         uv = setup_win.uv()
     if not uv:
         return "no uv here to make it: run the install again (RuachStudio.exe, or launcher\\install.ps1)"
@@ -129,10 +132,16 @@ def make(name, root=ROOT, dev=None, out=None, run=subprocess.run, uv=None, nt=No
         "a few GB the first time")
     for c in plan(name, root, dev, uv, nt):
         try:
-            r = run(c, env=env_for(root), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            r = run(c, env=env_for(root), cwd=str(root), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if r.returncode and c[1:2] == ["pip"] and "-c" in c and setup_win.nofit((r.stdout or "") + (r.stderr or "")):   # HERESY 3592: the tried set cannot be met any more
+                out(f"          {setup_win.LOOSE}")
+                r = run(c[:c.index("-c")], env=env_for(root), cwd=str(root), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
         except OSError as e:
             return f"{Path(c[0]).name} did not start: {e}"
-        said = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()
+        text = (r.stdout or "") + (r.stderr or "")
+        said = text.strip().splitlines()
+        if r.returncode and c[1:2] == ["pip"] and setup_win.nofit(text):
+            return "one of its packages has no version that fits this Studio: this is ours to mend, not your internet line (" + (said or ["uv said nothing"])[0].strip()[:200] + ")"
         if r.returncode:
             return f"{' '.join(Path(c[0]).name if i == 0 else x for i, x in enumerate(c[:3]))} failed: {(said or ['it said nothing'])[-1][:240]}"
     (root / ENVS[name]["dir"] / MADE).write_text(f"{dev}\n", encoding="utf-8")

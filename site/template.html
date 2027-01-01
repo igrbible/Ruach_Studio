@@ -1030,7 +1030,7 @@
     <p class="tz-hint-p"><a class="tz-hint" href="#ftw" data-umami-event="card-hero-ftw"><span aria-hidden="true">▶</span> FTW 4.6B, our own model, is out: YuE2, grown deeper</a></p>   <!-- 26.11.2026: the way down to the teaser; 02.12.2026: to the model, out today -->
     <p class="tz-hint-p"><a class="tz-hint" href="{{FTW63}}" data-umami-event="card-hero-ftw63"><span aria-hidden="true">●</span> Rumour has it: Ruach FTW-6.3B is coming on 6 February 2027</a></p>   <!-- 23.12.2026 (Viktor: «За месяц до релиза начинаем строить слухи вокруг наших жирных весов»): the announcement -->
     <p class="star">⭐ If the Studio is to your liking, star <a href="https://github.com/igrbible/Ruach_Studio">the YuE2 Studio repository on GitHub</a>.</p>
-    <span class="rc"><b>2.2.3</b> · a radio of your own songs, experimental; a reel of the chorus in one press, and a clip that films itself; cleaner stems; a take through your own compressor and back, experimental · December 2026</span>
+    <span class="rc"><b>2.2.4</b> · new installs work again on Windows and on a Mac; an easier first start; an instrumental in three ways; your own stems; the radio's page grown up, and a host for it · January 2027</span>
   </div>
   </section>
   <div class="wrap hero-after">
@@ -1720,7 +1720,7 @@
   <section id="vae">   <!-- 11.11.2026 (Viktor: «отдельную секцию касательно нашего адаптера в обеих версиях и попап оверлеем учёный документ… все 20 участников ринга с Standard vs v1 vs v2») -->
     <div class="wrap">
       <h2>Our own decoder: YuE2-VAE-RS x3</h2>
-      <p class="sub">The decoder turns what YuE2 sang, its latents, into sound. The standard one leaves a 100 Hz ripple in the envelope of everything above 3 kHz, heard as a fine crackle on sustained tones, and lines at 6 and 12 kHz where it stitches its bands. YuE2-VAE-RS x3 is that decoder grown by units of its own form and trained further by us on music, in float32 only. From release 2.0.7 to 2.1.2 it was the Studio's default decoder; from 2.2.0 the 256 chain decodes on an NVIDIA card, and x3 everywhere else. Any take that kept its latents is decoded again in seconds.</p>
+      <p class="sub">The decoder turns what YuE2 sang, its latents, into sound. The standard one leaves a 100 Hz ripple in the envelope of everything above 3 kHz, heard as a fine crackle on sustained tones, and lines at 6 and 12 kHz where it stitches its bands. YuE2-VAE-RS x3 is that decoder grown by units of its own form and trained further by us on music, in float32 only. It has been the Studio's default decoder since release 2.0.7, v1 at first and v2 now; from 2.2.0 to 2.2.3 the 256 chain decoded on an NVIDIA card instead, and it can still be chosen there. Any take that kept its latents is decoded again in seconds.</p>
       <ul class="feats">
         <li><b>RS x3 v1</b>, the default from 2.0.7 to 2.1.2: the steadiest save of the first run; for the RS-TW and RS-FW fine-tunes.</li>
         <li><b>RS x3 v2</b>: a save of the second run, trained the same way with a gentler weight on the highs; the one we recommend with YuE2-RS-FTW-4.6B, gentler and less harsh in the highs.</li>
@@ -1785,7 +1785,7 @@
             <tr><td>two decoders: m-a-p's Standard, which also encodes, and our own</td><td>1.3 GB</td><td>1.3 GB</td><td>1.3 GB</td></tr>
             <tr><td>the transcriber for covers and its Refined mode</td><td>2.9 GB</td><td>2.9 GB</td><td>2.9 GB</td></tr>
             <tr class="sum"><td>the install</td><td>33.7 GB</td><td>30.4 GB</td><td>30.4 GB</td></tr>
-            <tr><td>+ the Musician's parts: our other decoders (the 256 chain, x3 v2, v3.1 and v3.2), Whisper, the stems' models, UniverSR and Apollo-vocal, the LoRAs</td><td>10.3 GB</td><td>10.3 GB</td><td>10.3 GB</td></tr>
+            <tr><td>+ the Musician's parts: our other decoders (x3 v1, v3.1 and v3.2, the 256 chain), Whisper, the stems' models, UniverSR and Apollo-vocal, the LoRAs</td><td>10.3 GB</td><td>10.3 GB</td><td>10.3 GB</td></tr>
             <tr><td>+ Writer: its language model through llama.cpp</td><td>7.4 GB</td><td>7.4 GB</td><td>6.2 GB</td></tr>
             <tr><td>+ Refiner: MuScriptor and FlashSR</td><td>6.1 GB</td><td>6.1 GB</td><td>6.1 GB</td></tr>
             <tr><td>+ Narrator: Fish Audio Drama 3 (Q8_0 on 24 GB, Q4_K below), the stresses and audio.cpp</td><td>42.1 GB</td><td>26.0 GB</td><td>26.0 GB</td></tr>
@@ -1803,15 +1803,7 @@
   <section id="next">
     <div class="wrap">
       <h2>What comes next</h2>
-      <p class="sub">2.2.3 is out, and we make our own songs and readings in it every day. 2.2.4 is close. After it come the larger pieces, for 2.3.0 and beyond.</p>
-      <h3>2.2.4, close</h3>   <!-- 30.12.2026, HERESY 3585: what stands in the CHANGELOG's 2.2.4; once it is out, these go and its name takes 2.2.3's place above -->
-      <ul class="feats">
-        <li><b>The Broadcaster's page for listeners, grown up.</b> A large cover whose colours light the page, a ring that says how far the song is, how it was made, a sleep timer, and a heart for the last ten songs. For you, a search in the queue and a counter of visits.</li>
-        <li><b>A host on the Broadcaster.</b> Switch him on, and two or three times an hour he says a sentence or two between the songs, in any of the thirteen languages, or in two of them by turns.</li>
-        <li><b>AMD, measured.</b> On a Radeon RX 7900 XTX a song with FTW 4.6B at BF16 took 296 seconds with <em>AMD: new paths</em> on, in place of 545. The switch stays off until you turn it on.</li>
-        <li><b>The AppImage leaves your home folder alone.</b> It no longer installs Python packages there, and it says in words which tools need the install from git.</li>
-        <li><b>The Guide, whole in every language.</b> The reel, the ready looks, <em>Film it for me</em> and the Broadcaster are now told in all thirteen.</li>
-      </ul>
+      <p class="sub">2.2.4 is out, and we make our own songs and readings in it every day. After it come the larger pieces, for 2.3.0 and beyond.</p>
       <h3>2.3.0 and after</h3>
       <ul class="feats">
         <li><b>The Guided Tour for everyone.</b> Today the guide walks through every room in English and Russian; the Studio's other languages follow.</li>
@@ -2150,7 +2142,7 @@
     </div>
   </div>
   <div class="wrap">
-    <div class="foot-by">Ruach Studio · 2.2.3 · a work of <a href="https://igr.bible">igr.bible</a></div> <div class="links"><a href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a href="https://github.com/igrbible/Awesome-YUE2" title="Our curated list of everything the YuE2 community has made">Awesome YUE2</a><a href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Changelog</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a><a href="https://buy.stripe.com/cNi4gz39t2R77bT6ey67S02">Support the Studio</a></div>
+    <div class="foot-by">Ruach Studio · 2.2.4 · a work of <a href="https://igr.bible">igr.bible</a></div> <div class="links"><a href="https://github.com/igrbible/Ruach_Studio">GitHub</a><a href="https://huggingface.co/goldhub/Ruach_Studio_Models_v2">Hugging Face</a><a href="https://github.com/igrbible/Awesome-YUE2" title="Our curated list of everything the YuE2 community has made">Awesome YUE2</a><a href="https://github.com/igrbible/Ruach_Studio/blob/main/CHANGELOG.md">Changelog</a><a href="/open-source-suno-alternative/">Open-source SUNO alternative</a><a href="/yue2-comfyui-gguf/">ComfyUI · GGUF</a><a href="https://buy.stripe.com/cNi4gz39t2R77bT6ey67S02">Support the Studio</a></div>
     <p class="foot-ind">Ruach Studio is an independent project. We are not affiliated with m-a-p and not endorsed by it. Our fine-tunes and grown models are based on the weights m-a-p published openly, and that is all that connects us.</p>
   </div>
 </footer>

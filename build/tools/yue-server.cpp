@@ -661,7 +661,8 @@ struct EngineSettings {
     int         queue_max = 12;    // HERESY 2674: the tracks the queue holds at once (waiting and running), 12 by default, 20 at most
 };
 
-static EngineSettings      g_settings;
+static EngineSettings      g_settings;          // what the engine runs with
+static EngineSettings      g_wanted;            // HERESY 3574: what was last asked and accepted; the same once the worker has applied it (both under mtx_settings)
 static std::mutex          mtx_settings;
 static std::atomic<size_t> g_loaded_bytes{ 0 };
 static std::atomic<int>    g_loaded_modules{ 0 };
@@ -888,7 +889,8 @@ static std::string slugify(const std::string & title) {
 }
 
 static std::string audio_file_of(const std::string & dir) {
-    if (std::filesystem::is_regular_file(dir + "/audio.mp3")) {
+    std::error_code ec;                                // HERESY 3571: a name longer than a disk takes is no file, not an exception (a 500)
+    if (std::filesystem::is_regular_file(dir + "/audio.mp3", ec)) {
         return dir + "/audio.mp3";
     }
     return dir + "/audio.wav";
@@ -1751,7 +1753,9 @@ static std::string job_status_json(const Job & job) {
     yyjson_mut_val * root   = yyjson_mut_obj(doc);
     yyjson_mut_doc_set_root(doc, root);
     yyjson_mut_obj_add_str(doc, root, "status",
-                           status == JobStatus::RUNNING && !job.started.load() ? "queued" : job_status_str(status));
+                           // HERESY 3571: one cancelled while it waits is cancelled now, not when its turn comes (a song's: it will load nothing, 2676)
+                           status == JobStatus::RUNNING && !job.started.load() ? (job.cancel.load() && job.tracks > 0 ? "cancelled" : "queued")
+                                                                               : job_status_str(status));
     if (job.lm_seed >= 0) {
         yyjson_mut_obj_add_sint(doc, root, "lm_seed", job.lm_seed);
         yyjson_mut_obj_add_sint(doc, root, "seed", job.seed);
@@ -2748,6 +2752,12 @@ static void run_transcribe(std::shared_ptr<Job> job, std::vector<float> audio, b
                            bool q8) {   // HERESY 2649: not «small» (Windows defines it as char)
     job->started.store(true);
     active_job_set(job);
+    if (job->cancel.load()) {   // HERESY 3571: taken off while it waited, as a song's (2676): nothing loaded for it
+        active_job_set(nullptr);
+        job->status.store(JobStatus::CANCELLED);
+        fprintf(stderr, "[Server] Transcribe job %s: cancelled while it waited\n", job->id.c_str());
+        return;
+    }
     fprintf(stderr, "[Server] Transcribe job %s: %.1f s of audio, %s, %s%s, %s\n", job->id.c_str(),
             (double) audio.size() / MERT_SAMPLE_RATE, melody_only ? "melody only" : "full score",
             transcriber_mode(refined, rope),
@@ -3183,6 +3193,22 @@ static void print_usage(const char * prog) {
             prog);
 }
 
+// HERESY 3562: the start's steps, a line each in the file start.sh (launcher/start.py) began and named in RUACH_START_LOG: the time, a tab, the step, a
+// tab, its words. The lab reads it (lab/engine_start.py) and the page shows it. No file named: nothing is written, and nothing here can stop a start.
+static void start_mark(const char * step, const std::string & words) {
+    const char * path = getenv("RUACH_START_LOG");
+    if (!path || !*path) {
+        return;
+    }
+    FILE * f = fopen(path, "ab");
+    if (!f) {
+        return;
+    }
+    double at = std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+    fprintf(f, "%.3f\t%s\t%s\n", at, step, words.c_str());
+    fclose(f);
+}
+
 int main(int argc, char ** argv) {
     yue2_pdl_default_off();   // HERESY 3286
     if (argc < 2) {
@@ -3335,6 +3361,7 @@ int main(int argc, char ** argv) {
         }
         if (here.empty() && !g_models.empty()) {
             fprintf(stderr, "[Server] No backbone file is here (%zu named, all gone): nothing to load\n", g_models.size());
+            start_mark("fail", "no model file is here");
             return 1;
         }
         if (!here.empty() && here[0].second != g_models[0].second) {
@@ -3348,6 +3375,7 @@ int main(int argc, char ** argv) {
 
     // Local addition: engine settings, from --settings over the boot flags
     g_settings = { g_models.empty() ? "" : g_models[0].first, g_keep_loaded, params.max_seq, params.vae_core, 60, false, params.kv_q8 };
+    g_wanted   = g_settings;
     if (!g_settings_path.empty() && std::filesystem::is_regular_file(g_settings_path)) {
         std::string why;
         if (!settings_parse(read_file(g_settings_path), &g_settings, &why)) {
@@ -3362,6 +3390,7 @@ int main(int argc, char ** argv) {
         params.max_seq  = g_settings.max_seq;
         params.vae_core = g_settings.vae_core;
         params.kv_q8    = g_settings.kv_q8;   // HERESY 2633b: the Engine's word over the boot flag
+        g_wanted        = g_settings;
         fprintf(stderr, "[Server] Settings: model %s, keep loaded %s, context %d, VAE tiles %d, idle unload %s\n",
                 g_settings.model.c_str(), g_keep_loaded ? "yes" : "no", params.max_seq, params.vae_core,
                 g_settings.unload_at_once ? "at once (15 s)" : (std::to_string(g_settings.unload_after_min) + " min").c_str());
@@ -3390,7 +3419,9 @@ int main(int argc, char ** argv) {
         fprintf(stderr, "[Server] Library: %s\n", g_outputs_dir.c_str());
     }
     g_pipeline.tokenizer_path   = g_tokenizer_path;
+    start_mark("device", "");   // HERESY 3562: the card's first sums (an Arc compiles its programs here at each start)
     if (!pipeline_configure(&g_pipeline, g_model_path.c_str(), g_vae_path.c_str(), params)) {
+        start_mark("fail", "the engine could not open the model or the card");
         store_free(g_pipeline.store);
         return 1;
     }
@@ -3668,7 +3699,7 @@ int main(int argc, char ** argv) {
         int tracks = std::max(1, request.lm_batch_size) * std::max(1, request.synth_batch_size), held = 0, limit = 12;
         {
             std::lock_guard<std::mutex> lock(mtx_settings);
-            limit = g_settings.queue_max;
+            limit = g_wanted.queue_max;               // HERESY 3574: a limit of the queue needs no worker: it holds from the save
         }
         {
             std::lock_guard<std::mutex> lock(mtx_jobs);
@@ -3716,8 +3747,9 @@ int main(int argc, char ** argv) {
             if (arc_refuse(res, "/transcribe")) {   // HERESY 2358
                 return;
             }
-            // HERESY 1036: ?take=NAME transcribes a take of the library from its own audio.wav, so
+            // HERESY 1036: ?take=NAME transcribes a take of the library from its own audio, so
             // the page need not send a song the server already holds (120 MB for seven minutes)
+            // HERESY 3571: audio_file_of, as every reader of a take here: a song sung to MP3 has no audio.wav
             std::string from_take;
             if (req.has_param("take")) {
                 std::string name = req.get_param_value("take");
@@ -3726,10 +3758,10 @@ int main(int argc, char ** argv) {
                     res.set_content(json_string("error", "bad take name"), "application/json");
                     return;
                 }
-                std::ifstream in(g_outputs_dir + "/" + name + "/audio.wav", std::ios::binary);
+                std::ifstream in(audio_file_of(g_outputs_dir + "/" + name), std::ios::binary);
                 if (!in) {
                     res.status = 404;
-                    res.set_content(json_string("error", "this take has no audio.wav"), "application/json");
+                    res.set_content(json_string("error", "this take has no sound of its own (audio.wav or audio.mp3)"), "application/json");
                     return;
                 }
                 from_take.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
@@ -3970,26 +4002,42 @@ int main(int argc, char ** argv) {
     });
 
     // Local additions: engine settings, unload, hardware
-    svr.Get("/settings", [](const httplib::Request &, httplib::Response & res) {
+    // HERESY 3574 (the audit of 28.12.2026, A-12): while a song renders a save waits behind it. The next one was laid over what the engine ran with, not over
+    // the save that waited, so it undid it, and both had said «Saved»; and the page read the old values meanwhile. Each save is laid over the last one
+    // accepted now, the worker applies the last of them, and what is read is what was asked, «applied» telling whether the engine runs with it yet
+    auto settings_said = [](const EngineSettings & st, bool applied) {
+        std::string body = settings_json(st);
+        body.insert(body.size() - 1, std::string(",\n  \"applied\": ") + (applied ? "true" : "false"));
+        return body;
+    };
+    svr.Get("/settings", [settings_said](const httplib::Request &, httplib::Response & res) {
         std::lock_guard<std::mutex> lock(mtx_settings);
-        res.set_content(settings_json(g_settings), "application/json");
+        res.set_content(settings_said(g_wanted, settings_json(g_wanted) == settings_json(g_settings)), "application/json");
     });
-    svr.Post("/settings", [](const httplib::Request & req, httplib::Response & res) {
+    svr.Post("/settings", [settings_said](const httplib::Request & req, httplib::Response & res) {
         EngineSettings next;
+        std::string    why;
         {
             std::lock_guard<std::mutex> lock(mtx_settings);
-            next = g_settings;
+            next = g_wanted;
+            if (!settings_parse(req.body, &next, &why)) {
+                res.status = 400;
+                res.set_content(json_string("error", why), "application/json");
+                return;
+            }
+            g_wanted = next;
         }
-        std::string why;
-        if (!settings_parse(req.body, &next, &why)) {
-            res.status = 400;
-            res.set_content(json_string("error", why), "application/json");
-            return;
-        }
-        bool applied = work_run_soon([next] { settings_apply(next); }, 3000);
-        std::string body = settings_json(next);
-        body.insert(body.size() - 1, std::string(",\n  \"applied\": ") + (applied ? "true" : "false"));
-        res.set_content(body, "application/json");
+        bool applied = work_run_soon(
+            [] {
+                EngineSettings last;
+                {
+                    std::lock_guard<std::mutex> lock(mtx_settings);
+                    last = g_wanted;
+                }
+                settings_apply(last);
+            },
+            3000);
+        res.set_content(settings_said(next, applied), "application/json");
     });
     // HERESY 1429: who may open the studio (Engine → Security; the first start asks): read, and changed from wherever is allowed
     svr.Get("/access", [](const httplib::Request & req, httplib::Response & res) {
@@ -4462,7 +4510,9 @@ int main(int argc, char ** argv) {
     // A failed bind must reach the caller: a supervisor that reads only the
     // exit code would otherwise believe the daemon is up.
     int exit_code = 0;
+    start_mark("ready", std::to_string(port));   // HERESY 3562
     if (!svr.listen(host, port)) {
+        start_mark("fail", "port " + std::to_string(port) + " is taken by another program");
         fprintf(stderr, "[Server] FATAL: cannot bind %s:%d\n", host, port);
         exit_code = 1;
     }

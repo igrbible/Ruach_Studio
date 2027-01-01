@@ -61,11 +61,15 @@
       }
     };
     // a seed typed into the field while it was Random: the field means it, so Fixed
-    ["input", "change"].forEach(function (ev) { input.addEventListener(ev, function () {
-      var v = input.value.trim();
+    var native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    var follow = function () {
+      var v = native.get.call(input).trim();
       if (sel.value === "random" && /^\d+$/.test(v)) ctl.set("fixed");      // a seed typed: that seed
       else if (sel.value === "fixed" && !v) ctl.set("random");               // the field emptied: a new one each run
-    }); });
+    };
+    ["input", "change"].forEach(function (ev) { input.addEventListener(ev, follow); });
+    // HERESY 3574 (A-124: «Random (−1)» stood beside a number that «To the form» had put in): the page's own code fills the field too, and says no event
+    Object.defineProperty(input, "value", { configurable: true, enumerable: true, get: function () { return native.get.call(input); }, set: function (v) { native.set.call(input, v); follow(); } });
     return ctl;
   }
   window.HeresySeedMode = { attach: attach, modes: MODES.map(function (m) { return m[0]; }) };

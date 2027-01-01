@@ -697,10 +697,9 @@
     if (document.querySelector(".hd-back:not([hidden]):not(.is-leaving)")) return;   // a dialog over the mode has the keys
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var k = e.key, low = k.length === 1 ? k.toLowerCase() : k, t = e.target;
-    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== "checkbox" && t.type !== "range" && k !== "Escape") return;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== "checkbox" && t.type !== "range") return;
     var hit = true;
-    if (k === "Escape") close();
-    else if (k === " ") { if (S.want) pauseAll(); else playAll(); }
+    if (k === " ") { if (S.want) pauseAll(); else playAll(); }
     else if (k === "ArrowLeft" || k === "ArrowRight") { if (t && t.type === "range") return; seek(now() + (k === "ArrowRight" ? 5 : -5)); }
     else if (low === "d") go("dich");
     else if (low === "s") go(S.mode === "dich" ? "swap" : "dich");
@@ -769,7 +768,7 @@
     S.box.addEventListener("change", onChange);
     S.box.addEventListener("input", function (e) { if (e.target.dataset && e.target.dataset.ear === "per") { put(K_PER, e.target.value === "3" ? null : e.target.value); paint(); } });
     back.addEventListener("mousedown", function (e) { if (e.target === back) close(); });
-    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("keydown", onKey, true); RuachEsc.on(back, close);
     S.lang = function () { paint(); };
     window.addEventListener("ruach-lang", S.lang);
     S.timer = setInterval(keep, 250);

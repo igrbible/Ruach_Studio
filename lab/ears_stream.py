@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+import failwords
 import lift_stream   # the 24-bit steps and their cut, the WAV head, the Opus rates
 import winx          # nice where the system has it
 
@@ -264,7 +265,7 @@ def _opus(f1, f2, ears, lag, g, rate, frames, codec):
                            "-c:a", "libopus", "-b:a", f"{lift_stream.KBPS[codec]}k", "-vbr", "on", "-application", "audio", "-f", "ogg", "-"],
                            input=bytes(pcm), capture_output=True, timeout=600)
         if p.returncode != 0 or not p.stdout:
-            raise RuntimeError("ffmpeg: " + (p.stderr.decode(errors="replace").strip()[-300:] or "no output"))
+            raise RuntimeError("ffmpeg: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         _OPUS[key] = p.stdout
         while len(_OPUS) > KEEP:
             _OPUS.popitem(last=False)

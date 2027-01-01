@@ -25,11 +25,15 @@ def check(cond, what):
 
 man = json.loads((r.STOCK / "voices.json").read_text(encoding="utf-8"))
 vs = man["voices"]
+solo = [v for v in vs if v.get("solo")]                # HERESY 3600: chosen by name, in no timbre group
+all_, vs = vs, [v for v in vs if not v.get("solo")]
 check(len(vs) == 12 and len({v["lang"] for v in vs}) == 12, "twelve voices, one a language")
+check(len(solo) == 13 and sorted({v["lang"] for v in solo}) == ["be", "de", "es", "fr", "it", "pt", "uk"] and all(v["gender"] == "male" for v in solo), "thirteen more by name")
+check(len({v["id"] for v in all_}) == 25 and len({v["name"] for v in all_}) == 25 and any(v["id"] == "stock-be" for v in solo), "no two alike; Belarusian has its own")
 check(sum(v["gender"] == "male" for v in vs) == 6 and sum(v["gender"] == "female" for v in vs) == 6, "six men and six women")
 check(len({(v["gender"], v["register"]) for v in vs}) == 6, "every timbre group has a stock voice")
 check((r.STOCK / "NOTICE").is_file() and "Built with Fish Audio" in (r.STOCK / "NOTICE").read_text(encoding="utf-8"), "the NOTICE says Built with Fish Audio")
-for v in vs:
+for v in all_:
     f = r.STOCK / v["file"]
     check(f.is_file() and no_train.MARK in no_train._tag(str(f)), f"{v['file']}: whole and tagged never for training")
     check(v["text"] and v["f0"] and r.VOICE_RE.match(v["id"]), f"{v['id']}: its words and pitch")
@@ -42,9 +46,10 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         got = r.voices()
         rows = [x for x in got["voices"] if x["kind"] == "stock"]
-        check(len(rows) == 12, f"a fresh kit offers the twelve ({len(rows)})")
+        check(len(rows) == 25, f"a fresh kit offers them all ({len(rows)})")
         check(all(x["made_by"] == "drama3" and x["gender"] in ("male", "female") and x["f0"] for x in rows), "each with its gender and pitch")
         check(len(got["groups"]) == 6 and all(g["centre"].startswith("stock-") for g in got["groups"]), "a fresh kit's six timbre groups are the stock voices'")
+        check(sum(len(g["voices"]) for g in got["groups"]) == 12 and sum(x["solo"] for x in rows) == 13, "the thirteen stand by name and move no group")
         rec = json.loads((r.voices_home() / "stock-ru.json").read_text(encoding="utf-8"))
         check(rec["kind"] == "stock" and rec["no_train"] is True and rec["credit"] == "Built with Fish Audio", "the record says what it is")
         check(r.voice_file("stock-ru").is_file(), "the engines read it as any voice's WAV")
@@ -57,7 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                                                    "f0": 90.0, "f0_by": "pyin", "bright": 900, "text": "x"}), encoding="utf-8")
         got = r.voices()
         check([g["centre"] for g in got["groups"]] == ["made-x-m"], f"the made-up voices form the groups where there are any ({got['groups']})")
-        check(sum(x["kind"] == "stock" for x in got["voices"]) == 11, "the stock voices still listed beside them")
+        check(sum(x["kind"] == "stock" for x in got["voices"]) == 24, "the stock voices still listed beside them")
     finally:
         if old is None:
             r.H.pop("kit", None)

@@ -229,8 +229,8 @@ export async function stopChrome(chrome, profile, tmpdir) {
 
 // A DevTools command that fails after `ms` with the command's name, so a stall says what stalled; an error
 // reply rejects too (it used to pass as an empty success).
-// 27.12.2026: three minutes, not one: a walk through 13 languages late in the whole suite, on a machine busy with other work, took more than sixty seconds
-export function makeSend(ws, pending, next, defaultMs = 180000) {
+// 27.12.2026: three minutes, not one: a walk through 13 languages late in the whole suite, on a machine busy with other work, took more than sixty seconds; 31.12.2026: eight, as the two ears on a stalling line took more than three at load 40
+export function makeSend(ws, pending, next, defaultMs = 480000) {
   return (method, params = {}, ms = defaultMs) => new Promise((ok, fail) => {
     const i = next();
     const timer = setTimeout(() => { pending.delete(i); fail(new StopError(`DevTools command ${method} gave no answer in ${ms / 1000} s`)); }, ms);

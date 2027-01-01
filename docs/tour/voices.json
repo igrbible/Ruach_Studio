@@ -1,0 +1,331 @@
+{
+ "repo": "goldhub/Ruach_Studio_Models_v2",
+ "folder": "tour-voice",
+ "packs": {
+  "es": {
+   "minutes": 85,
+   "files": [
+    {
+     "name": "welcome.opus",
+     "size": 890229,
+     "sha256": "0750fe2583434052aafbfe2ffa47e996f4b38174f803ee7aa03d804672850c79"
+    },
+    {
+     "name": "musician.opus",
+     "size": 3462829,
+     "sha256": "78b58a2e2a7f2451bd128bd093dc4e8b97e7410e40f016b6103b89c8a72d6111"
+    },
+    {
+     "name": "musician2.opus",
+     "size": 4117580,
+     "sha256": "189cbbdfc3474c8819e536b2cf24a6f6f9012c162a828ab26616e271231d5617"
+    },
+    {
+     "name": "narrator.opus",
+     "size": 2359961,
+     "sha256": "e31ce8337a5fb60b34569042b34ef0ac9591198bcd8ef3dff6c7ff17406e815f"
+    },
+    {
+     "name": "writer.opus",
+     "size": 2300112,
+     "sha256": "ca8b25a93e52df6dc2b5f32b8d028320d24a7bf5de69d9e14c41d4ae7e211962"
+    },
+    {
+     "name": "refiner.opus",
+     "size": 2334414,
+     "sha256": "4db69ff340fda8ae275e88c58be5f6d2d343b3086f34232ca39f5ecb816c1fee"
+    },
+    {
+     "name": "daw.opus",
+     "size": 2128096,
+     "sha256": "d34b640c35c49b6672a3ead01fa1b7af0fa31482aae77929fc6cfe7b84af5cda"
+    },
+    {
+     "name": "artist.opus",
+     "size": 2202310,
+     "sha256": "a909ebbc59a0298f958de167e2ea975315ee377b8f95aff7837475eb2b20a0af"
+    },
+    {
+     "name": "videographer.opus",
+     "size": 3103159,
+     "sha256": "1ac121c7ef142f70413d9839e69948438bb72acc2f2f5831a330edf0c05542ff"
+    },
+    {
+     "name": "trainer.opus",
+     "size": 2465842,
+     "sha256": "b32695bea913bf7153e98ce5b9e6ed59d33543f72236b519d40d78fde7650f94"
+    },
+    {
+     "name": "librarian.opus",
+     "size": 1847059,
+     "sha256": "6ad35573d0f812c5120ea4280f6b9fd4f0efbb69c20aaebe0ab37c4086df31d0"
+    },
+    {
+     "name": "engine.opus",
+     "size": 2084931,
+     "sha256": "72ba79f83352eb873ef38069eee9d8d6f29591e8c6adf8c7997fec71ea3b9865"
+    }
+   ]
+  },
+  "de": {
+   "minutes": 87,
+   "files": [
+    {
+     "name": "welcome.opus",
+     "size": 878751,
+     "sha256": "6ec2c857204189bf07d40455020e1d6951a8d613c643bd9d9d8a8f88180d8959"
+    },
+    {
+     "name": "musician.opus",
+     "size": 3497149,
+     "sha256": "5e492ae5844316c0f96da039c7196e60301847da582c1d1973cc4352b61709c1"
+    },
+    {
+     "name": "musician2.opus",
+     "size": 4051851,
+     "sha256": "db51de1c491afcdf824254585a5d1d17833eeefc8acd0ac2a8374d8531e1c45f"
+    },
+    {
+     "name": "narrator.opus",
+     "size": 2432788,
+     "sha256": "1072a16f3b1f873e5ef9db113446b8dc83cc5830ce4d50472b3e8de06386b802"
+    },
+    {
+     "name": "writer.opus",
+     "size": 2257427,
+     "sha256": "8e00ae77d92900e992c5ce4d51e3630f7a635e68a71994a74efded1aebc8271d"
+    },
+    {
+     "name": "refiner.opus",
+     "size": 2382491,
+     "sha256": "b26c3a7f85ef4255c5a823542b5e39dd838ccec14a3f5f114cc0671c4b7825c5"
+    },
+    {
+     "name": "daw.opus",
+     "size": 2107754,
+     "sha256": "4ef03dced5eaa9d6edbbe4cb6f61aca63bd8518967dd5c4bfedaa47112a19bec"
+    },
+    {
+     "name": "artist.opus",
+     "size": 2200038,
+     "sha256": "8cfc9bde6f1e0f416c6deb92d52eca90798b8625964ba91b1ac37e02ac095e31"
+    },
+    {
+     "name": "videographer.opus",
+     "size": 3161089,
+     "sha256": "fe7b0ccdfdc1145d5dc6fb9a30d14e110c73413f90ede9cfca7961decc91a5aa"
+    },
+    {
+     "name": "trainer.opus",
+     "size": 2460230,
+     "sha256": "18624c9db19042f5529e5d606e32de94c2eed40100f31f28b77ab26c0661c6ed"
+    },
+    {
+     "name": "librarian.opus",
+     "size": 1838953,
+     "sha256": "1b97b24f712c1fc8256a6b16857e3af93bec886e919706088221e6a004525e66"
+    },
+    {
+     "name": "engine.opus",
+     "size": 2139743,
+     "sha256": "666422f447a94ecf41b1a43db4cc7a3c862919ae6ed1bc72bfd3f03188907802"
+    }
+   ]
+  },
+  "fr": {
+   "minutes": 87,
+   "files": [
+    {
+     "name": "welcome.opus",
+     "size": 905131,
+     "sha256": "8985135beae2544469a03baa2f89e5f06991c9d2d9ce3f3902e8c47c05481609"
+    },
+    {
+     "name": "musician.opus",
+     "size": 3461064,
+     "sha256": "978a13d175d1c99a5d1c444c4f89bd10ccc08576bdbde13dfc620a8cca93e01e"
+    },
+    {
+     "name": "musician2.opus",
+     "size": 4145051,
+     "sha256": "61a7d6b7441875bce5e34b4126279b1c92ee7823b82a0acde334468dd9e50071"
+    },
+    {
+     "name": "narrator.opus",
+     "size": 2467944,
+     "sha256": "3290b51712d2c08f32e159551ff60a3da5a1c0495ff5f668361450d934b7f7f7"
+    },
+    {
+     "name": "writer.opus",
+     "size": 2259918,
+     "sha256": "b760daaa64bb008fc828aec1ea84d92d85ce39b317b78431b024fb1f50e5c2e4"
+    },
+    {
+     "name": "refiner.opus",
+     "size": 2431892,
+     "sha256": "fc4f5d462efaf117bd49cce978e35ed8cec000b48dd2adf96a657e7d85630f6d"
+    },
+    {
+     "name": "daw.opus",
+     "size": 2203997,
+     "sha256": "92ba11ad6503b74c46f935a3ab9127356c6081f08bef56e293561c5c5db8a079"
+    },
+    {
+     "name": "artist.opus",
+     "size": 2205880,
+     "sha256": "8803ae6c72aa80202f739b43ce8e5458f3f85d73da137bc8919b65023bc0b4e9"
+    },
+    {
+     "name": "videographer.opus",
+     "size": 3182276,
+     "sha256": "c851ea0c41b71207a78864ae2355572626a3de56e7b0ef05359856a55da02548"
+    },
+    {
+     "name": "trainer.opus",
+     "size": 2545447,
+     "sha256": "79b384f631b92965a7f5e004b1d3a6126c2c80e10bd44940cf93aef4f3c44cac"
+    },
+    {
+     "name": "librarian.opus",
+     "size": 1886475,
+     "sha256": "3492ea93b40ee59c340ea06230d618838835fec845b0c9bf7ebb973c53b48975"
+    },
+    {
+     "name": "engine.opus",
+     "size": 2199552,
+     "sha256": "266cfcc2352278630192ef6cdc46770da9c2661e20bc7b81690733ba9b41f3ea"
+    }
+   ]
+  },
+  "it": {
+   "minutes": 92,
+   "files": [
+    {
+     "name": "welcome.opus",
+     "size": 943581,
+     "sha256": "26e9857c57630968291d774b9581a0ffa731eee1aaee28e96a524ffc2cb5cc1a"
+    },
+    {
+     "name": "musician.opus",
+     "size": 3719353,
+     "sha256": "4bae06e734236aa0a08dd516d866eb7f7368678b4a6d4568402ecae6c78f997e"
+    },
+    {
+     "name": "musician2.opus",
+     "size": 4412770,
+     "sha256": "c42fb94938539c00d557645d5a2b134ad85751b910637d498f2046b64e0305c4"
+    },
+    {
+     "name": "narrator.opus",
+     "size": 2541484,
+     "sha256": "7103def73030c94b5effa2c7a24d62d3b02cc496ce5f4190db4a39a11f0e34b9"
+    },
+    {
+     "name": "writer.opus",
+     "size": 2428045,
+     "sha256": "9c655ca058cb1426699a068c40dd5375a631b0d590942fe77e1cea1f51879ef0"
+    },
+    {
+     "name": "refiner.opus",
+     "size": 2532091,
+     "sha256": "a2655254e883326991f63d09cda5250ab0c337701b91d943d87085fc21500632"
+    },
+    {
+     "name": "daw.opus",
+     "size": 2260000,
+     "sha256": "feb3b15757a96691f32f984df4c2e6186a13062fd279e949fd4d501e69b8a6ec"
+    },
+    {
+     "name": "artist.opus",
+     "size": 2376988,
+     "sha256": "ab018fbaf2f9a6bcfd6c8d761c208854316d8918023f789c967b5bbf21e38f3b"
+    },
+    {
+     "name": "videographer.opus",
+     "size": 3374403,
+     "sha256": "c7646bb0e9db3bcc0d59e4bf80e1745f33015c36b0f1c8cf30c108ea0d4eb130"
+    },
+    {
+     "name": "trainer.opus",
+     "size": 2651898,
+     "sha256": "bedaa665799a08cbd18246246a083c04b972d6027ec0defc3b811aab495eeec6"
+    },
+    {
+     "name": "librarian.opus",
+     "size": 1950764,
+     "sha256": "541618e71a88cd52b5395dd8c7fd31cb22b1ee8cf8953bb18b913d5ba526bcb4"
+    },
+    {
+     "name": "engine.opus",
+     "size": 2288320,
+     "sha256": "0b5e7c9f2ebff43719a1ccb99da482ae96e69c0f44f957ccf7a01e5c1c844200"
+    }
+   ]
+  },
+  "pt": {
+   "minutes": 93,
+   "files": [
+    {
+     "name": "welcome.opus",
+     "size": 927396,
+     "sha256": "fc339907b04e6dec349894804e08bf005d9558d8a2183c2519f3d048a7d1e1d0"
+    },
+    {
+     "name": "musician.opus",
+     "size": 3735028,
+     "sha256": "29fd2d491201e5a53c5d646308e307198fe22cc8a24fadaede7b9f0df65d4fcb"
+    },
+    {
+     "name": "musician2.opus",
+     "size": 4472772,
+     "sha256": "793a4d2d8f46a78175a439353c8f172cbf369770f0614613c193f5645ce428f8"
+    },
+    {
+     "name": "narrator.opus",
+     "size": 2570085,
+     "sha256": "2aa6f668dce62665762815353883ede668d141d34f7d595c01cc5fffaf52fd52"
+    },
+    {
+     "name": "writer.opus",
+     "size": 2435267,
+     "sha256": "d29bd553ee0cb2a07dfc3f8d666555750921a406df2783d0f33cc1a38b2aeecc"
+    },
+    {
+     "name": "refiner.opus",
+     "size": 2530198,
+     "sha256": "bc25a44201f6dcfdba4b75b0b1e7f835b1d713c9cd65fca75e6f1cc31c92e1b5"
+    },
+    {
+     "name": "daw.opus",
+     "size": 2282924,
+     "sha256": "a3ff7d5a4d31c38843cc0626f94c97d0beddf24d5c6e9b121c71ea0bfc6b17e9"
+    },
+    {
+     "name": "artist.opus",
+     "size": 2338819,
+     "sha256": "f8d3f110bc894033730a7ebb2d8f9af60ef97c8dbadead9e7e4c79f5e67499c1"
+    },
+    {
+     "name": "videographer.opus",
+     "size": 3349415,
+     "sha256": "62ae63dc96242ca3c6c9e0e2367f7968c6c7eb10cf10f088457e6d3c045a6b58"
+    },
+    {
+     "name": "trainer.opus",
+     "size": 2654966,
+     "sha256": "7bd97ee8f5390a7883edb1b92a2d18852cb3247826c2cdf8e32a7e1817dd6e0e"
+    },
+    {
+     "name": "librarian.opus",
+     "size": 2000160,
+     "sha256": "ff9527effd74f72d159431b945a35f4fc98df216844ea21323b87a9521f101ce"
+    },
+    {
+     "name": "engine.opus",
+     "size": 2318156,
+     "sha256": "885102edd18d81f1a546a7b7026da0180b86bb2ed7c41aece71647f6cefd4b95"
+    }
+   ]
+  }
+ }
+}

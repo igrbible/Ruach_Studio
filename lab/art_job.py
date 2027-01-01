@@ -36,6 +36,7 @@ Prints one JSON line: the prompt, the seed, the models, each picture the critic 
 import json, os, random, re, subprocess, sys, time
 from pathlib import Path
 
+import failwords
 import paths                        # HERESY 2330: where the weights live
 
 KIT = Path(__file__).resolve().parent.parent
@@ -240,7 +241,7 @@ def omni(crit, image, text, n):
     r = subprocess.run([str(CLI), "-m", str(crit[0]), "--mmproj", str(crit[1]), "--image", str(image), "-p", text,
                         "-ngl", "99", "-c", "8192", "-n", str(n), "--temp", "0"], capture_output=True, text=True, timeout=300, encoding="utf-8", errors="replace")
     if r.returncode != 0:
-        raise RuntimeError("the critic failed: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-200:])
+        raise RuntimeError("the critic failed: " + failwords.cause(r.stderr, "no output", code=r.returncode))
     return r.stdout.strip()
 
 

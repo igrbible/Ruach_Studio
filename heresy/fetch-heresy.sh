@@ -48,7 +48,7 @@
 #   heresy/fetch-heresy.sh --tw 2.0x0.75-BF16|Q8_0|Q6_K [--yes]   (and 2.0x0.9)
 #                                      HERESY 2071: also a merge of RS-TW, the Tsunami Wave, trained on RS-FW 2.4x0.75 and folded back into
 #                                      it at epoch 2.0: x0.75 the safe balance, x0.9 the boldest; from the same repo, asked first with its size
-#   heresy/fetch-heresy.sh --only extras,whisper,transcriber,stems,stemmers,upscale,loras,fw   (stemmers: HERESY 3085)
+#   heresy/fetch-heresy.sh --only decoder,extras,whisper,transcriber,stems,stemmers,upscale,loras,fw   (stemmers: HERESY 3085)
 #                                      HERESY 1289: those parts of what the install brings, the others left alone; with
 #                                      none, only what the options above ask for (the Engine's Models card fetches so)
 #
@@ -94,7 +94,7 @@ while [ $# -gt 0 ]; do
     --qwen) QWEN="${2:-}"; shift ;;
     --qwen-fine) QFINE="${2:-}"; shift ;;           # HERESY 1347
     --art-loras) ARTLORAS="${2:-all}"; shift ;;
-    *) echo "--check, --replace, --h3 int8|all|bf16, --upscaler 3b|7b|all, --muscriptor small|medium|large, --flashsr all, --narrator Q4_K|Q6_K|Q8_0, --refined F16, --writer quality|compact, --listener Q8_0|Q5_K_M|Q4_K_M|bf16, --trainer bf16|int8|ftw-bf16, --backbone BF16|Q8_0|Q6_K|Q5_K_M, --ira BF16|Q8_0|Q6_K, --irae IRAE|IRAEv2|IRAEv3-BF16|Q8_0|Q6_K, --fw 2.4x0.75-BF16|Q8_0|Q6_K (and 0.7x0.75, 1.5x0.75, 3.4x0.7, 3.4x0.75, 4.0x0.65, 4.0x0.7), --tw 2.0x0.75-BF16|Q8_0|Q6_K (and 2.0x0.9), --ftw Q8_0|Q6_K|BF16, --artwork, --artwork-q8, --qwen 2512-q4|2512-q6|2.1, --qwen-fine jibmix-v6|intorealism-v1|real-v2|base-fp8, --art-loras all, --only extras,whisper,stems,upscale,loras|none, --yes"; exit 2 ;;
+    *) echo "--check, --replace, --h3 int8|all|bf16, --upscaler 3b|7b|all, --muscriptor small|medium|large, --flashsr all, --narrator Q4_K|Q6_K|Q8_0, --refined F16, --writer quality|compact, --listener Q8_0|Q5_K_M|Q4_K_M|bf16, --trainer bf16|int8|ftw-bf16, --backbone BF16|Q8_0|Q6_K|Q5_K_M, --ira BF16|Q8_0|Q6_K, --irae IRAE|IRAEv2|IRAEv3-BF16|Q8_0|Q6_K, --fw 2.4x0.75-BF16|Q8_0|Q6_K (and 0.7x0.75, 1.5x0.75, 3.4x0.7, 3.4x0.75, 4.0x0.65, 4.0x0.7), --tw 2.0x0.75-BF16|Q8_0|Q6_K (and 2.0x0.9), --ftw Q8_0|Q6_K|BF16, --artwork, --artwork-q8, --qwen 2512-q4|2512-q6|2.1, --qwen-fine jibmix-v6|intorealism-v1|real-v2|base-fp8, --art-loras all, --only decoder,extras,whisper,stems,upscale,loras|none, --yes"; exit 2 ;;
   esac
   shift
 done
@@ -370,23 +370,30 @@ if [ $ON_WIN = 1 ] && want programs; then
   done < <("$(venv_exe .venv python)" "$ROOT/launcher/win_tools.py" --studio "$ROOT" $([ "$MODE" = check ] && echo --check) --verdicts ffmpeg fluidsynth 2>&1)
 fi
 
+# HERESY 3597: x3 v2 is what every install brings and what decodes the songs; for a Studio installed before 2.2.4, by itself (0.8 GB): the part «decoder»
+x3v2() { hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"; }
+if want decoder && ! want extras; then
+  part decoder "The Studio's decoder: YuE2-VAE-RS x3 v2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"
+  x3v2
+fi
+
 if want extras; then
   # HERESY 1449: the sliders no more (Viktor 15.10.2026: «Нахер убирай это слайдерное говно из нашей Студии»)
   # HERESY 3207 (the 2.1.0 Windows soak, round 7: «Our decoders: 0 here, 1 not» beside the default v1, here and in use): every install brings v1
   # alone (launcher/fetch_models.py; fetch-models.sh v2 only where it is here already), and the check held v1 and v2 as one row. v1 a row of its own,
   # what the install promises; v2 a row of its own, fetched with the part as before, and in a check said as optional: listed, not counted missing
-  # HERESY 3537: x3 v2 is the Studio's default since 3449, v1 what every install brings: the names say which is which (the page's catalogs hold these lines whole)
+  # HERESY 3537, 3597: x3 v2 is the Studio's default and what every install brings, v1 the optional one: the names say which is which (the page's catalogs hold these lines whole)
   part extras "Our decoders: YuE2-VAE-RS x3 v2, the Studio's default, and v1, v3.1, v3.2 (goldhub/YuE2-RS-Finetunes, VAE-RS/)"
-  hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"
-  OPTIONAL="the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2" \
-    hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v2-F32.gguf (our default decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v2-F32.gguf"
+  x3v2
+  OPTIONAL="the Studio sings without it; this part's Fetch brings it" \
+    hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v1-F32.gguf (our first decoder)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v1-F32.gguf"
   # HERESY 3326 (Viktor 08.12.2026 ~20:30: «Выложить в паблик эти две версии адаптеров, с их замерами, и включить в Студию в загрузки. А именно x3 v3s
   # как x3 v3.1 и x3 v3p как x3 v3.2»): x3_v3.1 and x3_v3.2, a row each, optional as v2, from their own pin (goldhub/YuE2-RS-Finetunes#vae-v3; the
   # repo's other files keep theirs); no pin line, no rows
   XREV=$(awk -v k="goldhub/YuE2-RS-Finetunes#vae-v3" '$1 == k {print $2; exit}' "$PINS" 2>/dev/null)
   if [ -n "$XREV" ]; then
     for v in 3.1 3.2; do
-      PIN_AS="$XREV" OPTIONAL="the Studio sings with v1 until v2, its default, is here; this part's Fetch brings v2, v3.1, v3.2" \
+      PIN_AS="$XREV" OPTIONAL="the Studio sings without it; this part's Fetch brings it" \
         hf_into "${RS_ENGINE_VAE#"$ROOT"/}/YuE2-VAE-RS-x3_v$v-F32.gguf (our decoder x3_v$v)" goldhub/YuE2-RS-Finetunes "VAE-RS/YuE2-VAE-RS-x3_v$v-F32.gguf"
     done
   fi
@@ -396,7 +403,7 @@ if want extras; then
   CREV=$(awk -v k="goldhub/YuE2-RS-Finetunes#vae-256" '$1 == k {print $2; exit}' "$PINS" 2>/dev/null)
   if [ -n "$CREV" ]; then
     for f in YuE2-VAE-RS-U1_v1_165K YuE2-VAE-RS-D256_v1_60K; do
-      PIN_AS="$CREV" OPTIONAL="the 256 chain decodes on an NVIDIA card; x3 v2 on the processor" \
+      PIN_AS="$CREV" OPTIONAL="the 256 chain decodes on an NVIDIA card, where you choose it" \
         hf_into "${RS_ENGINE_VAE256#"$ROOT"/}/$f.safetensors (the 256 chain)" goldhub/YuE2-RS-Finetunes "VAE-RS/$f.safetensors"
     done
   fi

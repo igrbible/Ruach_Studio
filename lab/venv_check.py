@@ -214,6 +214,8 @@ def roots_of(root=ROOT, nt=NT, mac=MAC):
             except Exception:
                 extra = []
             base += [(norm(NAME.match(x).group(1)), [], x) for x in extra if NAME.match(x)]
+            if mac:                                        # HERESY 3592: the Mac's own audio-separator (setup_win.MAC_SEPARATOR)
+                base = [(n, e, mac_separator() or sp) if n == "audio-separator" else (n, e, sp) for n, e, sp in base]
             if cpu_build(root, nt, mac):                   # HERESY 3179: setup_win's own swap, audio-separator[cpu]: onnxruntime, never onnxruntime-gpu
                 base = [(n, sorted("cpu" if x == "gpu" else x for x in e) if n == "audio-separator" else e,
                          sp.replace("audio-separator[gpu]", "audio-separator[cpu]")) for n, e, sp in base]
@@ -225,6 +227,30 @@ def roots_of(root=ROOT, nt=NT, mac=MAC):
     if (lab / "requirements-art.txt").is_file():
         out[".venv-art"] = read_names(lab / "requirements-art.txt")
     return out
+
+
+def mac_separator():
+    """HERESY 3592: the audio-separator a Mac with Apple Silicon gets, as setup_win.py writes it («audio-separator[cpu]==…»); "" when it cannot say"""
+    try:
+        import setup_win
+        return setup_win.MAC_SEPARATOR
+    except Exception:  # noqa: BLE001 - an older setup_win.py: the requirements' own
+        return ""
+
+
+def tried(env, root=ROOT, label="", nt=NT, mac=MAC):
+    """HERESY 3592: [(name, line)] of the versions this Studio was tried with on this system (lab/constraints/, what its installers hold to), for a
+    package that is installed by name here: without them it took whatever was the newest that day. [] in a folder without the file"""
+    dev = "cpu" if label == "cpu" else "cuda"
+    if env == ".venv-art":
+        name = f"art-windows-{dev}" if nt else "" if mac else "art-linux"
+    else:
+        name = "mac" if mac else f"windows-{dev}" if nt else "linux"
+    try:
+        text = (Path(root) / "lab" / "constraints" / f"{name}.txt").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return [(norm(NAME.match(x).group(1)), x) for x in (y.split("#", 1)[0].strip() for y in text.splitlines()) if x]
 
 
 def shell_pins(path, names):
@@ -246,6 +272,8 @@ def locks(root=ROOT, nt=NT, mac=MAC):
         except Exception:
             extra = []
         base = [(n, re.sub(r"\+cu\d+", "", v) if mac else v) for n, v in read_pins(lab / "requirements.txt")]
+        if mac and mac_separator():                          # HERESY 3592
+            base = [(n, mac_separator().split("==")[1] if n == "audio-separator" else v) for n, v in base]
         out[".venv"] = base + [(norm(s.split("==")[0]), s.split("==")[1]) for s in extra if "==" in s]
         if (lab / "requirements-art.txt").is_file():
             out[".venv-art"] = read_pins(lab / "requirements-art.txt")
@@ -300,6 +328,8 @@ def wrong(pins, have, label=None):
         if torch_local == "cpu" and (name.startswith("nvidia-") or name == "triton"):
             continue
         here = have.get(name)
+        if here and ".dev" in ver:                      # HERESY 3592: a build of the day (onnx-weekly): old ones are taken off PyPI, so any that is here will do
+            continue
         if here is None or split_local(here)[0] != split_local(ver)[0]:
             out.append((name, ver, here))
     return out
@@ -332,7 +362,7 @@ def install_cmd(py, items, have, root=ROOT, force=False, label=None):
     return cmd + specs
 
 
-def missing_cmd(py, specs, pins, have, root=ROOT, label=None):
+def missing_cmd(py, specs, pins, have, root=ROOT, label=None, held=True):
     """HERESY 3021 (the review): the command that installs names the requirements give with no pin (and what they need), every pin here held as a
     constraint (pip -c), so nothing the lock or the requirements pin moves off it; None with no pip and no uv. (cmd, constraints file). HERESY 3303:
     label as install_cmd's."""
@@ -347,6 +377,9 @@ def missing_cmd(py, specs, pins, have, root=ROOT, label=None):
         if local:
             index = INDEX["cpu"] if local == "cpu" else INDEX["cu"].format(local) if re.fullmatch(r"cu\d+", local) else index
         lines.append(f"{name}=={base}+{local}" if local else f"{name}=={base}")
+    if held:                                            # HERESY 3592: and the versions tried, for what no pin here names
+        mine = {n for n, _v in pins}
+        lines += [x for n, x in tried(Path(py).parent.parent.name, root, label) if n not in mine]
     cons = Path(root) / "tmp" / "venv-check-constraints.txt"
     cons.parent.mkdir(parents=True, exist_ok=True)
     cons.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -357,7 +390,7 @@ def missing_cmd(py, specs, pins, have, root=ROOT, label=None):
         uv = next((str(c) for c in (Path(root) / "tmp" / "uv" / "uv.exe", Path(root) / "tmp" / "uv" / "uv") if c.is_file()), None) or shutil.which("uv")
         if not uv:
             return None, cons
-        cmd = [uv, "pip", "install", "--python", str(py), "-q", "-c", str(cons)]
+        cmd = [uv, "pip", "install", "--python", str(py), "-q", "-c", "tmp/" + cons.name]   # HERESY 3592: uv parts a path at its spaces, so from the Studio's folder (_run's cwd)
     if index:
         cmd += ["--extra-index-url", index]
     return cmd + list(specs), cons
@@ -477,9 +510,9 @@ def net_env(base=None):
     return env
 
 
-def _run(run, cmd):
+def _run(run, cmd, cwd=None):
     try:
-        p = run(cmd, capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env=net_env())
+        p = run(cmd, capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env=net_env(), cwd=cwd)
         return p.returncode, (p.stderr or "").strip().splitlines()
     except (OSError, subprocess.SubprocessError) as e:
         return -1, [str(e)]
@@ -506,6 +539,8 @@ def _check(env, py, pins, root, dry, run, roots, say=None):
     shed = [(n, held.get(n) or v, v) for n, v in sorted(broken.items()) if n not in {b[0] for b in bad} and n not in EDITABLE]
     spec = {n: sp for n, _e, sp in roots or []}
     gone = sorted(n for n in (need or ()) if n not in have and n not in pinned)   # named with no pin, or needed by one, and not here
+    if MAC:                                             # HERESY 3592: what a Mac goes without (lab/constraints/mac-without.txt)
+        gone = [n for n in gone if n != "diffq"]
     by_name = [n for n in gone if n not in EDITABLE]
     out["wrong"] = [{"name": n, "pinned": v, "here": h} for n, v, h in bad] + [{"name": n, "pinned": "", "here": None} for n in gone]
     out["wrong"] += [{"name": n, "pinned": v, "here": h, "files": "gone"} for n, v, h in shed]
@@ -527,11 +562,13 @@ def _check(env, py, pins, root, dry, run, roots, say=None):
         n = len(bad) + len(by_name) + len(shed)
         if say and n:                                   # HERESY 3179: said before it starts, so a long install is never a silent start
             say(f"{env}: putting back {n} package{'s' if n != 1 else ''} as its lock pins (a large one takes minutes): {what}")
-        rc, err = _run(run, cmd) if cmd else (0, [])
+        rc, err = _run(run, cmd, str(root)) if cmd else (0, [])
         if rc == 0 and mcmd:
-            rc, err = _run(run, mcmd)
+            rc, err = _run(run, mcmd, str(root))
+            if rc > 0 and tried(env, root, label):          # HERESY 3592: a tried version may be gone from the server: once by the pins alone
+                rc, err = _run(run, missing_cmd(py, [spec.get(n) or n for n in by_name], pins, have, root, label=label, held=False)[0], str(root))
         if rc == 0 and fcmd:
-            rc, err = _run(run, fcmd)
+            rc, err = _run(run, fcmd, str(root))
         if rc == 0 and what:
             out.update(installed=[f"{n}=={v}" for n, v, _h in bad] + by_name + [f"{n}=={v}" for n, v, _h in shed],
                        said=f"{env}: put back as its lock pins: {what}")

@@ -734,7 +734,7 @@ class Hosts:
     def voice_of(self, ch, lang=""):
         """his voice; where the owner chose none, the Studio's own for the language of the words"""
         k = lang or self.lang(ch)
-        return self.of(ch)["also_voice" if lang and lang == self.also(ch) else "voice"] or "stock-" + {"be": "ru"}.get(k, k)
+        return self.of(ch)["also_voice" if lang and lang == self.also(ch) else "voice"] or "stock-" + k      # HERESY 3600: Belarusian has its own now
 
     def mark(self, ch, by="deck"):
         """the settings a link is made with: when they change, it is made again"""

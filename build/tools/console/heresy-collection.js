@@ -863,7 +863,7 @@
     var UIc = function (nm) { return window.HeresyIcons && window.HeresyIcons.ui ? '<span class="coll-ico" aria-hidden="true">' + window.HeresyIcons.ui(nm) + "</span>" : ""; };   // HERESY 1998
     var item = function (key, label, n, own, ico) {
       // HERESY 2550 (the UIX audit of 13.11.2026, №94): the whole name its tip (the row keeps its two lines, 1831)
-      return '<button type="button" class="coll-place' + (state.place === key ? " is-on" : "") + (ico ? " has-ico" : "") + '" data-place="' + esc(key) + '" data-tip="' + esc(label) + '">' + (ico ? UIc(ico) : "") + '<span class="coll-pname"' + (own ? ' translate="no"' : "") + ">" + esc(label) +
+      return '<button type="button" class="coll-place' + (state.place === key ? " is-on" : "") + (ico ? " has-ico" : "") + '" data-place="' + esc(key) + '" data-tip="' + esc(label) + '"' + (own ? ' data-tip-own="1"' : "") + ">" + (ico ? UIc(ico) : "") + '<span class="coll-pname"' + (own ? ' translate="no"' : "") + ">" + esc(label) +
         '</span><span class="coll-n">' + (n === undefined ? "" : n) + "</span></button>";
     };
     // HERESY 1685: which workspaces have sections (a handle on their row), which are folded, and the rows a folded parent keeps out of sight
@@ -1139,6 +1139,7 @@
       }).join("");
     document.body.appendChild(el);
     reactPal = { el: el, name: name, from: btn };
+    RuachEsc.on(el, reactClose);
     btn.setAttribute("aria-expanded", "true");
     var b = btn.getBoundingClientRect(), p = el.getBoundingClientRect(), gap = 8;
     var top = b.top - p.height - gap >= 8 ? b.top - p.height - gap : Math.min(window.innerHeight - p.height - 8, b.bottom + gap);   // above it, as Facebook's, else below
@@ -1161,9 +1162,6 @@
   }, true);
   document.addEventListener("mousedown", function (e) {
     if (reactPal && !reactPal.el.contains(e.target) && !(e.target.closest && e.target.closest("[data-hreact]"))) reactClose();
-  }, true);
-  window.addEventListener("keydown", function (e) {   // before the windows' own keys (the compare closes on Esc): the palette first
-    if (reactPal && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); reactClose(); }
   }, true);
   window.addEventListener("resize", reactClose);
   function paintMarks(name) {
@@ -1197,8 +1195,8 @@
   }
   // a lab older than the page (its lab not reloaded yet, a page served before its lab) answers op marks «unknown op»: then the same, as the writes
   // it knows, one after the other (the rate first, the marks after it), never a refusal for what it can do
-  function marksWrite(names, s) {
-    return api("/collection", Object.assign({ op: "marks", names: names }, s)).catch(function (e) {
+  function marksWrite(names, s, undo) {
+    return api("/collection", Object.assign({ op: "marks", names: names }, s, undo ? { undo: true } : null)).catch(function (e) {
       if (!/unknown op/i.test(String(e && e.message))) throw e;
       var p = "rating" in s ? api("/collection", { op: "rate", names: names, value: s.rating }) : Promise.resolve(null);
       ["fire", "gem"].forEach(function (m) { if (m in s) p = p.then(function () { return api("/collection", { op: "mark", mark: m, names: names, on: !!s[m] }); }); });
@@ -1223,7 +1221,9 @@
     var b = e.target.closest && e.target.closest("[data-hmark]");
     if (!b || !b.dataset.name) return;
     e.preventDefault(); e.stopPropagation();
-    setMark(b.dataset.name, b.dataset.hmark, !markOf(b.dataset.name, b.dataset.hmark));
+    var veil = b.closest(".is-veiled");                  // HERESY 3572: the compare window in Blind shows it unlit: a press sets it, never takes it back
+    setMark(b.dataset.name, b.dataset.hmark, veil ? true : !markOf(b.dataset.name, b.dataset.hmark));
+    if (veil) veil.dispatchEvent(new CustomEvent("cmp-unveil", { bubbles: true }));
   }, true);
 
   // HERESY 1166: a frozen card's check, rename and actions answer nothing; its play button and its title still do
@@ -1231,15 +1231,15 @@
   function clampTips() {
     Array.prototype.forEach.call($("collGrid").querySelectorAll(".coll-title-text"), function (t) {
       var cut = t.scrollHeight > t.clientHeight + 1;
-      if (cut) { t.dataset.tip = t.textContent; t.dataset.tipCut = "1"; }
-      else if (t.dataset.tipCut) { delete t.dataset.tip; delete t.dataset.tipCut; }
+      if (cut) { t.dataset.tip = t.textContent; t.dataset.tipOwn = "1"; t.dataset.tipCut = "1"; }
+      else if (t.dataset.tipCut) { delete t.dataset.tip; delete t.dataset.tipOwn; delete t.dataset.tipCut; }
     });
   }
   function iceCards() {
     if (!$("collGrid").classList.contains("list")) requestAnimationFrame(clampTips);   // HERESY 2872
     Array.prototype.forEach.call($("collGrid").querySelectorAll(".coll-card.is-frozen"), function (c) {
       c.setAttribute("draggable", "false");
-      Array.prototype.forEach.call(c.querySelectorAll(".coll-check input, .coll-ren, .coll-act"), function (b) { b.disabled = true; });
+      Array.prototype.forEach.call(c.querySelectorAll(".coll-check input, .coll-ren, .coll-act"), function (b) { b.disabled = true; b.dataset.grey = "Frozen with its workspace: unfreeze it first (⋯ beside the workspace's name)"; });   // 3570: under the pointer it says why
     });
   }
   function paint() {
@@ -1388,7 +1388,7 @@
         '<div class="coll-badges">' + realmBadge(r) /* HERESY 2294 */ + (r.no_train ? badge("never for training", "k-notrain") : "") /* HERESY 2333: the Reader's takes, never for training */ + r.derived.map(dbadge).join("") +
         // HERESY 2872: the workspaces are one button in the bottom bar now (one per line, they swelled the card)
         // HERESY 1162: what it was made again from, on its card
-        (r.regen_of ? '<span class="coll-badge rg' + (rowOf(r.regen_of) ? "" : " is-gone") + '" data-tip="Regenerated with a new seed from ' + esc(r.regen_of) + (rowOf(r.regen_of) ? "" : " \u00b7 \ud83d\uddd1") + '">regen</span>' : "") + unsungBadge(r.name) + tailBadge(r.name) + voiceBadge(r.name) + "</div>" +
+        (r.regen_of && !blindRow ? '<span class="coll-badge rg' + (rowOf(r.regen_of) ? "" : " is-gone") + '" data-tip="Regenerated with a new seed from ' + esc(r.regen_of) + (rowOf(r.regen_of) ? "" : " \u00b7 \ud83d\uddd1") + '">regen</span>' : "") + unsungBadge(r.name) + tailBadge(r.name) + voiceBadge(r.name) + "</div>" +
         (idQuery(state.q) ? foundAt(r) : "") +            // HERESY 2058: where a take found by its ID lives, each place a button
         "</div>" +
         // HERESY 1155 (Viktor: «Не уходим из студии в другие окна и вкладки, если не нужно»): the whole picture over the page
@@ -1458,14 +1458,13 @@
       (k[3] === "h3" ? '<p class="coll-clip-h3" style="margin:0;color:#ddd;font-size:12.5px;text-align:center">' + esc(tr("Filmed by MiniMax H3: say it is machine-made when you post it. Its licence does not allow showing it in the EU, the UK, South Korea or the USA.")) + "</p>" : "") +
       '<div style="display:flex;gap:8px"><button type="button" class="btn ghost small" data-x="go">\ud83c\udfa5 ' + esc(tr("Open in the Videographer")) + "</button>" +
       '<button type="button" class="btn ghost small" data-x="close">' + esc(tr("Close")) + "</button></div>";
-    var close = function () { var v = o.querySelector("video"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); } o.remove(); document.removeEventListener("keydown", esc_); };
-    var esc_ = function (e) { if (e.key === "Escape") close(); };
+    var close = function () { var v = o.querySelector("video"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); } o.remove(); };
     o.addEventListener("click", function (e) {
       var b = e.target.closest("[data-x]");
       if (b && b.dataset.x === "go") { close(); return clipGo(name); }
       if (b || e.target === o) close();
     });
-    document.addEventListener("keydown", esc_);
+    RuachEsc.on(o, close);
     document.body.appendChild(o);
   }
   // HERESY 2046 (Viktor: «Если по фильтру ничего не найдено… очень мелкая. Увеличить, в две строки, отцентрировать»): what is empty and why
@@ -1940,9 +1939,8 @@
         return '<div class="sm-row" data-smi="' + i + '"><span class="sm-name" translate="no">' + esc(h.title ? h.title(t) : (t.title || t.name)) + '</span><span class="sm-say">' + esc(tr("waits its turn")) + "</span></div>";
       }).join("") + "</div></div>";
     document.body.appendChild(back);
-    function close() { stop = true; document.removeEventListener("keydown", key, true); back.remove(); paint(); }   // HERESY 1846: the cards say what was found
-    function key(e) { if (e.key === "Escape" && !document.querySelector(".hd-back")) { e.preventDefault(); e.stopPropagation(); close(); } }
-    document.addEventListener("keydown", key, true);
+    function close() { stop = true; back.remove(); paint(); }   // HERESY 1846: the cards say what was found
+    RuachEsc.on(back, close);
     back.addEventListener("mousedown", function (e) { if (e.target === back) close(); });
     function clk(t) { var m = Math.floor(t / 60), s = t - m * 60; return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1); }
     function cell(i) { return back.querySelector('[data-smi="' + i + '"] .sm-say'); }
@@ -1957,7 +1955,7 @@
       else c.textContent = tr("The timing heard too little of this take to say");
     }
     function ask(name, run) {
-      return fetch("/lab/sung?name=" + encodeURIComponent(name) + (run ? "&run=1" : "")).then(function (r) { return r.json().then(function (b) { if (!r.ok && r.status !== 202) throw new Error(b.error || r.status); return b; }); });
+      return fetch("/lab/sung?name=" + encodeURIComponent(name) + (run ? "&run=1" : "") + window.HeresyJobs.by(run)).then(function (r) { return r.json().then(function (b) { if (!r.ok && r.status !== 202) throw new Error(b.error || r.status); return b; }); });
     }
     function one(i) {
       if (stop) return;
@@ -2025,7 +2023,7 @@
     var h = trashWsBadges(it) + (it.rating > 0 ? mk("like", "like", "Liked") : "") + (it.rating < 0 ? mk("dislike", "dislike", "Disliked") : "") + (it.fire ? mk("fire", "flame", "On fire") : "") +
       (it.gem ? mk("gem", "gem", "A gem") : "") + (it.favorite ? mk("star", "star", "Favourite") : "") +
       (re ? '<span class="coll-tmark coll-tmark-react" role="img" aria-label="' + esc(tr(re[2])) + '" data-tip="' + esc(tr(re[2])) + '">' + re[1] + "</span>" : "") +
-      (note ? '<span class="coll-tnote" translate="no" data-tip="' + esc(note) + '">' + ico("note") + "<span>" + esc(note.replace(/\s+/g, " ")) + "</span></span>" : "");
+      (note ? '<span class="coll-tnote" translate="no" data-tip-own="1" data-tip="' + esc(note) + '">' + ico("note") + "<span>" + esc(note.replace(/\s+/g, " ")) + "</span></span>" : "");
     return h ? '<div class="coll-tmarks">' + h + "</div>" : "";
   }
 
@@ -2167,7 +2165,7 @@
       (n.__none ? chip("__none", "Not in a workspace") : "");
   }
   function trashWsBadges(it) {
-    return (it.workspaces || []).map(function (w) { return '<span class="coll-badge w coll-tws-badge" translate="no" data-tip="' + esc(wsShow(w)) + '">' + esc(wsShow(w)) + "</span>"; }).join("");
+    return (it.workspaces || []).map(function (w) { return '<span class="coll-badge w coll-tws-badge" translate="no" data-tip-own="1" data-tip="' + esc(wsShow(w)) + '">' + esc(wsShow(w)) + "</span>"; }).join("");
   }
 
   function loadTrash() {
@@ -2232,7 +2230,7 @@
       }
       meta.push((it.bytes / 1e6).toFixed(1) + " MB");
       return '<article class="coll-card coll-binart' + (sel ? " is-sel" : "") + (it.frozen ? " is-frozen" : "") + '" data-akind="' + it.kind + '">' +
-        '<label class="coll-check"><input type="checkbox" data-asel="' + esc(key) + '"' + (sel ? " checked" : "") + (it.frozen ? ' disabled title="Frozen: its takes are heard, never changed"' : "") + " /></label>" +
+        '<label class="coll-check"><input type="checkbox" data-asel="' + esc(key) + '"' + (sel ? " checked" : "") + (it.frozen ? ' disabled data-grey="Frozen: its takes are heard, never changed"' : "") + " /></label>" +
         (src ? '<img class="coll-art-pic" alt="" loading="lazy" draggable="false" src="' + esc(src) + '" />' : '<span class="coll-art-pic"></span>') +
         '<div class="coll-body"><div class="coll-title" translate="no">' + esc(title) + '</div><div class="coll-meta">' + meta.map(function (m) { return "<span>" + esc(m) + "</span>"; }).join(" · ") +
         (mine ? ' · <span translate="no">' + esc(mine) + "</span>" : "") + "</div></div></article>";
@@ -2543,41 +2541,44 @@
     if (!fn) return;
     undoState.fn = null;
     if (el) el.hidden = true;
-    Promise.resolve(fn()).then(function () { toast("Undone"); }, function (e) { toast("Not undone: " + (e && e.message || e), true); });
+    Promise.resolve(fn()).then(function (ok) { if (ok !== false) toast("Undone"); }, function (e) { toast("Not undone: " + (e && e.message || e), true); });
   }
-  // the workspaces each take had, given back: out of the ones it gained, into the ones it lost
-  function restoreWs(before) {
-    var gain = {}, lose = {};
-    Object.keys(before).forEach(function (n) {
-      var now = (rowOf(n) || { workspaces: [] }).workspaces, was = before[n];
-      now.forEach(function (w) { if (was.indexOf(w) < 0) (gain[w] = gain[w] || []).push(n); });
-      was.forEach(function (w) { if (now.indexOf(w) < 0) (lose[w] = lose[w] || []).push(n); });
-    });
-    var steps = Object.keys(gain).map(function (w) { return { op: "ws-remove", workspace: w, names: gain[w] }; })
-      .concat(Object.keys(lose).map(function (w) { return { op: "ws-add", workspace: w, names: lose[w] }; }));
-    return steps.reduce(function (p, b) { return p.then(function () { return act(b, null, true); }); }, Promise.resolve());
-  }
-  function undoFor(body) {
-    var list = (body.names || []).slice();
-    if (body.op === "ws-add" || body.op === "ws-remove" || body.op === "ws-move") {
-      var before = {};
-      list.forEach(function (n) { var r = rowOf(n); if (r) before[n] = r.workspaces.slice(); });
-      return function () { return restoreWs(before); };
-    }
-    if (body.op === "hide" || body.op === "show") return function () { return act({ op: body.op === "hide" ? "show" : "hide", names: list }, null, true); };
-    if (body.op === "pin") return function () { return act({ op: "pin", place: body.place, on: !body.on, names: list }, null, true); };
-    return null;
-  }
-  // a trash move given back: the takes from today's folder of the trash
-  function untrash(moved) {
+  // HERESY 3572 (the audit of 28.12.2026, A-15, A-16, A-76): an undo gives back what was, never the opposite act: the opposite of Hide showed what had been
+  // hidden before it, a take put back into its workspace came without its pin. A write asked with «undo» is answered with a token of what the lab had kept
+  // before it ("" when it changed nothing), and that token gives it back; a lab older than this gives none, and nothing is offered it could not keep
+  var UNDOES = { "ws-add": 1, "ws-remove": 1, "ws-move": 1, hide: 1, show: 1, pin: 1, protect: 1 };
+  function undoToken(token) {
     return function () {
-      return api("/trash").then(function (d) {
+      var asked = rateSeq;
+      return api("/collection", { op: "undo", token: token }).then(function (d) {
+        took(d, asked);
+        state.rows.forEach(function (r) {                  // what this page remembers of a like, a 🔥 and a 💎 set here follows
+          if (rated[r.name]) rated[r.name].v = r.rating || 0;
+          var h = held[r.name]; if (h) ["fire", "gem"].forEach(function (k) { if (h[k]) h[k].v = !!r[k]; });
+        });
+        repainted();
+        return true;
+      });
+    };
+  }
+  // a trash move given back: d is the lab's own answer, which says where each take lies (the second of a name in one day is n~2); names alone (a lab older
+  // than 3572) are looked for in today's folder of the trash
+  function untrash(d) {
+    var lie = d && d.lie, moved = Array.isArray(d) ? d : (d && d.moved) || [];
+    return function () {
+      return (lie && lie.length ? Promise.resolve(lie) : api("/trash").then(function (t) {
         var latest = {};
-        (d.items || []).forEach(function (it) { if (moved.indexOf(it.name) >= 0 && (!latest[it.name] || it.day > latest[it.name].day)) latest[it.name] = it; });
-        var items = Object.keys(latest).map(function (n) { return { day: latest[n].day, name: n }; });
+        (t.items || []).forEach(function (it) { if (moved.indexOf(it.name) >= 0 && (!latest[it.name] || it.day > latest[it.name].day)) latest[it.name] = it; });
+        return Object.keys(latest).map(function (n) { return { day: latest[n].day, name: n }; });
+      })).then(function (items) {
         if (!items.length) throw new Error("they are no longer in the trash");
         return api("/trash", { op: "restore", items: items });
-      }).then(function () { if (state.hooks.refreshLibrary) state.hooks.refreshLibrary(); return load(); });
+      }).then(function (r) {
+        saidSkipped(r);
+        if (r && r.restored && !r.restored.length) throw new Error("they are no longer in the trash");
+        if (state.hooks.refreshLibrary) state.hooks.refreshLibrary();
+        return load();
+      });
     };
   }
   function act(body, done, quiet) {
@@ -2588,8 +2589,17 @@
       var tkR = /^ws-(add|move)$/.test(body.op) && body.names && body.names.length ? takesRealm(body.names) : "";
       if (tkR === "reader" || (!tkR && realmNow() === "reader")) body.realm = "reader";
     }
-    var undo = quiet ? null : undoFor(body), asked = rateSeq;   // what was, read before the change
+    if (!quiet && UNDOES[body.op]) body = Object.assign({ undo: true }, body);   // HERESY 3572: what was, kept by the lab
+    var asked = rateSeq;
     return api("/collection", body).then(function (d) {
+      took(d, asked);
+      if (body.op === "ws-create" && d.there && !quiet) toast("There is a workspace \u201c" + body.workspace + "\u201d already", true);   // HERESY 3572 (A-85): it said «made»
+      else if (done) { if (d.undo) undoable(done, undoToken(d.undo)); else toast(done); }
+      repainted();
+      return true;
+    }).catch(function (e) { toast(e.message, true); return false; });   // true when the lab took it
+  }
+  function took(d, asked) {                          // the lab's answer to a write, whole, into what the page holds
       actsDone++;
       state.rows = d.takes ? fresh(d.takes, asked) : state.rows; state.ws = d.workspaces || state.ws; state.trashDays = d.trash_days || 0; state.locks = d.locks || state.locks || {};
       if (d.ws_realm) state.wsRealm = d.ws_realm;   // HERESY 2294
@@ -2602,12 +2612,11 @@
       if (d.ws_notes) state.wsNotes = d.ws_notes;      // HERESY 1802
       if (d.ws_emoji) state.wsEmoji = d.ws_emoji;      // HERESY 2919
       if (d.ws_moved) followMoved(d.ws_moved);
-      if (done) { if (undo) undoable(done, undo); else toast(done); }
-      paint();
-      paintCurrent();
-      if (state.hooks.libraryChanged) state.hooks.libraryChanged();
-      return true;
-    }).catch(function (e) { toast(e.message, true); return false; });   // true when the lab took it
+  }
+  function repainted() {
+    paint();
+    paintCurrent();
+    if (state.hooks.libraryChanged) state.hooks.libraryChanged();
   }
 
   // HERESY 1166 (Viktor 04.10.2026: «Воркспейсы с 💎 — именно эти идут в соответствующие репозитории. И допиши код
@@ -2634,12 +2643,7 @@
     document.body.appendChild(back);
     requestAnimationFrame(function () { back.classList.add("is-on"); });
     hub = { back: back, timer: 0, was: {} };
-    function key(e) {
-      if (e.key !== "Escape" || document.querySelector(".hd-back:not(.hub-back)")) return;   // a question on top answers first
-      e.preventDefault(); e.stopPropagation(); hubClose();
-    }
-    hub.key = key;
-    document.addEventListener("keydown", key, true);
+    RuachEsc.on(back, hubClose);
     back.addEventListener("mousedown", function (e) { if (e.target === back) hubClose(); });
     back.querySelector(".hub-close").addEventListener("click", hubClose);
     back.querySelector(".hub-list").addEventListener("click", function (e) {
@@ -2651,7 +2655,6 @@
   function hubClose() {
     if (!hub) return;
     clearTimeout(hub.timer);
-    document.removeEventListener("keydown", hub.key, true);
     var back = hub.back;
     back.classList.add("is-leaving");
     setTimeout(function () { back.remove(); }, 120);
@@ -2787,7 +2790,7 @@
     if ($("collStats")) {
       $("collStats").addEventListener("click", function (e) { e.stopPropagation(); statsOpen(); });
       document.addEventListener("mousedown", function (e) { if (!$("collStatsPop").hidden && !e.target.closest(".coll-stats-wrap")) statsOpen(false); }, true);
-      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("collStatsPop").hidden) { e.stopPropagation(); statsOpen(false); } }, true);
+      RuachEsc.on($("collStatsPop"), function () { statsOpen(false); });
     }
     (function () {
       var head = document.querySelector("#view-collection > .col-head"), col = $("view-collection");
@@ -2935,7 +2938,7 @@
       window.HeresyDialog.confirm(text, { ok: add ? "Add" : "Move" }).then(function (yes) {
         if (!yes) return;
         act(add ? { op: "ws-add", workspace: w, names: list } : { op: "ws-move", workspace: w, from: from, tree: !!from, names: list },   // HERESY 2130
-            n + (add ? " added to \u201c" : " moved to \u201c") + w + "\u201d" + (add ? "" : from ? " (out of \u201c" + from + "\u201d)" : " (out of every other workspace)"));
+            add ? n + " added to \u201c" + w + "\u201d" : n + " moved to \u201c" + w + "\u201d" + (from ? " (out of \u201c" + from + "\u201d)" : " (out of every other workspace)"));
         state.sel = {};
       });
     });
@@ -3116,24 +3119,18 @@
       if (e.target.id !== "sheetNote" || !sheetName) return;
       noteQueue(sheetName, e.target.value);       // HERESY 2128: its own timer a take, held against every older list
     });
-    document.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape") return;
-      if (!$("collDialog").hidden) closeDialog(); else if (!$("collSheet").hidden) closeSheet();
-    });
+    RuachEsc.on($("collDialog"), closeDialog); RuachEsc.on($("collSheet"), closeSheet);
 
     $("collSelAll").addEventListener("click", function () { freeSearch(); shown().forEach(function (r) { state.sel[r.name] = 1; }); paint(); });   // HERESY 3134
     // HERESY 3410 (Viktor 10.12.2026: «По ESC выделение пусть снимается. Для страховки можно изменить на двойную последовательность Esc+Esc.»): Esc in the
     // Librarian clears the checked only twice. The first that would have cleared them says so in the bar («Esc again clears 4 checked») for ESC_TWICE ms,
     // and a second in that time clears every checked take, those the search hides too; ✕ clears at once. An Esc that closes something (a menu, ☰, a
-    // window, the take's sheet, the Engine) closes only that, and a field's Esc is the field's own (the search empties itself). What was open is seen on
-    // the window before any handler runs: ☰'s, the menus', the sheet's and the Engine's own Esc run before this one and leave nothing open to see
-    var ESC_TWICE = 1500, escSeen = null, escArm = { until: 0, sig: "", timer: 0 };
-    var ESC_OPEN = ".hd-back:not(.is-leaving), .ds-back, .cmp-back, .hg-back:not([hidden]):not(button), .hm-menu, .hm-pop:not([hidden]), .hc-pop, " +
-      ".menu-pop:not(.is-hidden), #headMorePop:not(.is-hidden), .q-panel:not([hidden]), #view-engine:not(.is-hidden), #collDialog:not([hidden]), #collSheet:not([hidden])";
-    window.addEventListener("keydown", function (e) { if (e.key === "Escape") escSeen = { e: e, open: !!document.querySelector(ESC_OPEN) }; }, true);
+    // window, the take's sheet, the Engine) closes only that, and a field's Esc is the field's own (the search empties itself). What is open
+    // takes its Esc before this one ever hears it (3570: heresy-esc.js)
+    var ESC_TWICE = 1500, escArm = { until: 0, sig: "", timer: 0 };
     function libEsc(e) {
-      var t = e.target, open = escSeen && escSeen.e === e ? escSeen.open : !!document.querySelector(ESC_OPEN);
-      if (e.defaultPrevented || open || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+      var t = e.target;
+      if (e.defaultPrevented || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
       var n = names(), h = $("collEscHint"), sig = n.slice().sort().join("\n");
       clearTimeout(escArm.timer);
       if (n.length && Date.now() < escArm.until && sig === escArm.sig) { state.sel = {}; paint(); n = []; }   // the second: every checked take goes
@@ -3199,6 +3196,8 @@
       if (!lay || !rz || !fb) return;
       var W_KEY = "yue2.collSideW", F_KEY = "yue2.collSideFolded", MIN = 150, MAX = 440;
       function setW(w) { w = Math.max(MIN, Math.min(MAX, Math.round(w))); lay.style.setProperty("--coll-side-w", w + "px"); return w; }
+      // HERESY 3572 (A-86): the column's width as the grid has it; its box is 10 px wider (it stands out to the left), and each key and each drag added them
+      function nowW() { return parseFloat(getComputedStyle(lay).gridTemplateColumns) || $("collSide").getBoundingClientRect().width; }
       function folded() { return lay.classList.contains("is-folded"); }
       function fold(on) {
         lay.classList.toggle("is-folded", on);
@@ -3206,7 +3205,7 @@
         fb.innerHTML = ico(on ? "chevrons-right" : "chevrons-left");   // HERESY 2550 (the UIX audit of 13.11.2026, №92): drawn, not » «
         fb.dataset.tip = on ? "Show the workspaces" : "Fold the workspaces away: the cards grow wider";
         fb.setAttribute("aria-label", fb.dataset.tip);
-        rz.setAttribute("aria-valuenow", on ? "0" : String(Math.round($("collSide").getBoundingClientRect().width)));
+        rz.setAttribute("aria-valuenow", on ? "0" : String(Math.round(nowW())));
         fitSideSoon();
       }
       var saved = parseInt(recall(W_KEY), 10);
@@ -3217,12 +3216,12 @@
         e.preventDefault();
         rz.setPointerCapture(e.pointerId);
         rz.classList.add("is-drag");
-        var x0 = e.clientX, w0 = $("collSide").getBoundingClientRect().width;
+        var x0 = e.clientX, w0 = nowW();
         function move(ev) { setW(w0 + ev.clientX - x0); }
         function up() {
           rz.classList.remove("is-drag");
           rz.removeEventListener("pointermove", move); rz.removeEventListener("pointerup", up); rz.removeEventListener("pointercancel", up);
-          store(W_KEY, String(Math.round($("collSide").getBoundingClientRect().width)));
+          store(W_KEY, String(Math.round(nowW())));
           fitSideSoon();
         }
         rz.addEventListener("pointermove", move); rz.addEventListener("pointerup", up); rz.addEventListener("pointercancel", up);
@@ -3232,7 +3231,7 @@
       rz.addEventListener("keydown", function (e) {
         if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !folded()) {
           e.preventDefault(); e.stopPropagation();          // not the player's seek
-          store(W_KEY, String(setW($("collSide").getBoundingClientRect().width + (e.key === "ArrowRight" ? 16 : -16))));
+          store(W_KEY, String(setW(nowW() + (e.key === "ArrowRight" ? 16 : -16))));
         } else if (e.key === "Enter" && e.target === rz) { e.preventDefault(); fold(!folded()); }
       });
     })();
@@ -3301,7 +3300,7 @@
         else plAdd(list, k);
       });
       document.addEventListener("mousedown", function (e) { if (!$("collPlPop").hidden && !e.target.closest(".coll-pl-wrap")) plPopOpen(false); }, true);
-      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("collPlPop").hidden) { e.stopPropagation(); plPopOpen(false); } }, true);
+      RuachEsc.on($("collPlPop"), function () { plPopOpen(false); });
     }
     // HERESY 2048: ⤓ by the trash: the format, what goes with them, the ZIP, in one overlay
     if ($("collDlBtn")) {
@@ -3309,7 +3308,7 @@
       $("collDlBtn").addEventListener("click", function (e) { e.stopPropagation(); dlOpen(); });
       $("collExport").addEventListener("click", function () { dlOpen(false); });
       document.addEventListener("mousedown", function (e) { if (!$("collDlPop").hidden && !e.target.closest(".coll-dl-wrap")) dlOpen(false); }, true);
-      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("collDlPop").hidden) { e.stopPropagation(); dlOpen(false); } }, true);
+      RuachEsc.on($("collDlPop"), function () { dlOpen(false); });
     }
     $("collWsPick").addEventListener("change", function () {
       var w = this.value; this.value = "";
@@ -3340,7 +3339,7 @@
       }).then(function (d) {
         if (!d) return;
         var said = d.moved.length + " moved to the trash" + (d.locked && d.locked.length ? "; " + d.locked.length + " stayed: their workspace locks its takes" : "");
-        if (d.moved.length) undoable(said, untrash(d.moved)); else toast(said, true);
+        if (d.moved.length) undoable(said, untrash(d)); else toast(said, true);
         saidProtected(d);                                  // HERESY 1368
         saidSkipped(d);                                    // HERESY 2130
         state.sel = {};
@@ -3401,7 +3400,7 @@
   function rateMany(list, value) {
     var rows = list.map(rowOf).filter(Boolean), all = rows.length && rows.every(function (r) { return r.rating === value; });
     var v = all ? 0 : value, before = rows.map(function (r) { return r.rating; });
-    // HERESY 2902: disliked with 🔥 or 💎 among them (linked): one write takes the marks off too; its undo gives each take its own three back
+    // HERESY 2902: disliked with 🔥 or 💎 among them (linked): one write takes the marks off too; its undo gives each take its own three back (3572: the lab's)
     var link = v < 0 && linked() && list.some(function (n) { return markOf(n, "fire") || markOf(n, "gem"); });
     var prev = link ? list.map(function (n) { return [rating(n), markOf(n, "fire"), markOf(n, "gem")]; }) : null;
     var unmark = function (back) {
@@ -3413,27 +3412,10 @@
     paint();
     list.forEach(function (n) { remember(n, v); });
     var asked = rateSeq;
-    return (link ? marksWrite(list, { rating: v, fire: false, gem: false }) : api("/collection", { op: "rate", names: list, value: v })).then(function (d) {
+    return (link ? marksWrite(list, { rating: v, fire: false, gem: false }, true) : api("/collection", { op: "rate", names: list, value: v, undo: true })).then(function (d) {
       state.rows = d.takes ? fresh(d.takes, asked) : state.rows; paint();
-      if (link) {                                         // HERESY 2902: undone as it was, the three of each take together
-        var back = {};
-        list.forEach(function (n, i) { var k = prev[i].join("|"); (back[k] = back[k] || []).push(n); });
-        undoable("Disliked: " + list.length, function () {
-          return Object.keys(back).reduce(function (p, k) {
-            var t3 = k.split("|");
-            return p.then(function () { return marksWrite(back[k], { rating: +t3[0], fire: t3[1] === "true", gem: t3[2] === "true" }); });
-          }, Promise.resolve()).then(function (d2) { if (d2) state.rows = d2.takes || state.rows; list.forEach(function (n) { paintMarks(n); }); paint(); if (state.hooks.libraryChanged) state.hooks.libraryChanged(); });
-        });
-        if (state.hooks.libraryChanged) state.hooks.libraryChanged();
-        return;
-      }
-      var was = {};                                       // HERESY 1135: each take's own mark back
-      rows.forEach(function (r, i) { (was[before[i]] = was[before[i]] || []).push(r.name); });
-      undoable((v > 0 ? "Liked: " : v < 0 ? "Disliked: " : "Neither liked nor disliked: ") + list.length, function () {
-        return Object.keys(was).reduce(function (p, val) {
-          return p.then(function () { return api("/collection", { op: "rate", names: was[val], value: +val }); });
-        }, Promise.resolve()).then(function (d2) { if (d2) state.rows = d2.takes || state.rows; paint(); if (state.hooks.libraryChanged) state.hooks.libraryChanged(); });
-      });
+      var said = (v > 0 ? "Liked: " : v < 0 ? "Disliked: " : "Neither liked nor disliked: ") + list.length, back = d.undo ? undoToken(d.undo) : null;   // HERESY 3572: each take's own marks, as the lab had them
+      if (back) undoable(said, function () { return back().then(function () { list.forEach(function (n) { paintMarks(n); }); }); }); else toast(said);
       if (state.hooks.libraryChanged) state.hooks.libraryChanged();
     }, function (e) { rows.forEach(function (r, i) { r.rating = before[i]; remember(r.name, before[i]); }); if (link) unmark(true); paint(); toast(e.message, true); });
   }
@@ -3448,13 +3430,7 @@
   // comes off. Undone as it was: only the takes this changed
   function isProtected(name) { var r = rowOf(name); return !!(r && r.protected); }
   function protect(list, on) {
-    var changed = list.filter(function (n) { return isProtected(n) !== !!on; });
-    return act({ op: "protect", names: list, on: !!on }, null).then(function (ok) {
-      if (!ok) return false;
-      var said = on ? list.length + " protected: never to the trash, never deleted" : "Protection taken off: " + list.length;
-      if (changed.length) undoable(said, function () { return act({ op: "protect", names: changed, on: !on }, null, true); }); else toast(said);
-      return true;
-    });
+    return act({ op: "protect", names: list, on: !!on }, on ? list.length + " protected: never to the trash, never deleted" : "Protection taken off: " + list.length);
   }
   function protectMany(list) {
     var rows = list.map(rowOf).filter(Boolean);
@@ -3775,9 +3751,7 @@
     clearTimeout(NT.show);
     if (NT.on) ntLater();
   });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && NT.on && NT.el && NT.el.matches(":hover")) { ntHide(); e.stopPropagation(); e.preventDefault(); }
-  }, true);
+  RuachEsc.on(function () { return NT.on && NT.el && NT.el.matches(":hover"); }, ntHide, { over: true, id: "note" });
 
   // HERESY 2042: a whole workspace into the playlist, one entry, after a question (a slip of the hand would pour hundreds of takes in)
   function plWsItem(w, n) {
@@ -3874,7 +3848,7 @@
         showHiddenItem(w),                             // HERESY 2058: what of it is not frozen with it (a take frozen with it stays hidden)
         { sep: true },
         own ? { icon: "\u2600", label: "Unfreeze", action: function () { act({ op: "freeze", workspace: w, on: false }, "Unfrozen: \u201c" + w + "\u201d", true); } }
-            : { icon: "\u2744", label: "Frozen with \u201c" + by + "\u201d", disabled: true }
+            : { icon: "\u2744", label: "Frozen with \u201c" + by + "\u201d", hint: "unfreeze it to act on this one", disabled: true }
       ].filter(Boolean));
     }
     window.HeresyMenu.open(x, y, [
@@ -4064,7 +4038,8 @@
   function closeDialog() { $("collDialog").hidden = true; $("collDialogBody").innerHTML = ""; }
   function deleteWs(w, how) {                       // HERESY 2049: how, the choice made already (the archive's «Send to the trash»)
     var takes = state.rows.filter(function (r) { return inTree(r, w); });               // HERESY 1161: its sections go with it
-    var shared = takes.filter(function (r) { return r.workspaces.length > 1; }), others = state.ws.filter(function (x) { return x !== w && x.indexOf(w + SEP) !== 0; });
+    var elsewhere = function (r) { return r.workspaces.some(function (x) { return x !== w && x.indexOf(w + SEP) !== 0; }); };   // HERESY 3572: its own sections go with it, and are no other workspace
+    var shared = takes.filter(elsewhere), others = state.ws.filter(function (x) { return x !== w && x.indexOf(w + SEP) !== 0; });
     $("collDialogBody").innerHTML =
       '<div class="sheet-title">Delete the workspace \u201c' + esc(w) + '\u201d' + (function () {      // HERESY 1161
         var subs = state.ws.filter(function (x) { return x.indexOf(w + SEP) === 0; }).length;
@@ -4102,7 +4077,8 @@
         });
       } else {
         var spare = $("wsDelSpare") && $("wsDelSpare").checked;
-        var gone = takes.filter(function (r) { return !(spare && r.workspaces.length > 1); }).map(function (r) { return r.name; });
+        var gone = takes.filter(function (r) { return !(spare && elsewhere(r)); }).map(function (r) { return r.name; });
+        var stood = { place: state.place, hand: recall(WS_KEY) || "" }, came = {};   // HERESY 3572: where he stood, and where the deletion put him
         done = api("/trash", { op: "move", names: gone }).then(function (d) {
           saidProtected(d);                                // HERESY 1368: they stay in the library, in no workspace
           saidSkipped(d);                                  // HERESY 2130
@@ -4110,12 +4086,26 @@
             (d.locked && d.locked.length ? "; " + d.locked.length + " stayed: another workspace locks them" : "");
           // HERESY 2130: Ctrl+Z gives the takes back, and the workspace with them (each stands again where it stood, 1996); a refusal that still comes after
           // the takes went says how many went, with the same way back
-          return act({ op: "ws-delete", workspace: w }, null, true).then(function (ok) {
-            if (ok) { followRename(w, ""); if (d.moved.length) undoable(said, untrash(d.moved)); else toast(said); }
-            else if (d.moved.length) undoable(tr("Went to the trash before the refusal: {0}. Undo gives them back").replace("{0}", d.moved.length), untrash(d.moved));
-            return ok;
+          // HERESY 3572 (A-15): the workspace comes back as it was, with the takes that were spared, its sections, emoji, note and pins, and the one in
+          // hand with it; then its takes, from where they lie. Undone by its takes alone it came back with those alone
+          var asked = rateSeq;
+          return api("/collection", { op: "ws-delete", workspace: w, undo: true }).then(function (x) {
+            took(x, asked); repainted();
+            followRename(w, "");
+            var back = x.undo ? undoToken(x.undo) : null, takes = d.moved.length ? untrash(d) : null;
+            if (!back && !takes) return toast(said);
+            undoable(said, function () {
+              return (back ? back() : Promise.resolve()).then(function () {
+                if (state.ws.indexOf(stood.place) >= 0 && state.place === came.place) state.place = stood.place;
+                if (state.ws.indexOf(stood.hand) >= 0 && (recall(WS_KEY) || "") === came.hand) store(WS_KEY, stood.hand);
+                return takes ? takes() : repainted();
+              });
+            });
+          }, function (e) {
+            toast(e.message, true);
+            if (d.moved.length) undoable(tr("Went to the trash before the refusal: {0}. Undo gives them back").replace("{0}", d.moved.length), untrash(d));
           });
-        }).then(function () { if (state.hooks.refreshLibrary) state.hooks.refreshLibrary(); return load(); }, function (e) { toast(e.message, true); });
+        }).then(function () { if (state.hooks.refreshLibrary) state.hooks.refreshLibrary(); return load().then(function () { came.place = state.place; came.hand = recall(WS_KEY) || ""; }); }, function (e) { toast(e.message, true); });
       }
       closeDialog();
       Promise.resolve(done).then(function () { paint(); paintCurrent(); });
@@ -4146,7 +4136,16 @@
     var names = { temperature: "temperature", top_p: "top-p", top_k: "top-k", repetition_penalty: "repetition penalty", penalty_window: "penalty window", min_tokens: "min tokens", max_tokens: "max tokens" };
     return '<div class="ds-group"><div class="peek-cap">' + esc(title) + "</div>" + Object.keys(s).map(function (k) { return kv(names[k] || k, s[k]); }).join("") + "</div>";
   }
+  // HERESY 3572 (the audit of 28.12.2026, A-17): blind listening was kept on the cards and the take's head, and the datasheet, the family tree and the ID,
+  // a click away, told the model, the adapters, the decoder and the hour. One door for all of them: true when it stays shut, said why
+  var BLIND_WHY = "Blind listening: what made this take stays hidden until its workspace's blindness is lifted (⋯ beside its name)";
+  function blindStop(name) {
+    if (!isBlind(name)) return false;
+    toast(BLIND_WHY);
+    return true;
+  }
   function openDatasheet(name) {
+    if (blindStop(name)) return;
     hidePeek();
     var h = state.hooks, t = h.findTake(name);
     if (!t) return toast("Not in the library", true);
@@ -4154,9 +4153,8 @@
     back.className = "ds-back";
     back.innerHTML = '<div class="ds-box" role="dialog" aria-modal="true"><p class="row-hint">Reading the take\u2026</p></div>';
     document.body.appendChild(back);
-    function close() { document.removeEventListener("keydown", key, true); back.remove(); }
-    function key(e) { if (e.key === "Escape" && !document.querySelector(".hd-back")) { e.preventDefault(); e.stopPropagation(); close(); } }
-    document.addEventListener("keydown", key, true);
+    function close() { back.remove(); }
+    RuachEsc.on(back, close);
     back.addEventListener("mousedown", function (e) { if (e.target === back) close(); });
     h.getRequest(t).then(function (q) {
       // HERESY 2512: a reading's passport speaks of a reading (its voice, engine, seed, ear), drawn by the Narrator (heresy-reader.js), never a song's
@@ -4196,7 +4194,7 @@
         '<div class="peek-cap">MIDI <em class="ds-midi-say"></em></div><div class="ds-midi"></div>' +   // HERESY 1834
         '<div class="ds-covers-wrap" hidden><div class="peek-cap">Covers <em class="ds-cov-say"></em></div><div class="ds-covers"></div></div>' +   // HERESY 1848
         "</div>" +
-        '<div class="ds-knobs"><div class="ds-group"><div class="peek-cap">Song</div>' + kv("mode", MODES[q.cot] || q.cot) + kv("length asked", q.duration ? h.clock(q.duration) : "") +
+        '<div class="ds-knobs"><div class="ds-group"><div class="peek-cap">Song</div>' + kv("mode", t.model === "import" ? tr("Imported") : MODES[q.cot] || q.cot) + kv("length asked", q.duration ? h.clock(q.duration) : "") +
         kv("format", q.output_format + (q.output_format === "mp3" ? " " + q.mp3_bitrate : "")) + modelRow(t.model || r.model) + kv("VAE", q.vae === "standard" ? "Standard" : q.vae) + kv("peak clip", q.peak_clip) +   // HERESY 2551: the stock one by its word
         kv("music codes", codes ? codes + " (" + h.clock(codes / 25) + ")" : "") + kv("kept from the parent", keep ? keep + " codes (" + h.clock(keep / 25) + ")" : "") + "</div>" +
         '<div class="ds-group"><div class="peek-cap">Sound</div>' + kv("guidance", q.cfg_scale) + kv("steps", q.steps) + kv("solver", q.solver) +
@@ -4362,7 +4360,7 @@
       }
       function sungLoad(run) {
         if (!sungBox) return;
-        fetch("/lab/sung?name=" + encodeURIComponent(name) + (run ? "&run=1" : "")).then(function (r) { return r.json().then(function (b) { if (!r.ok && r.status !== 202) throw new Error(b.error || r.status); return b; }); })
+        fetch("/lab/sung?name=" + encodeURIComponent(name) + (run ? "&run=1" : "") + window.HeresyJobs.by(run)).then(function (r) { return r.json().then(function (b) { if (!r.ok && r.status !== 202) throw new Error(b.error || r.status); return b; }); })
           .then(function (sg) { sungPaint(sg); clearTimeout(sungTimer); if (sg.running && document.body.contains(back)) sungTimer = setTimeout(function () { sungLoad(false); }, 2500); })
           .catch(function (err) { if (run) sungBox.innerHTML = '<span class="ds-sung-say is-bad">' + esc(err.message) + "</span>"; else sungPaint(null); });
       }
@@ -4519,8 +4517,8 @@
     }
     input.addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); finish(true); }
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
     });
+    RuachEsc.on(input, function () { finish(false); });
     input.addEventListener("blur", function () { finish(true); });
   }
 
@@ -4656,7 +4654,7 @@
         (state.albums || []).forEach(function (x) { if (x.name !== name) plExpand(x.items).forEach(function (n) { seen[n] = 1; }); });
         var only = a ? plExpand(a.items).filter(function (n) { return !seen[n]; }).length : 0;
         ask(tr("Delete the album “{0}”?").replace("{0}", name) + "\n\n" + tr("Its takes stay in the library and in the playlist; only the album goes.") +
-            (only ? "\n" + tr("{0} of them are in no other album and not in the playlist yet: they go to the playlist's end, so Everything keeps them.").replace("{0}", only) : ""),
+            (only ? "\n" + tr(only === 1 ? "1 of them is in no other album and not in the playlist yet: it goes to the playlist's end, so Everything keeps it." : "{0} of them are in no other album and not in the playlist yet: they go to the playlist's end, so Everything keeps them.").replace("{0}", only) : ""),
             { ok: "Delete the album" }).then(function (yes) {
           if (yes) plOp({ op: "album-delete", album: name }).then(function () { if (state.plAlbum === name) { state.plAlbum = ""; store("yue2.plAlbum", ""); plChanged(); } });
         });
@@ -4690,12 +4688,8 @@
     document.addEventListener("mousedown", function (e) {
       Array.prototype.forEach.call(document.querySelectorAll(".pl-tags-pop:not([hidden])"), function (p) { if (!p.parentNode.contains(e.target)) p.hidden = true; });
     }, true);
-    window.addEventListener("keydown", function (e) {
-      var open = document.querySelectorAll(".pl-tags-pop:not([hidden])");
-      if (e.key !== "Escape" || !open.length) return;
-      e.preventDefault(); e.stopPropagation();
-      Array.prototype.forEach.call(open, function (p) { p.hidden = true; });
-    }, true);
+    var tagsUp = function () { return Array.prototype.filter.call(document.querySelectorAll(".pl-tags-pop:not([hidden])"), function (p) { return p.getClientRects().length > 0; }); };
+    RuachEsc.on(function () { return tagsUp().length > 0; }, function () { tagsUp().forEach(function (p) { p.hidden = true; }); }, { over: true, id: "tags" });
   }
   function plWsCard(r) {
     var secs = r.takes.reduce(function (a, t) { return a + (+t.seconds || 0); }, 0), now = state.hooks.playing ? state.hooks.playing() : {};
@@ -4712,14 +4706,14 @@
   function plCard(r) {
     if (r.ws) return plWsCard(r);                        // HERESY 2042
     var now = state.hooks.playing ? state.hooks.playing() : {}, mine = now.name === r.name, on = mine && now.playing, art = window.HeresyArt ? window.HeresyArt.url(r.name) : "";
-    var mk = function (lit, icon, tip) { return '<span class="pl-mark' + (lit ? " is-on" : "") + '" title="' + esc(tip) + '">' + ico(icon) + "</span>"; };
+    var mk = function (lit, icon, tip, own) { return '<span class="pl-mark' + (lit ? " is-on" : "") + '"' + (own ? ' translate="no"' : "") + ' title="' + esc(tip) + '">' + ico(icon) + "</span>"; };
     var when = state.hooks.when ? state.hooks.when(r.created, r.name) : "<span>" + esc(r.created ? state.hooks.ago(r.created, r.name) : "") + "</span>";
     return '<article class="pl-card' + (mine ? " is-current" : "") + '" draggable="' + !r.inAlbum + '" data-pl="' + esc(r.name) + '">' +   // HERESY 2050: an album's take in Everything stays put
       '<button type="button" class="pl-play' + (on ? " is-playing" : "") + '" data-pl-play="' + esc(r.name) + '" aria-label="' + (on ? "Pause" : "Play") + '">' + ico(on ? "pause" : "play") + "</button>" +
       '<div class="pl-main"><div class="pl-title" translate="no">' + esc(r.title) + "</div>" +
       '<div class="pl-meta">' + when + (r.seconds ? " · <span>" + state.hooks.clock(r.seconds) + "</span>" : "") + (r.cot ? " · <span>" + esc(cotWord(r.cot)) + "</span>" : "") + "</div>" +
       '<div class="pl-marks">' + mk(r.rating > 0, "like", "Liked") + mk(markOf(r.name, "fire"), "flame", "On fire") + mk(markOf(r.name, "gem"), "gem", "A gem") + mk(r.rating < 0, "dislike", "Disliked") + mk(favOf(r.name, r), "star", "Favourite") +
-      mk(!!r.note, "note", r.note ? String(r.note).slice(0, 160) : "Without a note") +
+      mk(!!r.note, "note", r.note ? String(r.note).slice(0, 160) : "Without a note", !!r.note) +
       (r.inAlbum ? '<span class="pl-in-album" translate="no" title="' + esc(tr("In the album “{0}”").replace("{0}", r.inAlbum)) + '">\u25a3 ' + esc(r.inAlbum) + "</span>"   // HERESY 2050
         : '<button type="button" class="pl-out" data-pl-out="' + esc(r.name) + '" title="' + esc(plAlbumOpen() ? tr("Out of the album (the take stays)") : "Out of the playlist (the take stays)") + '" aria-label="' +
           esc(plAlbumOpen() ? tr("Out of the album (the take stays)") : "Out of the playlist (the take stays)") + '">✕</button>') + "</div></div>" +
@@ -4773,6 +4767,11 @@
   function plAdd(names, where) {
     return plOp({ op: "playlist-add", names: names, where: where }, names.length > 1 ? "Into the playlist: " + names.length : "Into the playlist");
   }
+  function plNone(ws) {                                  // HERESY 3572 (A-82): a press that can start nothing says why
+    var o = document.querySelector("[data-pl-only] option:checked"), only = state.plOnly && o ? tr(window.RuachI18n ? window.RuachI18n.en(o) : o.textContent) : "";
+    toast(only ? tr("Nothing here to play: no take has the mark \u201cPlay only\u201d asks for ({0}). Choose \u201cevery take\u201d there to hear them all").replace("{0}", only)
+      : ws ? tr("Nothing here to play: this workspace has no take now") : tr("Nothing here to play"), true);
+  }
   function plPlaying(now) {                              // the play buttons follow the player, as the cards' do
     Array.prototype.forEach.call(document.querySelectorAll(".pl-card[data-pl]"), function (card) {
       var mine = card.dataset.pl === now.name, on = mine && !!now.playing, b = card.querySelector(".pl-play");
@@ -4791,9 +4790,9 @@
       var am = e.target.closest("[data-pl-album-menu]");   // HERESY 2058: an album tile's ⋯: rename, its cover, delete
       if (am) { e.preventDefault(); e.stopPropagation(); var ar = am.getBoundingClientRect(); plAlbumTileMenu(am.dataset.plAlbumMenu, ar.left, ar.bottom + 2); return; }
       var b = e.target.closest("[data-pl-play]"), out = e.target.closest("[data-pl-out]");
-      if (b) { var pn = plFirst(b.dataset.plPlay); if (pn && state.hooks.playPlaylist) state.hooks.playPlaylist(pn); return; }   // HERESY 2042: a workspace from its first
+      if (b) { var pn = plFirst(b.dataset.plPlay); if (!pn) return plNone(true); if (state.hooks.playPlaylist) state.hooks.playPlaylist(pn); return; }   // HERESY 2042: a workspace from its first
       if (out) { var oa = plAlbumOpen(); plOp(oa ? { op: "album-remove", album: oa.name, names: [out.dataset.plOut] } : { op: "playlist-remove", names: [out.dataset.plOut] }); return; }   // HERESY 2050
-      if (e.target.closest("[data-pl-go]")) { var first = plPlayOrder("")[0]; if (first && state.hooks.playPlaylist) state.hooks.playPlaylist(first, true); return; }   // HERESY 2050: the view's own
+      if (e.target.closest("[data-pl-go]")) { var first = plPlayOrder("")[0]; if (!first) return plNone(); if (state.hooks.playPlaylist) state.hooks.playPlaylist(first, true); return; }   // HERESY 2050: the view's own
       var ab = e.target.closest("[data-pl-album]"), an = e.target.closest("[data-pl-album-new]"), tg = e.target.closest("[data-pl-tag]"), tb = e.target.closest("[data-pl-tags]");
       if (an) { plAlbumNew(null); return; }
       if (ab) { state.plAlbum = ab.dataset.plAlbum; state.plTags = []; store("yue2.plAlbum", state.plAlbum); plChanged(); return; }
@@ -4887,16 +4886,15 @@
     var body = back.querySelector(".pl-body");
     body.innerHTML = plHtml();
     plBind(body);
-    var key = function (e) { if (e.key === "Escape" && !document.querySelector(".hd-back:not(.is-leaving)")) { e.preventDefault(); e.stopPropagation(); shut(); } };
-    var shut = function () { document.removeEventListener("keydown", key, true); back.remove(); plWin = null; };
-    document.addEventListener("keydown", key, true);
+    var shut = function () { back.remove(); plWin = null; };
+    RuachEsc.on(back, shut);
     back.addEventListener("mousedown", function (e) { if (e.target === back) shut(); });
     back.querySelector("[data-pl-close]").addEventListener("click", shut);
   }
   // HERESY 1825: the note's button, on every card: its own colour with a note (its words as the tip), grey without one; a click opens its window
   function noteBtn(r, attr) {
     return '<button type="button" class="coll-act coll-note' + (r.note ? " coll-hasnote" : "") + '" ' + attr + ' aria-label="' + (r.note ? "Has a note" : "Note…") +
-      '" data-tip="' + esc(r.note ? String(r.note).slice(0, 300) : NOTE_NONE) + '"' + (r.note ? ' translate="no"' : "") + ">" + ico("note") + "</button>";
+      '" data-tip="' + esc(r.note ? String(r.note).slice(0, 300) : NOTE_NONE) + '"' + (r.note ? ' translate="no" data-tip-own="1"' : "") + ">" + ico("note") + "</button>";
   }
   var NOTE_NONE = "No note yet: a click writes one";
   var NOTE_ICE = "Frozen with its workspace: its note is read, never changed (unfreeze the workspace first)";   // HERESY 2128
@@ -5075,7 +5073,8 @@
   function bookT(en, n) {
     var W = window.RuachReaderWords, lang = String(document.documentElement.lang || "en").slice(0, 2), s = tr(en);
     if (W && BOOKW[en] && W.langs) { var row = W.table(BOOKW[en]), i = W.langs.indexOf(lang); s = i > 0 && row[i] ? row[i] : en; }
-    return s.split("{#0}").join(String(n));
+    s = s.split("{#0}").join(String(n));
+    return window.RuachCount ? window.RuachCount.agree(s, window.RuachI18n ? window.RuachI18n.lang() : "en") : s;   // HERESY 3572: under translate="no", so its count agrees here
   }
   function bookNow(parts) {
     var now = state.hooks.playing ? state.hooks.playing() : {}, k = -1;
@@ -5132,6 +5131,7 @@
     back.className = "ds-back coll-bookback";
     back.dataset.bookback = run;
     BOOK.open = run; BOOK.back = back;
+    RuachEsc.on(back, bookClose);
     back.innerHTML = bookHtml(run);
     document.body.appendChild(back);
     iceCards();
@@ -5190,9 +5190,6 @@
     ["play", "pause", "ended"].forEach(function (k) {             // the open book marks the part sounding now (media events reach a capture)
       document.addEventListener(k, function () { if (BOOK.back) setTimeout(bookRepaint, 60); }, true);
     });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && BOOK.back && !document.querySelector(".hd-back, .coll-sheet:not([hidden])")) { e.preventDefault(); bookClose(); }
-    }, true);
     var st = document.createElement("style");
     st.id = "collBookStyle";
     st.textContent = [
@@ -5252,7 +5249,7 @@
                               selected: names, place: function () { return state.place; }, moveTo: moveTo,
                               albumMenu: plAlbumMenu, albums: function () { return (state.albums || []).map(function (a) { return a.name; }); }, plTags: plTags,   // HERESY 2050
                               idQuery: idQuery, plRootCount: plRootCount, plTagOk: plTagOk, tagsOn: function (t) { if (t) state.plTags = t.slice(); return state.plTags.slice(); },   // HERESY 2058: for the checks
-                              markFavorite: markFavorite, markBtns: markBtns, markOf: markOf, isBlind: isBlind, paintMarks: paintMarks, reactBtn: reactBtn, reactOf: reactOf, setReact: setReact, reactClose: reactClose, REACTS: REACTS,   // HERESY 1802
+                              markFavorite: markFavorite, markBtns: markBtns, markOf: markOf, isBlind: isBlind, blindStop: blindStop, blindWhy: function () { return BLIND_WHY; }, paintMarks: paintMarks, reactBtn: reactBtn, reactOf: reactOf, setReact: setReact, reactClose: reactClose, REACTS: REACTS,   // HERESY 1802
                               pinned: function (name) { return ((state.pins || {})[state.place] || []).indexOf(name) >= 0; }, pin: pin,
                               pinPlaces: pinPlaces, unpinAll: unpinAll, pinTarget: pinTarget, pinIn: pinIn,   // HERESY 1167
                               isFrozen: function (name) { var r = rowOf(name); return !!(r && r.frozen); },   // HERESY 1166

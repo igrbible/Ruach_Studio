@@ -59,8 +59,10 @@
     busy = true;
     var slow = setTimeout(function () { say(t("Copying the audio for VirtualDJ…")); }, 800);
     return ask("/send", names.length > 1 ? { a: names[0], b: names[1] } : { a: names[0] }).then(function (d) {
+      // HERESY 3584: what went that is not the take as it was sung, or not the take it was made from
+      var also = [d.a_remaster && "Deck A has this take's own Remaster", d.b_recording && "Deck B has the recording it was made from", d.b_remaster && "Deck B has that take's own Remaster"].filter(Boolean);
       say(put(d.sent > 1 ? "Commands sent to VirtualDJ at {0}: deck A and deck B. It sends no answer: look at its decks"
-                         : "Commands sent to VirtualDJ at {0}: deck A only, since the Studio has no original of this take. It sends no answer: look at its deck", d.host + ":" + d.port), "good");
+                         : "Commands sent to VirtualDJ at {0}: deck A only, since the Studio has no original of this take. It sends no answer: look at its deck", d.host + ":" + d.port) + also.map(function (x) { return ". " + t(x); }).join(""), "good");
       if (d.note) say(t(d.note), "bad");
       return d;
     }, function (e) { say(put("Not sent to VirtualDJ: {0}", t(e.message)), "bad"); return null; })

@@ -21,6 +21,7 @@ import soundfile as sf
 
 LAB = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(LAB))
+import take_audio  # noqa: E402   HERESY 3571: the take's own sound whatever its format
 from plenio_core.audio import loudness as ld  # noqa: E402
 
 BANDS = (("lows", 20, 200), ("mids", 200, 2000), ("presence", 2000, 6000), ("air", 8000, 16000))
@@ -34,10 +35,6 @@ def take_of(audio):
     return a.parent, a.name
 
 
-def take_audio(take):
-    return next((take / f for f in ("audio.wav", "audio.flac") if (take / f).is_file()), None)
-
-
 def before_of(take, rel, hops=0):
     """What the file at rel was made from: a file of the tree or the take's audio; None for the take itself."""
     if hops > 8 or not rel.startswith("derived/"):
@@ -48,7 +45,7 @@ def before_of(take, rel, hops=0):
     m = json.loads(Path(man).read_text(encoding="utf-8"))
     src = str(m.get("source") or "the take")
     if src == "the take":
-        return take_audio(take)
+        return take_audio.of(take)
     p = (take / src).resolve()
     if take.resolve() not in p.parents:
         return None
@@ -57,7 +54,7 @@ def before_of(take, rel, hops=0):
     if p.is_dir() and (p / "manifest.json").is_file():   # a set of stems: the file it was split from
         sm = json.loads(Path(p / "manifest.json").read_text(encoding="utf-8"))
         s2 = str(sm.get("source") or "the take")
-        return take_audio(take) if s2 == "the take" else ((take / s2).resolve() if (take / s2).is_file() else None)
+        return take_audio.of(take) if s2 == "the take" else ((take / s2).resolve() if (take / s2).is_file() else None)
     return None
 
 

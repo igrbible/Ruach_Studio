@@ -17,7 +17,8 @@
   function toast(t, k) { if (S.hooks.toast) S.hooks.toast(t, k); }
   function gb(b) {
     if (b == null || !isFinite(b)) return "";
-    return b >= Math.pow(2, 40) ? (b / Math.pow(2, 40)).toFixed(2) + " TB" : b >= Math.pow(2, 30) ? (b / Math.pow(2, 30)).toFixed(1) + " GB" : Math.max(0, Math.round(b / Math.pow(2, 20))) + " MB";
+    // HERESY 3574 (A-129): a disk's sizes in decimal units everywhere, as Disk space, the models and the disks' own makers say them; the same folder was two sizes
+    return b >= 1e12 ? (b / 1e12).toFixed(2) + " TB" : b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(0, Math.round(b / 1e6)) + " MB";
   }
   function count(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f"); }
   function scoped(path) {                                      // a test page says so to the lab, which then moves nothing

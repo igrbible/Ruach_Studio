@@ -39,6 +39,7 @@ import numpy as np
 LAB = Path(__file__).resolve().parent
 sys.path.insert(0, str(LAB))
 import paths  # noqa: E402
+import take_audio  # noqa: E402   HERESY 3571
 
 HOME = Path(os.environ.get("RUACH_DETECTOR_HOME") or paths.at(paths.REFINER) / "detector")   # the env: the checks' own copy
 HF = "https://huggingface.co/"
@@ -450,7 +451,7 @@ def workspace_reference(det, kit, hop=2.0):
     except (OSError, ValueError):
         return None
     takes = sorted({t for k, v in ws.items() if k == REF_WORKSPACE or k.startswith(REF_WORKSPACE + " / ") for t in v if isinstance(t, str)})
-    files = [kit / "outputs" / t / "audio.wav" for t in takes if (kit / "outputs" / t / "audio.wav").is_file()]
+    files = [f for f in (take_audio.of(kit / "outputs" / t) for t in takes) if f]   # HERESY 3571
     if not files:
         return None
     key = hashlib.sha1("\n".join(f"{f.parent.name}\t{f.stat().st_size}\t{int(f.stat().st_mtime)}" for f in files).encode()).hexdigest()[:16]

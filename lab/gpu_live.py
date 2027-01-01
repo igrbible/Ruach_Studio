@@ -45,17 +45,19 @@ def _run():
     except OSError as e:                               # HERESY 2934: no «[WinError 2]» in the words
         STATE.update(running=False, error=winx.NO_NVSMI if isinstance(e, FileNotFoundError) else f"nvidia-smi did not start ({winx.said(e)})")
         return
-    STATE["error"] = ""
+    read, words = 0, ""
     try:
         for line in p.stdout:
             parts = line.split(",")
             if len(parts) < 7:
+                words = words or line.strip()          # HERESY 3574: a driver that does not answer says so here, and the graphs were empty without a word
                 continue
             try:
                 i = int(parts[0])
             except ValueError:
                 continue
             row = [round(time.time(), 2)] + [_num(x) for x in parts[2:7]]
+            read, STATE["error"] = read + 1, ""        # 3574: cleared by a row, not by each try: the page kept losing the words
             with LOCK:
                 NAMES[i] = parts[1].strip()
                 RING.setdefault(i, collections.deque(maxlen=KEEP)).append(row)
@@ -68,6 +70,8 @@ def _run():
         except (OSError, subprocess.SubprocessError):
             pass
         winx.end_proc(p)                                # HERESY 3469: killed past its five seconds, its pipe closed
+        if not read and words:
+            STATE["error"] = winx.NO_CARDS if "no devices were found" in words.lower() else "nvidia-smi did not answer: " + words[:200]
         STATE["running"] = False
 
 

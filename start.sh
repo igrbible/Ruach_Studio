@@ -27,6 +27,19 @@ export PYTHONUNBUFFERED=1
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HPY="$ROOT/.venv/bin/python"; [ -x "$HPY" ] || HPY=python3   # HERESY 1080: the Studio's one environment
+# HERESY 3562: the start's steps, a line each as it begins (the time, a tab, the step, a tab, its words): the engine goes on in the same file, the lab reads
+# it (lab/engine_start.py) and the page shows what is being done now and how long each step took. The last start that ended well is kept beside it.
+# Nothing here can stop a start
+export RUACH_START_LOG="$ROOT/tmp/engine-start-${YUE2CPP_PORT:-7777}.tsv"
+[ -n "${YUE2CPP_DRY_RUN:-}" ] && RUACH_START_LOG=/dev/null
+mark() { printf '%s\t%s\t%s\n' "${EPOCHREALTIME:-$(date +%s)}" "$1" "${2:-}" >> "$RUACH_START_LOG"; } 2>/dev/null
+if [ "$RUACH_START_LOG" != /dev/null ]; then
+    mkdir -p "$ROOT/tmp" || true
+    if tail -n 1 "$RUACH_START_LOG" 2>/dev/null | grep -q $'\tready\t'; then mv -f "$RUACH_START_LOG" "$RUACH_START_LOG.last" 2>/dev/null || true; fi
+    : > "$RUACH_START_LOG" 2>/dev/null || RUACH_START_LOG=/dev/null
+fi
+mark begin "$$ start.sh" || true
+mark environment || true
 # HERESY 3021 (Viktor 26.11.2026: «при старте Студии, Лабы и остального, делать быстрые тесты venv окружений и доустанавливать запиненные версии»):
 # .venv against lab/requirements-lock.txt, a fraction of a second and silent when all is in place; a pin missing or at another version is put back
 # (exactly that pin, nothing else), said in one line; a failed install stops nothing (it says how to run lab/install-venv.sh by hand)
@@ -35,6 +48,7 @@ HPY="$ROOT/.venv/bin/python"; [ -x "$HPY" ] || HPY=python3   # HERESY 1080: the 
 # (written from lab/paths.py); an install of 2.0.6 moved into models/<room>/ once, before anything is read (the lab's start waits on the same lock;
 # user/migration-2.0.7.hold keeps it for its owner's word)
 source "$ROOT/launcher/paths.sh"
+mark files || true
 "$HPY" "$ROOT/lab/migrate_models.py" --auto || echo "the move of the weights into their rooms stopped: user/migration-2.0.7.log says where"
 bb() { case $1 in [0-9].[0-9]B-*|RS-FTW-*) rs_engine_gguf "YuE2-$1.gguf" ;; *) rs_engine_gguf "YuE2-3B-$1.gguf" ;; esac; }   # a backbone's file by its name (Q8_0, RS-TW-2.0x0.75-Q8_0, IRA-Q8_0; HERESY 2660: 4.6B-<name>; HERESY 3129: <n.n>B-<name> of any grown size, RS-FTW-4.6B-<quant>)
 # HERESY 1656 (Viktor 21.10.2026: «выпускай бета поддержку для интеловских карт»): Intel Arc (beta). YUE2_ENGINE=sycl, or a SYCL engine with no
@@ -43,6 +57,7 @@ bb() { case $1 in [0-9].[0-9]B-*|RS-FTW-*) rs_engine_gguf "YuE2-$1.gguf" ;; *) r
 # too (found 21.10.2026 on an Arc Pro B50); the kernels are compiled at each start instead, a few seconds on the first song
 # HERESY 2029 (Viktor 02.11.2026: «Сделай Arc таким же равноправным членом Студии как и CUDA карты»): Engine -> GPUs may give the Studio an Intel
 # card, its index 100 and up as the lab counts them: then the SYCL engine on the n-th Level Zero card (100 + n)
+mark card || true
 ARC_PICK=""
 PICKED="${YUE2CPP_GPU:-}"
 if [ -z "$PICKED" ] && [ -f "$ROOT/user/gpus.json" ]; then
@@ -94,8 +109,12 @@ if [ -n "$STUDIO_GPU" ] && [ "$STUDIO_GPU" -ge 100 ] 2>/dev/null; then STUDIO_GP
 # HERESY 1112, 1113: the guard: the Studio's card only with no heavy stranger on it (a service above 2 GiB, a vLLM's
 # kind; the desktop's small ones are fine) and 8 GB free for the weights and their cache; else the freest card that
 # passes; none passes: the saved card, said loudly (the engine may run out of memory)
+# HERESY 3574: a run of the processor alone (an empty CUDA_VISIBLE_DEVICES, GGML_BACKEND=CPU) asks no card, and is not told that GPU0 may run out of memory
+ON_GPU=1
+if [ "${CUDA_VISIBLE_DEVICES-all}" = "" ]; then ON_GPU=0; fi
+case "${GGML_BACKEND:-}" in CPU*) ON_GPU=0 ;; esac
 GUARD_SAY=""
-if [ -z "${YUE2CPP_GPU:-}" ] && [ "$KIND" = cuda ] && command -v nvidia-smi >/dev/null 2>&1; then
+if [ -z "${YUE2CPP_GPU:-}" ] && [ "$KIND" = cuda ] && [ $ON_GPU = 1 ] && command -v nvidia-smi >/dev/null 2>&1; then
     PICK=$("$HPY" "$ROOT/lab/gpu_guard.py" --pick "${STUDIO_GPU:-0}" 8000 2>"$ROOT/tmp/.gpu_guard.say" || true)
     GUARD_SAY=$(cat "$ROOT/tmp/.gpu_guard.say" 2>/dev/null || true)
     if [ -n "$PICK" ] && [ "$PICK" != "${STUDIO_GPU:-0}" ]; then GUARD_SAY="GPU${STUDIO_GPU:-0} did not pass the guard; GPU$PICK instead · $GUARD_SAY"; STUDIO_GPU="$PICK"
@@ -109,6 +128,8 @@ G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' D=$'\e[2m' B=$'\e[1m' X=$'\e[0m' C=$'\e[36m'
 # plain text when NO_COLOR is set or the output is not a terminal (a log file, a pipe), like the server's log
 if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then G="" Y="" R="" D="" B="" X="" C=""; fi
 
+if [ "$KIND" = cpu ] || [ "${GGML_BACKEND:-}" = CPU ] || { [ "$KIND" = cuda ] && { [ $ON_GPU = 0 ] || ! command -v nvidia-smi >/dev/null 2>&1; }; }; then mark on processor || true; fi   # HERESY 3601: the page names no card where none sings
+mark model || true
 PORT="${YUE2CPP_PORT:-7777}"
 # songs the server renders together in one pass (YUE2CPP_BATCH): 1 on a small GPU
 BATCH="${YUE2CPP_BATCH:-2}"
@@ -157,6 +178,9 @@ BIN="$ROOT/build/build/yue-server"
 MODEL="$(bb "$QUANT")"
 VAE="$RS_ENGINE_VAE/YuE2-Vae-F32.gguf"
 OUTPUTS="$ROOT/outputs"
+if [ ! -d "$OUTPUTS" ]; then                           # HERESY 3562: without it the count of songs below ended the start with no word (find, under pipefail)
+    mkdir -p "$OUTPUTS" && echo "outputs/ was not here: made, empty; your songs will lie in it" || { echo "outputs/ is not here and cannot be made" >&2; mark fail "outputs/ is not here and cannot be made" || true; exit 1; }
+fi
 # HERESY 2625 (Viktor 15.11.2026: «SheetSage2 и MERT-v2-FullSong весят копейки в f32. Форсионно переводи обе модели в F32»): the F32 pair is the
 # transcriber, the Q8_0 pair the lighter choice beside it (a request asks it with precision=q8); an install with one pair runs on that one
 TRANSCRIBER="$RS_MISC/SheetSage2-F32.gguf"
@@ -169,6 +193,7 @@ missing=0
 for f in "$BIN" "$MODEL" "$VAE"; do
     if [ ! -f "$f" ]; then
         echo "${R}missing${X} ${f#"$ROOT"/}"
+        [ "$missing" = 1 ] || mark fail "missing ${f#"$ROOT"/}" || true   # HERESY 3562: the first one
         missing=1
     fi
 done
@@ -177,7 +202,7 @@ if [ "$missing" = 1 ]; then
     exit 1
 fi
 
-size() { du -h "$1" 2>/dev/null | cut -f1 | tr -d ' '; }
+size() { du -hL "$1" 2>/dev/null | cut -f1 | tr -d ' '; }   # HERESY 3574: -L: a weight laid as a link has its file's size, not 0
 count() { wc -l | tr -d ' '; }          # macOS pads wc's number with spaces
 plural() { if [ "$1" = 1 ]; then printf '%s %s' "$1" "$2"; else printf '%s %ss' "$1" "$2"; fi; }   # plural 2 song -> 2 songs
 row() { printf '  %s%-12s%s %s\n' "$C" "$1" "$X" "$2"; }
@@ -191,7 +216,7 @@ rsfirst=()
 # HERESY 3326 (Viktor 08.12.2026: «x3 v3s как x3 v3.1 и x3 v3p как x3 v3.2»): the published x3_v3.1 and x3_v3.2 (Engine -> Models, part «extras»)
 # as rs-x3-v3.1 and rs-x3-v3.2, after v2; rs-x3-v3 and rs-x3-v3s stay as they were, v1 the first, the default
 # HERESY 3431 (Viktor 13.12.2026, his verdict: «1. U1+D256… дефолтом в Студии… 2. x3-v2 (нейтральный стабильный) 3. x3-v3.1»; on the processor «либо v2, либо v3.2»):
-# the engine decodes with x3 v2 first (the chain runs in the lab on PyTorch over the engine take); then v3.1, v3.2, v1
+# the engine decodes with x3 v2 first; then v3.1, v3.2, v1. HERESY 3597 (31.12.2026): x3 v2 on every card, the chain (the lab's, over the engine take) only where it is chosen
 for rs in v2 v3.1 v3.2 v1 v3 v3s; do [ -f "$RS_ENGINE_VAE/YuE2-VAE-RS-x3_$rs-F32.gguf" ] && rsfirst+=(--vae "rs-x3-$rs=$RS_ENGINE_VAE/YuE2-VAE-RS-x3_$rs-F32.gguf"); done
 args=(--host 0.0.0.0 --port "$PORT" --model "$QUANT=$MODEL" "${rsfirst[@]}" --vae "standard=$VAE" --outputs "$OUTPUTS"
       --max-batch "$BATCH" --settings "$ROOT/settings.json")
@@ -213,6 +238,8 @@ vaes="${B}standard${X}"
 for rs in v3s v3 v1 v3.2 v3.1 v2; do   # 3431: v2 named first
     [ -f "$RS_ENGINE_VAE/YuE2-VAE-RS-x3_$rs-F32.gguf" ] && vaes="${B}rs-x3-$rs${X}, $vaes"
 done
+# HERESY 3597: an update that fetched nothing sings with what is here, and says so
+[ -f "$RS_ENGINE_VAE/YuE2-VAE-RS-x3_v2-F32.gguf" ] || vaes="$vaes ${Y}(RS x3 v2, the Studio's decoder, is not here: the first of these decodes; Engine -> Models brings it, 0.8 GB)${X}"
 
 # The GPU: one query for its name, memory and compute capability (NVIDIA), else what runs instead.
 # Older NVIDIA cards (compute capability 7.x: RTX 20, Volta) have FP16 but no BF16 tensor cores, so BF16
@@ -220,7 +247,7 @@ done
 # cores (measured on an RTX 2070 laptop: sound stage 9.25 -> 3.4 s per step, a song 440 -> 215 s). Newer
 # cards have BF16 tensor cores and older ones none, so it stays off there. YUE2CPP_FP16_MATMUL=0 keeps
 # it off, =1 forces it on.
-CC="" GPU_NAME="" GPU_USED="" GPU_TOTAL=""
+CC="" GPU_NAME="" GPU_USED="" GPU_TOTAL="" SMI_SAID=""
 SMI="$(command -v nvidia-smi 2>/dev/null || true)"
 if [ -z "$SMI" ] && [ -x /usr/lib/wsl/lib/nvidia-smi ]; then SMI=/usr/lib/wsl/lib/nvidia-smi; fi
 if [ -n "$SMI" ]; then
@@ -228,10 +255,9 @@ if [ -n "$SMI" ]; then
 $("$SMI" -i "${STUDIO_GPU:-0}" --query-gpu=name,memory.used,memory.total,compute_cap --format=csv,noheader,nounits 2>/dev/null | head -1 || true)
 EOF
     CC="$(printf '%s' "$CC" | tr -d ' ')"
+    # HERESY 3574: a driver that does not answer says so on the same line («Failed to initialize NVML…»): its words, never a card's name
+    case "${GPU_TOTAL// /}" in ""|*[!0-9]*) SMI_SAID="$GPU_NAME" GPU_NAME="" GPU_USED="" GPU_TOTAL="" CC="" ;; esac
 fi
-ON_GPU=1
-if [ "${CUDA_VISIBLE_DEVICES-all}" = "" ]; then ON_GPU=0; fi
-case "${GGML_BACKEND:-}" in CPU*) ON_GPU=0 ;; esac
 FP16_MATMUL="${YUE2CPP_FP16_MATMUL:-auto}"
 why="forced by YUE2CPP_FP16_MATMUL=1"
 if [ "$FP16_MATMUL" = auto ]; then
@@ -261,10 +287,12 @@ elif [ "$KIND" = vulkan ] && [ "$ON_GPU" = 1 ]; then          # HERESY 3109: iss
     if [ "$AMD_NEW" = 1 ]; then row "" "${Y}AMD's new paths are on${X} ${D}(experimental; Engine → Hardware → GPUs turns them off)${X}"; fi   # HERESY 3540
 elif [ -n "$GPU_NAME" ] && [ "$ON_GPU" = 1 ]; then
     row gpu "${B}$(printf '%s' "$GPU_NAME" | sed 's/^ *//')${X} ${D}·${X} $(awk -v u="$GPU_USED" -v t="$GPU_TOTAL" 'BEGIN { printf "%.1f of %.1f GiB in use", u / 1024, t / 1024 }') ${D}· compute $CC${X}"
-elif [ -n "$GPU_NAME" ]; then
+elif [ "$ON_GPU" = 0 ] && { [ -n "$GPU_NAME" ] || [ -n "$SMI_SAID" ]; }; then
     row gpu "${Y}hidden${X}: this run uses the CPU ${D}(GGML_BACKEND=CPU or an empty CUDA_VISIBLE_DEVICES)${X}"
 elif [ "$(uname -s)" = Darwin ]; then
     row gpu "Apple GPU (Metal) ${D}· memory shared with macOS${X}"
+elif [ -n "$SMI_SAID" ]; then
+    row gpu "${Y}NVIDIA's driver does not answer${X}: $SMI_SAID ${D}· what the engine computes on, its own lines below say${X}"
 else
     row gpu "${Y}no NVIDIA GPU found${X}: runs on the CPU ${D}(slow)${X}"
 fi
@@ -281,7 +309,7 @@ fi
 # HERESY 1449 (Viktor 15.10.2026: «Нахер убирай это слайдерное говно из нашей Студии»): no voice and genre sliders any more;
 # their wave lives on in the LoRAs'
 nsongs=$(find "$OUTPUTS" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | count)
-row library "${B}$nsongs${X} $([ "$nsongs" = 1 ] && echo song || echo songs) ${D}· $(du -sh "$OUTPUTS" 2>/dev/null | cut -f1 | tr -d ' ') in ${OUTPUTS#"$ROOT"/}/${X}"
+row library "${B}$nsongs${X} $([ "$nsongs" = 1 ] && echo song || echo songs) ${D}· $(du -shH "$OUTPUTS" 2>/dev/null | cut -f1 | tr -d ' ') in ${OUTPUTS#"$ROOT"/}/${X}"
 # HERESY 1610: the engine reads SheetSage2's head with MERT-v2-FullSong of the same kind beside it (1604); an older install's SheetSage2
 # file held both in one (957 MB as Q8_0, 2.7 GB as F32, against the head's 106 and 229 MB): passed on, it would fail on the first cover
 MERT="$RS_MISC/MERT-v2-FullSong-${TRANSCRIBER##*-}"
@@ -320,10 +348,12 @@ cd "$ROOT"
 # HERESY 1130: the server reads the page from disk at every load; built here when it is missing or older than its sources
 export RUACH_PAGE="$ROOT/build/tools/public/index.html"
 if [ ! -s "$RUACH_PAGE" ] || [ -n "$(find "$ROOT/build/tools/console" "$ROOT/heresy/examples" -type f -newer "$RUACH_PAGE" 2>/dev/null | head -1)" ]; then
+  mark page || true
   NO_COLOR=1 "$ROOT/build.sh" --no-restart >/dev/null 2>&1 || echo "the page could not be built: ./build.sh says why" >&2
 fi
 if [ -n "${YUE2CPP_DRY_RUN:-}" ]; then
     printf '%q ' "$BIN" "${args[@]}" "$@"; echo
     exit 0
 fi
+mark engine "$QUANT $(du -hL "$MODEL" 2>/dev/null | cut -f1 | tr -d " ")" || true
 exec "$BIN" "${args[@]}" "$@"

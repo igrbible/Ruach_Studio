@@ -118,7 +118,7 @@
     var ticker = setInterval(function () { say("Whisper is listening on Forge\u2026 " + Math.round((Date.now() - started) / 1000) + "s"); }, 1000);
     say("asking heresy-lab\u2026");
     function ask() {
-      var url = lab() + "/gloss?name=" + encodeURIComponent(take.name) + src() + (force && first ? "&force=1" : "");
+      var url = lab() + "/gloss?name=" + encodeURIComponent(take.name) + src() + (force && first ? "&force=1" : "") + window.HeresyJobs.by(first);   // HERESY 3573
       first = false;
       return fetch(url).then(function (r) {
         return r.json().then(function (body) {
@@ -138,6 +138,7 @@
       $("glossRun").textContent = "Listen again";
     }).catch(function (error) {
       if (token !== state.token) return;
+      if (window.HeresyJobs.byHand(error)) { say(tr("Stopped")); return; }   // HERESY 3573
       say("Could not check: " + (error && error.message || error), true);
     }).then(function () { clearInterval(ticker); state.running = false; $("glossRun").disabled = !whisperHere(); });   // HERESY 2955
   }
@@ -147,7 +148,7 @@
   function ktClock(t) { var m = Math.floor(t / 60), s = (t % 60).toFixed(1); return m + ":" + (s < 10 ? "0" : "") + s; }
   function ktPaint(r) {
     var name = state.take && state.take.name, base = "/lab/timing?name=" + encodeURIComponent(name || "");
-    var file = (state.take && state.take.label ? state.take.label : name || "take").replace(/[\\/:*?"<>|]+/g, " ").trim();
+    var file = window.RuachFileName(state.take && state.take.label ? state.take.label : name, "take");   // HERESY 3571
     $("ktLrc").hidden = $("ktSrt").hidden = $("ktLrcW").hidden = !r;   // HERESY 1646: and every word timed
     $("ktRows").hidden = !r;
     if (!r) { $("ktRows").innerHTML = ""; return; }
@@ -176,14 +177,14 @@
     $("ktRun").disabled = true;
     state.timing = true;
     (function poll(first) {
-      fetch("/lab/timing?name=" + encodeURIComponent(name) + (first && force ? "&force=1" : ""))
+      fetch("/lab/timing?name=" + encodeURIComponent(name) + (first && force ? "&force=1" : "") + window.HeresyJobs.by(first))
         .then(function (r) { return r.json().then(function (b) { if (!r.ok && r.status !== 202) throw new Error(b.error || r.status); return b; }); })
         .then(function (r) {
           if (!state.take || state.take.name !== name) return;
           if (r.rows) { ktPaint(r); state.timing = false; $("ktRun").disabled = !whisperHere(); return; }
           $("ktState").textContent = (r.status === "queued" ? "waiting for the GPU" : "Whisper listens") + " · " + Math.round((Date.now() - t0) / 1000) + " s";
           kt.timer = setTimeout(function () { poll(false); }, 2000);
-        }).catch(function (e) { $("ktState").textContent = "Could not: " + e.message; state.timing = false; $("ktRun").disabled = !whisperHere(); });
+        }).catch(function (e) { $("ktState").textContent = window.HeresyJobs.byHand(e) ? tr("Stopped") : "Could not: " + e.message; state.timing = false; $("ktRun").disabled = !whisperHere(); });
     })(true);
   }
 

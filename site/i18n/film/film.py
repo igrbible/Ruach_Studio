@@ -10,13 +10,15 @@ import re
 import sys
 from pathlib import Path
 
+# 31.12.2026: es, fr, de, it and pt closed by Viktor's word: the voice had a Russian mouth; read anew by native samples, new addresses come
 FILMS = [
     ("en", "rnWueGdv5bg"),
     ("ru", "BnugTA22ooo"),
-    ("es", "u8tr6eBDUPc"),
-    # ("fr", ""),
-    # ("de", ""),
-    # ("it", ""),
+    # ("es", "u8tr6eBDUPc"),
+    # ("fr", "85YCvq9Bh00"),
+    # ("de", "qxPAttjG9r4"),
+    # ("it", "zZlQfDUI49w"),
+    # ("pt", "-FvuZBA14pw"),      # Brazilian
 ]
 BASE = "https://ftw.ruachstudio.art/film/"      # one home for the films, both sites play them from it; each serves its own copy of the subtitles
 PUBLISHED = "2026-12-31T01:25:00-06:00"

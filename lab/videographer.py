@@ -11,8 +11,11 @@ import json
 import re
 import subprocess
 import threading                                  # HERESY 2308
+import failwords
+import jobtable                                   # HERESY 3573: a Stop asked after in the lab's own thread
 import hero_rules                                 # HERESY 3516
 import shot_start                                 # HERESY 3543: where in its video a shot starts
+import unicodedata                                # HERESY 3574
 import video_fonts                                # HERESY 2394
 import video_looks                                # HERESY 3475
 import video_reel                                 # HERESY 3513
@@ -86,6 +89,7 @@ def _split(a, b, most):
 
 def shots(rows, seconds, sections=None):
     """The shots of a take: [{t0, t1, words, section, sung}], back to back from 0 to its end."""
+    import timing
     rows = sorted((r for r in rows or [] if r.get("end") is not None and r.get("start") is not None), key=lambda r: r["start"])
     secs = sections or []
     out, at = [], 0.0
@@ -95,7 +99,7 @@ def shots(rows, seconds, sections=None):
             if y - x > 0.05:
                 out.append({"t0": x, "t1": y, "words": "", "section": where, "sung": False})
 
-    group = []
+    group, early = [], []
 
     def flush():
         if not group:
@@ -112,8 +116,20 @@ def shots(rows, seconds, sections=None):
     for i, r in enumerate(rows):
         r = dict(r, _sec=secs[i] if i < len(secs) else "")
         start, end = max(at, float(r["start"])), float(r["end"])
-        if end <= start:
+        if end <= start:                                # HERESY 3574: a line Whisper left no time for goes with its neighbour (it was dropped, words and all);
+            if r.get("guessed") and seconds and float(r["start"]) >= float(seconds) - 0.05:   # not one guessed past the song's end: that was never sung
+                continue
+            if group:
+                group[-1]["text"] += " / " + r["text"]
+            elif out:
+                out[-1]["words"] += " / " + r["text"]
+            else:
+                early.append(r["text"])
             continue
+        if early:
+            r["text"] = " / ".join(early + [r["text"]])
+            r["tt"] = None                              # its words and its tokens no longer line up
+            early.clear()
         r["start"] = start
         last_end = group[-1]["end"] if group else (out[-1]["t1"] if out else 0.0)
         if start - last_end >= GAP:                     # a pause: what is not sung gets shots of its own
@@ -123,10 +139,9 @@ def shots(rows, seconds, sections=None):
             group[-1]["end"] = start                    # a short breath belongs to the line before
         if end - start > MAX_SUNG:                      # a long line cut between its words
             flush()
-            words, times = r["text"].split(), [t for t in (r.get("tt") or []) if t]
-            cuts = _split(start, end, MAX_SUNG)
-            for x, y in cuts:
-                part = [w for w, t in zip(words, r.get("tt") or []) if t and x <= t[0] < y] if times else []
+            words, cuts = timing.word_places(dict(r, start=float(rows[i]["start"])), even=True), _split(start, end, MAX_SUNG)   # HERESY 3574: every word in one piece
+            for k, (x, y) in enumerate(cuts):
+                part = [w for w, t in words if (k == 0 or x <= t) and (k == len(cuts) - 1 or t < y)]
                 out.append({"t0": x, "t1": y, "words": " ".join(part) or r["text"], "section": r["_sec"], "sung": True})
             at = end
             continue
@@ -139,6 +154,8 @@ def shots(rows, seconds, sections=None):
     last = out[-1]["t1"] if out else 0.0
     if end - last > 0.05:
         bare(last, end, "outro")
+    if early and out:                                    # HERESY 3574: no line of the song has a time: its words are the first shot's
+        out[0].update(words=" / ".join(early), sung=True)
     # back to back, none shorter than MIN_SHOT (a short one joins its neighbour)
     for i in range(1, len(out)):
         out[i]["t0"] = out[i - 1]["t1"]
@@ -401,12 +418,18 @@ def _frame(ground, i, n, shot, title, labels):
     from PIL import ImageDraw
     im = ground.copy()
     d = ImageDraw.Draw(im)
-    small, big, mid = _font(False, 26), _font(True, 50), _font(False, 24)
+    small, mid = _font(False, 26), _font(False, 24)
     d.text((48, 36), f"{i + 1} / {n}   ·   {_clock(shot['t0'])} – {_clock(shot['t1'])}   ·   {str(shot.get('section') or '').upper()}", font=small, fill=(222, 196, 160))
     y = 150
-    for line in _wrap(d, shot.get("words") or "♪", big, AW - 96, 3):
+    said, room = str(shot.get("words") or "♪"), AH - 60 - y
+    for size in (50, 42, 34, 28, 22, 18, 14):            # HERESY 3574: the words whole: more lines, smaller where they are many (they ended in «…» after three lines)
+        big, step = _font(True, size), round(size * 1.28)
+        lines = _wrap(d, said, big, AW - 96, 999)
+        if len(lines) <= 3 or len(lines) * step <= room * 0.55:
+            break
+    for line in lines[:max(3, room // step)]:
         d.text((48, y), line, font=big, fill=(255, 255, 255))
-        y += 64
+        y += step
     y = max(y + 28, 380)
     scene = shot.get("scene") or {}
     for k in SCENE_KEYS:
@@ -438,13 +461,21 @@ def animatic(kit, name, audio, cover=None, labels=None, job=None):
     plan = get(kit, name)
     if not plan.get("exists"):
         raise ValueError("no plan for this take yet: Make the plan first")
+    tmp = animatic_path(kit, name).with_name(name + ".animatic.part")
+    try:
+        return _animatic(kit, name, audio, cover, labels, job, plan, tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)           # HERESY 3573: a stopped or a failed one left its frames
+
+
+def _animatic(kit, name, audio, cover, labels, job, plan, tmp):
     shots, labels = plan["shots"], labels or {}
     out = animatic_path(kit, name)
-    tmp = out.with_name(name + ".animatic.part")
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
     ground, lines, grounds = _ground(cover), [], {}
     for i, s in enumerate(shots):
+        jobtable.still()
         f = f"{i:04d}.png"
         g = ground
         if s.get("frame"):                               # HERESY 1847: a shot's own picture under its words, seen (less blurred, less dark)
@@ -464,9 +495,9 @@ def animatic(kit, name, audio, cover=None, labels=None, job=None):
                         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", "out.mp4"],
                        cwd=str(tmp), capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
     if p.returncode != 0 or not (tmp / "out.mp4").is_file():
-        raise RuntimeError("ffmpeg: " + (p.stderr.strip()[-300:] or "no output"))
+        raise RuntimeError("ffmpeg: " + failwords.cause(p.stderr, "no output", code=p.returncode))
+    jobtable.lands()
     (tmp / "out.mp4").replace(out)
-    shutil.rmtree(tmp, ignore_errors=True)
     if job is not None:
         job["progress"] = 1.0
     return {"file": out.name, "shots": len(shots), "seconds": plan.get("seconds")}
@@ -810,7 +841,12 @@ def make_view(clip_file, force=False):
                        capture_output=True, text=True, timeout=3600, encoding="utf-8", errors="replace")
     if p.returncode != 0 or not part.is_file():
         part.unlink(missing_ok=True)
-        raise RuntimeError("ffmpeg, the light copy: " + (p.stderr.strip()[-300:] or "no output"))
+        raise RuntimeError("ffmpeg, the light copy: " + failwords.cause(p.stderr, "no output", code=p.returncode))
+    try:
+        jobtable.lands()
+    except jobtable.Stopped:
+        part.unlink(missing_ok=True)
+        raise
     part.replace(out)
     return out
 
@@ -1105,12 +1141,12 @@ def edit_timeline(kit, name, audio, title="", rows=None, fps=EDIT_FPS):
     n = len([x for x in lines if x[:3].isdigit()]) + 1
     lines += [f"{n:03d}  AUDIO    A     C        {_tc(0, fps)} {_tc(fr(a_secs), fps)} {_tc(0, fps)} {_tc(fr(a_secs), fps)}", f"* FROM CLIP NAME: {Path(a_key).name}", ""]
     srt, k = [], 0
-    for r in sorted((r for r in rows or [] if r.get("start") is not None and r.get("end") is not None and str(r.get("text") or "").strip()),
-                    key=lambda r: float(r["start"])):
+    import timing
+    for r in timing.cues(rows, a_secs):                  # HERESY 3574: an unheard run's lines too, over the line sung meanwhile
         k += 1
-        srt += [str(k), f"{_srt_time(float(r['start']))} --> {_srt_time(float(r['end']))}", str(r["text"]).strip().replace("\n", " "), ""]
+        srt += [str(k), f"{_srt_time(float(r['start']))} --> {_srt_time(float(r['end']))}", str(r["text"]).strip(), ""]
     return {"otio": otio, "edl": "\n".join(lines), "srt": "\n".join(srt), "media": media, "safe": safe, "title": title,
-            "shots": len(plan.get("shots") or []), "events": len(events)}
+            "shots": len(plan.get("shots") or []), "events": len(events), "lines_left": len(timing.placed(rows, a_secs)[2])}
 
 
 EDIT_README = """{title} · an editor's project from Ruach Studio's Videographer
@@ -1137,7 +1173,7 @@ def edit_bundle(kit, name, audio, title="", rows=None, fps=EDIT_FPS):
         for key, src in tl["media"].items():
             z.write(src, key, zipfile.ZIP_STORED)
     part.replace(out)
-    return {"size": out.stat().st_size, "shots": tl["shots"], "events": tl["events"], "media": len(tl["media"]), "title": tl["title"]}
+    return {"size": out.stat().st_size, "shots": tl["shots"], "events": tl["events"], "media": len(tl["media"]), "title": tl["title"], "lines_left": tl["lines_left"]}
 
 
 # HERESY 1947: the cuts between shots on the take's beats
@@ -1379,8 +1415,8 @@ def lyrics_ass(rows, out, end, w=CW, h=CH, words=False, font="DejaVu Sans"):
     HERESY 2248: words, karaoke: the line shown whole and each word lit warm gold as it is sung; (lines, words with Whisper's own time).
     HERESY 2394: font, the family its style names (the user's own font laid in the render's fontsdir; DejaVu Sans the Studio's)."""
     font = _ass_font(font)
-    rows = sorted((r for r in rows or [] if r.get("start") is not None and r.get("end") is not None and str(r.get("text") or "").strip()),
-                  key=lambda r: float(r["start"]))
+    import timing
+    rows, asides, _ = timing.placed(rows, end)           # HERESY 3574: a line with no time of its own stands with its neighbour, a run of them above it
     side, foot = round(w * 0.06), round(h * (0.16 if h > w else 0.08))   # HERESY 1917: upright, above the phone's own buttons
     head = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 0", "ScaledBorderAndShadow: yes", "",
             "[V4+ Styles]", "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, "
@@ -1408,6 +1444,15 @@ def lyrics_ass(rows, out, end, w=CW, h=CH, words=False, font="DejaVu Sans"):
             else:
                 text = "{\\1c&HFFFFFF&}" + text
         lines.append(f"Dialogue: 0,{_ass_time(a)},{_ass_time(b)},Line,{{\\fad(180,220)}}{text}")
+    # HERESY 3574: the asides, smaller, above the tallest line sung under them. Its height is counted, not measured (the font may be anybody's): a sign is
+    # some 0.56 of the size wide, a Chinese one the whole of it, a stress mark nothing, and one row more is left free when that is close
+    size, wide = round(min(w, h) * 0.05), w - 2 * side
+    high = lambda text: int(sum(0 if unicodedata.combining(c) else 1 if timing.CJK.match(c) else 0.56 for c in text) * size / wide + 0.15) + 1   # noqa: E731
+    for r in asides:
+        under = max([high(str(x["text"]).strip()) for x in rows if float(x["start"]) - 0.1 < r["end"] and float(x["end"]) + 0.3 > r["start"]] or [1])
+        text = str(r["text"]).replace("\\", "/").replace("{", "(").replace("}", ")").replace("\n", " ")
+        lines.append(f"Dialogue: 1,{_ass_time(r['start'])},{_ass_time(r['end'])},Line,{{\\an2\\pos({w / 2:g},{h - foot - (under + 0.5) * size * 1.2:.0f})"
+                     f"\\fs{round(size * 0.68)}\\1c&HFFFFFF&\\1a&H28&\\fad(180,220)}}{text}")
     Path(out).write_text("\n".join(_by_letters(head) + lines) + "\n", encoding="utf-8")
     return (len(lines), heard) if words else len(lines)
 
@@ -1619,7 +1664,7 @@ def _melt(tmp, parts, lens, melts, xd, nice=(), threads="2", enc=("-preset", "ve
                                          "-frames:v", str(sum(lens[i] for i in run)), "-c:v", "libx264", *enc,
                                          "-pix_fmt", "yuv420p", "-threads", threads, name], cwd=str(tmp), capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not (tmp / name).is_file():
-            raise RuntimeError(f"ffmpeg, the dissolve after shot {run[0] + 1}: " + (p.stderr.strip()[-300:] or "no output"))
+            raise RuntimeError(f"ffmpeg, the dissolve after shot {run[0] + 1}: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         out.append(f"file '{name}'")
     return out
 
@@ -1830,7 +1875,7 @@ def _clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics
             p = subprocess.run(nice + ["ffmpeg", "-v", "error", "-y", "-i", str(vid), "-an", "-vf", vf, "-frames:v", str(m), "-c:v", "libx264", *enc,
                                         "-threads", threads, part], cwd=str(tmp), capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
             if p.returncode != 0 or not (tmp / part).is_file():
-                raise RuntimeError(f"ffmpeg, shot {i + 1}'s video: " + (p.stderr.strip()[-300:] or "no output"))
+                raise RuntimeError(f"ffmpeg, shot {i + 1}'s video: " + failwords.cause(p.stderr, "no output", code=p.returncode))
             parts.append(f"file '{part}'")
             live += 1
             _tick(job, share * (i + 1) / len(shots), stage="shots", at=i + 1, of=len(shots))   # HERESY 2326
@@ -1868,7 +1913,7 @@ def _clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics
                                    "-frames:v", str(m), "-c:v", "libx264", *enc,  "-threads", threads, part],
                            cwd=str(tmp), capture_output=True, text=True, timeout=1800, encoding="utf-8", errors="replace")
         if p.returncode != 0 or not (tmp / part).is_file():
-            raise RuntimeError(f"ffmpeg, shot {i + 1}: " + (p.stderr.strip()[-300:] or "no output"))
+            raise RuntimeError(f"ffmpeg, shot {i + 1}: " + failwords.cause(p.stderr, "no output", code=p.returncode))
         parts.append(f"file '{part}'")
         _tick(job, share * (i + 1) / len(shots), stage="shots", at=i + 1, of=len(shots))   # HERESY 2326
     if melts:                                               # HERESY 1949: each run of shots joined by dissolves made one part
@@ -1892,6 +1937,8 @@ def _clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics
         shown = titles_ass(tmp / "titles.ass", end, OW, OH, plan.get("clip_title") or plan.get("title") or "", "" if span else plan.get("credits") or "",
                            plan.get("author") or "", plan.get("verse") or "", "lower" if span else title_style, font=f_tit,
                            **(dict(at=REEL_TITLE, lift=0.1 if sung else 0.0) if span else {})) if titles else 0   # HERESY 1948; 2246: the template, the author, the verse
+    import timing
+    left = len(timing.placed(rows, end)[2]) if lyrics else 0   # HERESY 3574: the lines the song leaves no time for: the page says how many
     # HERESY 3475: how many sung lines are lit word by word; the others, Whisper timed no word of, are shown whole, and the page says so
     by_word = (styled["timed"] if styled else sum(1 for l in (tmp / "lyrics.ass").read_text(encoding="utf-8").splitlines() if "{\\k" in l)) if lyrics and words else None
     # HERESY 2394: libass finds the user's fonts there, the system's as before. HERESY 3005: the Studio's own DejaVu Sans laid beside them every
@@ -1920,7 +1967,7 @@ def _clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics
                      "jitter": round(jitter, 3)},
             "primary": primary if prim else None, "lyrics": bool(sung), "words": bool(lyrics and words), "titles": bool(shown), "title_style": title_style,
             "titles_look": style_id if styled else None, "titles_parts": styled["titles"] if styled else None,   # HERESY 3475
-            "lines": sung, "words_heard": heard if lyrics and words else None, "lines_by_word": by_word if lyrics and words else None,
+            "lines": sung, "lines_left": left, "words_heard": heard if lyrics and words else None, "lines_by_word": by_word if lyrics and words else None,
             "match": int(match) if ref is not None else None, "match_strength": round(float(match_strength), 3) if ref is not None else None,
             "fonts": {"titles": f_tit if shown else None, "lyrics": f_lyr if sung else None},   # HERESY 2394
             "voice": {"take": voice.get("take"), "at": voice.get("at"), "duck": voice.get("duck"), "lines": said} if voice else None,   # HERESY 2963
@@ -1936,7 +1983,8 @@ def _clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics
     rc, err = _watched(nice + ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "list.txt", *cut, "-i", str(audio), *ins, "-map", "0:v", *amap,
                                *video, "-c:a", "aac", "-b:a", abr, *meta, "-shortest", "-movflags", "+faststart", "out.mp4"], str(tmp), job, end, share)   # HERESY 2326
     if rc != 0 or not (tmp / "out.mp4").is_file():
-        raise RuntimeError("ffmpeg: " + (err.strip()[-300:] or "no output"))
+        raise RuntimeError("ffmpeg: " + failwords.cause(err, "no output", code=rc))
+    jobtable.lands()                                     # HERESY 3573: from here the film stands whole; its light copy after it is no part of the Stop
     if span:                                             # HERESY 3513: the reel of another part stays, aside; until here it stood in its place
         _reel_aside(kit, name, out, kept["reel"])
     (tmp / "out.mp4").replace(out)
@@ -1953,7 +2001,7 @@ def _clip(kit, name, audio, cover=None, job=None, labels=None, rows=None, lyrics
             if job is not None:
                 job["view_error"] = str(e)[-300:]
     _tick(job, 1.0, stage="done")
-    return {"file": out.name, "shots": len(shots), "own": own, "live": live, "seconds": round(end, 2), "lines": sung, "between": between, "shape": shape,
+    return {"file": out.name, "shots": len(shots), "own": own, "live": live, "seconds": round(end, 2), "lines": sung, "lines_left": left, "between": between, "shape": shape,
             "titles": shown, "look": look if graded else "none", "film": {"grain": grain, "vignette": vignette, "halation": halation, "jitter": jitter} if film else None,
             "every": bool(every), "reframe": reframe, "draft": bool(draft), "size": [OW, OH], "title_style": title_style if shown else None,
             "reel": kept.get("reel"),                    # HERESY 3513
@@ -1986,17 +2034,20 @@ def _spread(ms):
 UNDO = 20
 
 
-def _words_in(rows, secs, t0, t1):
+def _words_in(rows, secs, t0, t1, end=None):
+    """What is sung in t0..t1, and its section. HERESY 3574: `end`, the plan's own: its last piece keeps what is timed at the end or a breath past it."""
+    import timing
+    last = end is not None and t1 >= end - 0.05
     rows = sorted((r for r in rows or [] if r.get("start") is not None and r.get("end") is not None), key=lambda r: r["start"])
     got, sec = [], ""
     for i, r in enumerate(rows):
         a, b = float(r["start"]), float(r["end"])
-        mine, ws, tt = t0 <= (a + b) / 2 < t1, str(r.get("text") or "").split(), r.get("tt") or []
-        if (a < t0 < b or a < t1 < b) and len(ws) == len(tt) and any(tt):   # HERESY 3514: a cut inside a line whose words were timed: each piece its own words (the
-            at, here = a, []                                                # second had none: «music alone» to the Writer, and no hero in it)
-            for w, x in zip(ws, tt):
-                at = (float(x[0]) + float(x[1])) / 2 if x else at           # a dash was not timed: it goes with the word before it
-                here += [w] if t0 <= at < t1 else []
+        if last and r.get("guessed") and a >= end - 0.05:     # guessed past the song's end: never sung
+            continue
+        mine = t0 <= (a + b) / 2 and (last or (a + b) / 2 < t1)
+        ws = timing.word_places(r) if a < t0 < b or a < t1 < b else None
+        if ws:                                          # HERESY 3514: a cut inside a line whose words were timed: each piece its own words (the second had none:
+            here = [w for w, at in ws if t0 <= at and (last or at < t1)]   # «music alone» to the Writer, and no hero in it); 3574: by timing.word_places, as the plan
             mine, text = any(re.search(r"\w", w) for w in here), " ".join(here)
         else:
             text = r.get("text", "")
@@ -2034,7 +2085,7 @@ def recut(kit, name, cuts, parents, rows=None, lyrics=""):
         if src.get("move"):
             s["move"] = src["move"]
         if rows:
-            s["words"], s["section"] = _words_in(rows, secs, a, b)
+            s["words"], s["section"] = _words_in(rows, secs, a, b, end)
             s["section"] = s["section"] or src.get("section", "")
         else:
             s["words"], s["section"] = src.get("words", ""), src.get("section", "")
@@ -2098,7 +2149,7 @@ def split_long(kit, name, rows=None, lyrics=""):
                 p = {"t0": round(a, 2), "t1": round(b, 2), "scene": dict(s.get("scene") or {x: "" for x in SCENE_KEYS}), "section": s.get("section", "")}
                 p.update({x: s[x] for x in ("move", "hero") if x in s})
                 if rows:
-                    p["words"], sec = _words_in(rows, secs, p["t0"], p["t1"])
+                    p["words"], sec = _words_in(rows, secs, p["t0"], p["t1"], float(plan.get("seconds") or plan["shots"][-1]["t1"]))
                     p["section"] = sec or p["section"]
                 else:
                     p["words"] = s.get("words", "") if k == 0 else ""

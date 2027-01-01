@@ -95,6 +95,7 @@ try:
     asked = []
     artist.setup(kit=kit, jobs={}, lock=threading.Lock())
     real = artist.draw, artist.read, artist.waiting, frames_job.time.sleep
+    ready, artist.qwen_ready = artist.qwen_ready, lambda p: True   # HERESY 3574: a drawing with no painter here is refused before it starts
     busy = [1]
 
     def draw(body):
@@ -117,7 +118,7 @@ try:
     drawn(patient=True)
     check("two runs ahead of it are said as what it waits for", seen == [frames_job.TWO_RUNS], seen)
     check("the order's drawing asks to wait, the room's own does not", asked[-1].get("patient") is True and (drawn(), "patient" not in asked[-1])[1], asked)
-    frames_job.time.sleep = real[3]
+    frames_job.time.sleep, artist.qwen_ready = real[3], ready
     artist.draw = real[0]
     src = (HERE / "vg_night.py").read_text(encoding="utf-8")
     check("the night queue asks for it, and says what each stage waits for", "patient=True" in src and "_waits(kit, o, DRAWN)" in src and "for SeedVR2 now" in src)

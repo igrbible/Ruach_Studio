@@ -13,11 +13,22 @@ import (
 	"strings"
 )
 
-// UI is how the launcher speaks: a status line (the tray's tooltip), a notice, a yes/no question, an error.
+// Button is one way on in a Choose: its words, and under them what it means.
+type Button struct{ Label, Note string }
+
+// Question is what Choose asks (HERESY 3539): the window's title, the question, what is said under it, the ways on, and a line at the foot.
+type Question struct {
+	Title, Head, Text, Foot string
+	Buttons                 []Button
+}
+
+// UI is how the launcher speaks: a status line (the tray's tooltip), a notice, a yes/no question, a question with ways of its own (the
+// button's number, -1 for none of them), an error.
 type UI interface {
 	Status(msg string)
 	Info(title, msg string)
 	Ask(title, msg string) bool
+	Choose(q Question) int
 	Error(title, msg string)
 }
 

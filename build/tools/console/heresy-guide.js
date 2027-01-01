@@ -30,16 +30,18 @@
     return m ? { file: m[1], at: m[2] || "" } : null;
   }
 
+  function bare(u) { return String(u).replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"); }   // HERESY 3574: an address out of a text already escaped
   // ---- a small Markdown: headings, paragraphs, lists, tables, quotes, code, pictures, links, bold, italic
   function inline(t) {
     var code = [];
     t = esc(t).replace(/`([^`]+)`/g, function (_, c) { code.push(c); return "\u0000" + (code.length - 1) + "\u0000"; });
     t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, function (_, alt, u, cap) {
-      return '<figure class="hg-fig"><img src="' + esc(src(u)) + '" alt="' + alt + '" loading="lazy" />' + (cap || alt ? "<figcaption>" + (cap || alt) + "</figcaption>" : "") + "</figure>";
+      return '<figure class="hg-fig"><img src="' + esc(src(bare(u))) + '" alt="' + alt + '" loading="lazy" />' + (cap || alt ? "<figcaption>" + (cap || alt) + "</figcaption>" : "") + "</figure>";
     });
     t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, x, u) {
       var own = ownDoc(u);                               // HERESY 2648: one of our own documents opens inside the Guide
       if (own) return '<a href="' + esc(src(own.file)) + '" data-hg-doc="' + esc(own.file) + '"' + (own.at ? ' data-hg-at="' + esc(own.at) + '"' : "") + ">" + x + "</a>";
+      u = bare(u);                                       // HERESY 3574: escaped twice, «?style=a&set=fw» opened the other wave's page
       return '<a href="' + esc(/^(https?:|#)/.test(u) ? u : src(u)) + '" target="_blank" rel="noopener">' + x + "</a>";
     });
     t = t.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>");
@@ -192,11 +194,7 @@
       if (t.matches(".hg-fig img")) { var z = el.querySelector(".hg-zoom"); z.querySelector("img").src = t.src; z.hidden = false; return; }
       if (t.closest(".hg-zoom")) { el.querySelector(".hg-zoom").hidden = true; return; }
     });
-    document.addEventListener("keydown", function (e) {
-      if (!state.el || state.el.hidden || e.key !== "Escape") return;
-      var z = state.el.querySelector(".hg-zoom");
-      if (!z.hidden) z.hidden = true; else close();
-    });
+    RuachEsc.on(el, function () { var z = el.querySelector(".hg-zoom"); if (!z.hidden) z.hidden = true; else close(); });
     state.el = el;
     paintTools();
   }

@@ -181,8 +181,10 @@
     var p = probes(i.slug), st = status(i), his = hisNote(p);
     // HERESY 1162 (Viktor: «если не находишь им пару — помечай сразу как не идентифицированные, но оставляй обычным текстом
     // без ссылок… а вдруг YuE3 добавит»): an instrument with no probe at all: red, its name plain text, nothing to press
-    var bare = state.loaded && !p.a && !p.b;
-    var play = bare ? "" : playsHtml(p);
+    // HERESY 3571: his verdict stands where his probes are (the approved workspace, as status() asks); a Studio without them has heard nothing, and
+    // 179 of 200 instruments stood red and dead in it: there each is a plain row, its tag still goes into the Style
+    var bare = state.loaded && !p.a && !p.b && state.ws.some(isKept);
+    var play = bare || (!p.a && !p.b) ? "" : playsHtml(p);
     return '<tr class="' + (bare ? "is-no" : st.cls) + '">' + picHtml(p) + '<td class="hi-name">' +
       (bare ? '<span class="hi-bare" translate="no">' + esc(i.tag || i.slug) + "</span>" : '<button type="button" class="hi-tag" data-hi-tag="' + esc(i.tag) + '" data-tip="into the Style prompt">' + esc(i.tag || i.slug) + "</button>") +
       '<div class="hi-home">' + esc(i.home) + '</div><div class="hi-st" translate="no">' + esc(st.text) + "</div></td>" +
@@ -502,7 +504,7 @@
     $("hiSearch").addEventListener("input", function () { state.q = this.value; paint(); });
     $("hiFam").addEventListener("change", function () { state.fam = this.value; paint(); });
     $("hiHeard").addEventListener("change", function () { state.heard = this.checked; paint(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !back.hidden) close(); });
+    RuachEsc.on(back, close);
   }
   // what a click did, in words (said() says them once the clipboard has answered)
   function addTag(tag) {

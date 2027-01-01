@@ -81,7 +81,8 @@ TITLES = {"vocals": "Vocals", "instrumental": "Instrumental", "drums": "Drums", 
 TITLES.update({f: t for _w, f, t in KIT_PIECES})
 
 import soundfile as sf
-from audio_separator.separator import Separator
+stem_engines.without_diffq()
+from audio_separator.separator import Separator  # noqa: E402
 
 # HERESY 2984 (a tester's Windows, 24.11.2026: the stems' models fetched, the split itself refused): with no ffmpeg on this machine (the
 # Windows build carries none) audio-separator will not start, though only its default writer, pydub, needs it. Then soundfile writes
@@ -190,6 +191,7 @@ def run(model_dir, model, source, sr=None):        # HERESY 1463: sr, a model's 
     if not OLD_WAY:
         sep.normalization_threshold = math.inf      # the model takes it over when it loads (the constructor refuses more than 1)
     sep.load_model(model_filename=model)
+    stem_engines.own_windows(sep, OVERLAP)          # HERESY 3592: a Mac's older audio-separator
     return [Path(work / Path(f).name) if not Path(f).is_absolute() else Path(f) for f in sep.separate(str(source))]
 
 

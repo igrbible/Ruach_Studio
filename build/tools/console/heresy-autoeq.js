@@ -110,7 +110,7 @@
         ] });
       });
       items.push({ sep: true }, { ui: "sliders", label: "EQ Transformation Preview…", hint: "hear the presets on this take and keep one as a version B", action: function () { open([name]); } });
-      if (d.trash.length) items.push({ ui: "undo-2", label: "Bring back", items: d.trash.map(function (x) { var v = x.manifest; return { raw: true, label: "B · " + word(v), disabled: d.versions.some(function (y) { return y.id === v.id; }), action: function () { restore(name, x.trash_id); } }; }) });
+      if (d.trash.length) items.push({ ui: "undo-2", label: "Bring back", items: d.trash.map(function (x) { var v = x.manifest; return { raw: true, label: "B · " + word(v), why: "It is among the versions already", disabled: d.versions.some(function (y) { return y.id === v.id; }), action: function () { restore(name, x.trash_id); } }; }) });
       window.HeresyMenu.open(x, y, items);
     }).catch(function (e) { say(e.message, "bad"); });
   }
@@ -182,7 +182,7 @@
       else if (a === "ok") ok();
     });
     back.querySelector(".eq-find").addEventListener("input", function () { S.query = this.value; paintList(); });
-    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", onKey, true); RuachEsc.on(back, function () { close(); });
     window.addEventListener("resize", paintBox);
     if (E.mineLoad) E.mineLoad().then(function () { if (S.back === back) { paintList(); paintBox(); } });
     paintList(); paintBox();
@@ -200,7 +200,6 @@
   }
   function onKey(e) {
     if (!S.back || document.querySelector(".hd-back:not(.aeq-back):not(.is-leaving)")) return;
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return close(); }
     if (e.key === "Tab") {                             // the focus stays in the window
       var f = Array.prototype.filter.call(S.back.querySelectorAll("button, input"), function (x) { return !x.disabled && x.offsetParent; }), i = f.indexOf(document.activeElement);
       e.preventDefault(); e.stopPropagation();

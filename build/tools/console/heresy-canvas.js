@@ -354,14 +354,14 @@
       });
     });
     function key(e) {
-      if (e.target.closest && e.target.closest(".cv-nums input")) { if (e.key === "Escape") e.target.blur(); return; }
+      if (e.target.closest && e.target.closest(".cv-nums input")) return;
       var k = e.key, p = st.place[st.shape], f = FRAME[st.shape];
       if (k === " ") { if (!st.space) { st.space = true; cv.style.cursor = "grab"; draw(); } e.preventDefault(); return; }
       if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "Z")) { e.preventDefault(); step(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); return; }
       if ((e.ctrlKey || e.metaKey) && (k === "y" || k === "Y")) { e.preventDefault(); step(redo, undo); return; }
       if ((e.ctrlKey || e.metaKey) && k === "Enter" && opts.onDraw) { e.preventDefault(); e.stopPropagation(); done(); opts.onDraw(); return; }   // HERESY 1350
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (k === "Escape" || k === "Enter") { e.preventDefault(); e.stopPropagation(); done(); return; }
+      if (k === "Enter") { e.preventDefault(); e.stopPropagation(); done(); return; }
       var nudge = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
       if (nudge) { e.preventDefault(); var n = e.shiftKey ? 10 : 1; setPlace({ x: p.x + nudge[0] * n / f[0], y: p.y + nudge[1] * n / f[1], s: p.s }); return; }
       var tools = { v: "move", V: "move", b: "brush", B: "brush", e: "erase", E: "erase", h: "hand", H: "hand" };
@@ -373,6 +373,7 @@
     }
     function keyUp(e) { if (e.key === " ") { st.space = false; draw(); } }
     document.addEventListener("keydown", key, true);
+    RuachEsc.on(back, function () { var a = document.activeElement; if (a && a.closest && a.closest(".cv-nums input")) a.blur(); else done(); });
     document.addEventListener("keyup", keyUp, true);
     var ro = window.ResizeObserver ? new ResizeObserver(function () { if (size2()) fitView(); }) : null;
     if (ro) ro.observe(board);

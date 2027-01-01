@@ -416,6 +416,14 @@
         if (!ok || area.value !== c.text) { area.value = c.text; area.dispatchEvent(new Event("input", { bubbles: true })); }
         try { area.setSelectionRange(at, at); } catch (e) { /* not shown */ }
       }
+      // HERESY 3571: no dictionary of the language open here (reader_stress.py's «zaliznyak absent», «lang-uk failed …», «none») is not «every word has
+      // its stress»: said by the switch «Before every song» too, once a page
+      var out = !c.n && /^(none|(zaliznyak|lang-uk) .+)$/.test(String(r.dict || ""));
+      if (out) {
+        if (!quiet || !stressApply.said) toastL(tr("No stress dictionary of this language is open in this Studio: nothing was set. docs/NARRATOR-DICTIONARIES.md says how to plug one in"), true);
+        stressApply.said = true;
+        return 0;
+      }
       toastL((c.n ? tr("Stresses from the dictionaries ({0}): {1} set").replace("{0}", lang + " · " + (r.dict || "")).replace("{1}", c.n)
         : tr("Nothing to set: every word the dictionaries know already has its stress")) +
         (homo.length ? " · " + tr("Homographs left to you: {0}").replace("{0}", homo.slice(0, 8).join(", ") + (homo.length > 8 ? "…" : "")) : ""));
