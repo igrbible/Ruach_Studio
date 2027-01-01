@@ -43733,7 +43733,7 @@ const d3597 = await ev(`(async () => {
     // x3 v1 alone: sung with, said once, x3 v2 fetched by itself
     chained = false; clear(); vaes = [V("v1")]; await wake();
     const m = await until(() => toast(/not here yet/), 3000); o.missing = m ? m.textContent : ""; o.sings = $("vaePick").value;
-    const g = m && m.querySelector(".toast-act"); if (g) g.click(); await wait(300); o.asked = asked.join();
+    const g = m && m.querySelector(".toast-act"); if (g) g.click(); await wait(300); o.asked = asked.join(); o.askedSays = (toast(/Fetching RS x3 v2/) || {}).textContent || "";
     await wake(); o.missAgain = !!toast(/not here yet/);
     vaes = [V("v2"), V("v1")]; await wake(); o.came = $("vaePick").value + "/" + localStorage.getItem("yue2.x3v2Coming");   // 3603: fetched from the offer, it decodes when it comes
     // 3603: a kept v1 (the draft wrote it there by itself up to 2.2.4) is asked as no choice is; v3.1 chosen is not
@@ -43749,7 +43749,7 @@ const d3597 = await ev(`(async () => {
 check("nobody chose: RS x3 v2 is picked though the chain could run, the chain in the list, nothing said", !d3597.err && d3597.fresh === "rs-x3-v2" && !d3597.freshSaid && /rs-x3-v2,.*rs-256$/.test(d3597.offered || ""), JSON.stringify(d3597));
 check("  the chain chosen stays after the engine's change, and gives way to another choice", d3597.chose === "on" && d3597.choseStays === "rs-256" && d3597.back === "off/rs-x3-v2", JSON.stringify(d3597));
 check("  a library with the chain's takes: told once that it no longer decodes by itself; the button keeps it", /RS x3 v2 does/.test(d3597.told || "") && d3597.toldPick === "rs-x3-v2" && d3597.keep === "on/rs-256" && !d3597.again, JSON.stringify(d3597));
-check("  x3 v2 not here: v1 sings and it is said once; its button fetches the part «decoder», and it decodes when it has come (3603); a kept v1 is asked too, who chose v3.1 is not", /decoded by RS x3 v1/.test(d3597.missing || "") && d3597.sings === "rs-x3-v1" && /"part":"decoder"/.test(d3597.asked || "") && !d3597.missAgain && d3597.came === "rs-x3-v2/null" && d3597.keptV1 && !d3597.chosenV31, JSON.stringify(d3597));
+check("  x3 v2 not here: v1 sings and it is said once; its button fetches the part «decoder», and says that the engine lists it at its next start; then it decodes (3603); a kept v1 is asked too, who chose v3.1 is not", /decoded by RS x3 v1/.test(d3597.missing || "") && d3597.sings === "rs-x3-v1" && /"part":"decoder"/.test(d3597.asked || "") && /at its next start/.test(d3597.askedSays) && !d3597.missAgain && d3597.came === "rs-x3-v2/null" && d3597.keptV1 && !d3597.chosenV31, JSON.stringify(d3597));
 
 // HERESY 3598 (Viktor 31.12.2026: a button on the launch row with what will sing, that opens it)
 section("What sings, on the launch row (3598): the model and the decoder on the button; its window holds the model, the decoder, the sampler and the steps, the same state as ☰ and Sampling both ways; Esc, a click outside, the focus back; inside the screen at 1920 and on a phone, in thirteen languages");

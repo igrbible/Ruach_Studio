@@ -7766,7 +7766,7 @@ html.is-idle-ui .ss-dot { animation: none; }
 .job-strip.is-thin { opacity: .06; }
 .job-strip.is-thin .js-fold, .job-strip.is-thin .js-stop { pointer-events: none; }
 /* HERESY 3573: a job's Stop where it is shown: the strip's own takes the pointer, the strip still does not */
-.job-strip .js-stop { pointer-events: auto; }
+.job-strip .js-stop, .job-strip .js-gpu[data-tip] { pointer-events: auto; }   /* 3603: and the word «on the processor», whose tip says what brings the card's packages */
 .js-stop { flex: none; align-self: center; height: 20px; min-width: 22px; line-height: 1; }
 .job-strip .js-row:first-of-type .js-head { padding-inline-end: 22px; }   /* the fold's own corner */
 .job-strip.is-folded .js-row:first-of-type .js-head { padding-inline-end: 0; }

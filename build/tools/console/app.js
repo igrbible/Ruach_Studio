@@ -203,7 +203,7 @@
       el.style.transition = "opacity .3s ease";
       el.style.opacity = "0";
       setTimeout(function () { el.remove(); }, 320);
-    }, act && act.label ? 20000 : kind === "bad" ? 13000 : 9200);   // HERESY 1026: five seconds more to read; 2135: longer with a button to reach
+    }, act && act.stay ? act.stay : act && act.label ? 20000 : kind === "bad" ? 13000 : 9200);   // HERESY 1026: five seconds more to read; 2135: longer with a button to reach
   }
   window.HeresyToast = toast;                       // HERESY 1960: loras.js speaks through it (its notes since 1802 had no one to show them)
 
@@ -9310,15 +9310,18 @@
   // Said once each. x3 v2 not here (an update that fetched nothing): what sings meanwhile, and its fetch, 0.8 GB (the part «decoder»). The chain
   // decoded here before and nobody can say whether it was chosen (it was kept as no word at all): it has stopped, and one button keeps it.
   // 3603: a kept v1 is asked too: up to 2.2.4 the draft wrote it there by itself, and nobody can tell that from a choice
+  var X3V2_SAID = false;
   function decoderSays() {
     if (LLM_SCOPE || !STATE.vaesAll) return;
+    var offers = parseInt(recall("yue2.x3v2Offered"), 10) || 0;   // 3603: at three starts at most, one missed behind another word is said again; its button pressed ends it
     var has = function (n) { return STATE.vaesAll.some(function (v) { return v.name === n; }); };
-    if (!has("rs-x3-v2") && STATE.vaesAll.some(function (v) { return /^rs-x3-/.test(v.name); }) && (!recall("yue2.vae") || recall("yue2.vae") === "rs-x3-v1") && recall("yue2.x3v2Offered") !== "1") {
-      store("yue2.x3v2Offered", "1");
+    if (!has("rs-x3-v2") && STATE.vaesAll.some(function (v) { return /^rs-x3-/.test(v.name); }) && (!recall("yue2.vae") || recall("yue2.vae") === "rs-x3-v1") && offers < 3 && (!offers || !X3V2_SAID)) {
+      X3V2_SAID = true; store("yue2.x3v2Offered", String(offers + 1));
       toast(tr("RS x3 v2, the Studio's decoder, is not here yet (0.8 GB): songs are decoded by {0} until it comes.").replace("{0}", vaeLabel(STATE.defaultVae)), "good",
         { label: tr("Fetch it"), fn: function () {
           api("/lab/weights/fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ part: "decoder" }) })
-            .then(function () { store("yue2.x3v2Coming", "1"); toast(tr("Fetching RS x3 v2: Engine → Models shows how far it is")); }, function (e) { toast(e.message, "bad"); });
+            .then(function () { store("yue2.x3v2Coming", "1"); store("yue2.x3v2Offered", "3");
+              toast(tr("Fetching RS x3 v2: Engine → Models shows how far it is") + ". " + tr("The engine lists a new backbone or decoder at its next start."), "", { stay: 20000 }); }, function (e) { toast(e.message, "bad"); });
         } });
     }
     if (chainHere() && recall("yue2.chainAuto") === null && recall("yue2.chainStopped") !== "1" && STATE.takes.some(function (t) { return t.vae === STATE.vae256.name; })) {
