@@ -61,6 +61,33 @@ They say all sorts of things about this model. Here is what has reached us, and 
 - 6 February is a plan. If the songs say the model is not ready, we will write so here and give a new date.
 - We do not promise that it will be better than the 4.6B in everything. We will publish the measurements and the songs, and you will judge.
 
+## Licence
+
+**The weights will be CC BY-NC-SA 4.0**, adapted from m-a-p's YuE2-3B.
+
+### What non-commercial means here
+
+This is how we, the people who made these weights, read the NonCommercial, Attribution and ShareAlike terms of CC BY-NC-SA 4.0. It adds nothing to the licence; it says plainly where we stand.
+
+**Welcome, no need to ask**
+- When it is out: run the model at home, study it, write about it, teach with it.
+- Publish and sell the songs you made with it as an individual, as m-a-p allows individual creators for YuE2 in their [MODEL_LICENSE](https://github.com/multimodal-art-projection/YuE/blob/main/MODEL_LICENSE).
+- Make LoRA adapters, merges, quants and finetunes, and share them free of charge under the same licence, with credit.
+- Build it into a free and open-source program that runs on the user's own computer.
+
+**Not without our written agreement**
+- Selling the weights, or any merge, quant or finetune of them, alone or inside a paid product, a course or a paid download.
+- A paid service on top of them: a website, an API, a bot, a subscription, credits, or a service paid for by advertising.
+- Use by or for a company in its business.
+
+**Credit** means: the name of the model, a link to this page, the licence, and a word on what you changed. Please do not present the weights as your own work, also after a merge or a new quant.
+
+**m-a-p's share.** These weights grew from YuE2-3B, and our agreement does not stand for theirs: a company needs m-a-p's licence as well ([their contact](https://github.com/multimodal-art-projection/YuE#contact)).
+
+**The name.** The licence covers the files, not our names. Call your version what you like, and say «based on Ruach FTW-6.3B»; please do not publish it as «Ruach» or «FTW», so that people know whose work they are hearing.
+
+Not sure? Ask in the Community tab before you build.
+
 ## Did FTW 4.6B sing something for you?
 
 Then give it a ♥ on Hugging Face. It costs nothing, it is how other people find an open model, and it tells us that the next one is worth the sleepless cards.

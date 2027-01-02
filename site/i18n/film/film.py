@@ -15,8 +15,14 @@ from pathlib import Path
 FILMS = [
     ("en", "rnWueGdv5bg"),
     ("ru", "BnugTA22ooo"),
+    ("uk", "P94B1BkRPGs"),
+    ("pt", "QB--TF3zsUI"),
+    ("de", "f63sBb0_A94"),
 ]
 WHEN = {      # the day a film came out, when it is not PUBLISHED
+    "uk": "2027-01-01T11:00:00-06:00",
+    "pt": "2027-01-01T17:00:00-06:00",
+    "de": "2027-01-01T13:00:00-06:00",
 }
 BASE = "https://ftw.ruachstudio.art/film/"      # one home for the films, both sites play them from it; each serves its own copy of the subtitles
 PUBLISHED = "2026-12-31T01:25:00-06:00"
